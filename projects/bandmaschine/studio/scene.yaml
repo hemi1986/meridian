@@ -1,0 +1,81 @@
+version: 1
+id: bandmaschine
+title: Stereo M · Two track
+seed: 725192
+fps: 24
+references:
+  ra617ef13:
+    origin: real
+    role: geometry
+    credit: Museum of Magnetic Sound Recording. Visual study only.
+    use: Read the dual reel layout and relative size of analogue meters. Design original controls.
+  r5fb32cc4:
+    origin: real
+    role: scale
+    credit: Modern Recording, November 1979. Equipment review.
+    use: Use a 10.5-inch reel, 7.5 inches per second, a quarter-inch ribbon and a millimetre-scale head.
+environment:
+  sun: [-.74,.35,.30]
+  sun_rgb: [.136,.092,.057]
+  fill: [.03,.042,.062]
+  ambient: [.014,.013,.012]
+  exposure: -.16
+  grain: .0037
+  bloom: .103
+  sky: "0e0e0b"
+  panels:
+    - {pos: [-.476,.628,.534], aim: [-.156,.22,0], size: [.416,.683], radiance: [8.3,6.5,4.97], roll: 22}
+    - {pos: [.486,.409,.496], aim: [.041,.132,.04], size: [.26,.62], radiance: [3.64,4.59,6.21], roll: -13}
+    - {pos: [.09,.537,-.462], aim: [.067,.18,-.21], size: [.43,.162], radiance: [16.,5.9,1.96], roll: 5}
+objects:
+  - {id: mixing, asset: room.booth@1}
+  - id: package
+    asset: library.glb@1
+    pos: [.39,.05426,.214]
+    rot: [0,-9,0]
+    params: {source: rc11ef59d0154}
+    refs: [rc11ef59d0154]
+  - id: head
+    asset: audio.recorder@1
+    refs: [ra617ef13, r5fb32cc4]
+  - id: supply
+    asset: audio.reel@1
+    attach: head:left
+    rot: [0,0,-12]
+    params: {pack: .093}
+    motion: {type: roll, speed_m_s: .1905}
+  - id: takeup
+    asset: audio.reel@1
+    attach: head:right
+    rot: [0,0,27]
+    params: {pack: .071, finish: "929898"}
+    motion: {type: roll, speed_m_s: .1905}
+  - id: left
+    asset: audio.needle@1
+    attach: head:vu-l
+    rot: [0,0,-7.2]
+    motion: {type: oscillate, axis: z, amplitude: 21, hz: 1.22, phase: -15, harmonic: .73}
+  - id: right
+    asset: audio.needle@1
+    attach: head:vu-r
+    rot: [0,0,-10]
+    motion: {type: oscillate, axis: z, amplitude: 24, hz: 1.31, phase: 5, harmonic: .82}
+shots:
+  - id: shot-001
+    frames: 72
+    note: Pass the box artwork and the worn edge of a reel case on the desk.
+    auto: {target: package, mode: crane, bias: [-.031,0,-.013], radius: .109, yaw: -17, pitch: 49, fov: 36, fill: .88, travel: 1.65, iris_mm: 6}
+    portrait: {target: package, mode: crane, bias: [-.014,0,-.029], radius: .093, yaw: -9, pitch: 52, travel: 1.81, fov: 43, fill: .86, iris_mm: 6}
+  - id: shot-002
+    frames: 72
+    note: Follow two needles over the backlit scales into the head cover.
+    auto: {target: head:vu-l, mode: cross, bias: [.038,.021,0], radius: .072, travel: 1.55, yaw: -31, pitch: 16, fov: 34, fill: .82, iris_mm: 4.7}
+  - id: shot-003
+    frames: 72
+    note: Arc over the moving left reel and find the far spool behind it.
+    auto: {target: head:left, mode: orbit, bias: [.048,-.037,0], radius: .132, yaw: -36, sweep: 36, pitch: 12, fov: 41, fill: .89, iris_mm: 7}
+  - id: shot-004
+    frames: 72
+    note: Draw back for the complete recorder with its cables and the studio.
+    auto: {target: head:center, mode: depart, radius: .263, fill: .951, yaw: 16, pitch: 9, travel: .29, fov: 42, iris_mm: 17}
+    portrait: {target: head:center, mode: depart, radius: .255, fill: .93, yaw: -12, pitch: 9, travel: .18, fov: 58, iris_mm: 13}

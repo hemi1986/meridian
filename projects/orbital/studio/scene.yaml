@@ -1,0 +1,177 @@
+version: 1
+id: orbital
+title: ORBITAL — Arrival at Meridian Station
+fps: 24
+seed: 780403
+references:
+  re76e466f154f:
+    role: geometry
+    origin: real
+    rights: study
+    credit: NASA via ESA, STS-108 view of PMA-2. Geometry study only.
+    use: Study optical alignment targets, mottled insulation, cover-plate sizes, harness clips and warm stencilled serial tags.
+  r461245df:
+    origin: real
+    role: lighting
+    use: Keep shadows deep and cool, interrupt silver with dark service zones, separate the PV blankets.
+    credit: NASA, ISS066-E-079893, ISS from Crew Dragon.
+  r661f064d:
+    origin: real
+    role: geometry
+    use: Read the circular landing collar, thermal seams, scale of railings and utility access.
+    credit: NASA, ISS058-E-027328, uncrewed Dragon approaching Harmony.
+  rac103edd:
+    origin: supplied
+    role: camera
+    use: Study apparent scale through a near object crossing the habitat at 70–88s and a distant offset planet at 137s. Author a new composition.
+    window: [70, 141]
+    credit: sky stars, Codex 6.3 Rendered This Space Elevator. Comparison only.
+  r40a42c45:
+    origin: real
+    role: texture
+    use: Equirectangular ground reflectance. Decode color in the planet shader.
+    credit: NASA Earth Observatory, Blue Marble Next Generation with topography, July. Reto Stöckli, NASA GSFC.
+    rights: licensed
+    sha256: 40a42c4511ccfbcdc6928d026a50da190e718772c7e6141ebd4ee9dbe946eda8
+  rc792eca2:
+    origin: authored
+    role: texture
+    use: Cloud coverage, projected onto a separate sphere with sun offset and added structure.
+    credit: Solar System Scope, 8K Earth clouds. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ — resampled, displaced, relit.
+    rights: licensed
+    sha256: c792eca228989d36ebb45d3ea6ff1198be5e21a25d70d2fbcb2124ffd14ba7f5
+environment:
+  sun: [-0.831, 0.525, 0.087]
+  sun_rgb: [2.048, 1.934, 1.831]
+  ambient: [0.014, 0.02, 0.031]
+  fill: [0.48, 0.664, 0.912]
+  planet:
+    ground: r40a42c45
+    clouds: rc792eca2
+    direction: [0.203, -0.650, -0.733]
+    altitude_km: 10100
+    longitude: -93
+    axial_tilt: 12
+    drift_deg_sec: 0.027
+  exposure: -0.17
+  bloom: 0.117
+objects:
+  - {id: haven, asset: station.habitat@1, params: {radius: 72, sectors: 48, spokes: 5, phase: 11}, refs: [rac103edd]}
+  - {id: hub, asset: station.terminal@1, params: {spacing: 8.2}, refs: [r461245df]}
+  - {id: arrays, asset: station.power@1, attach: 'hub:power', refs: [r461245df]}
+  - {id: alpha, asset: port.active@1, attach: 'hub:left', params: {code: A1}, refs: [r661f064d, re76e466f154f]}
+  - {id: bravo, asset: port.active@1, attach: 'hub:right', params: {code: B2}, refs: [r661f064d, re76e466f154f]}
+  - id: tug
+    asset: ship.cargo@1
+    attach: alpha:face
+    motion:
+      type: dock
+      start: 0
+      align: 165
+      final: 250
+      contact: 288
+      locked: 324
+      from_m: 83
+      align_m: 7.5
+      final_m: 0.92
+      lateral: [-17, 7]
+      attitude: [-4, -11, 24]
+  - id: liner
+    asset: ship.ferry@1
+    attach: bravo:face
+    motion:
+      type: dock
+      start: 0
+      align: 340
+      final: 420
+      contact: 456
+      locked: 494
+      from_m: 142
+      align_m: 11
+      final_m: 0.84
+      lateral: [26, -6.5]
+      attitude: [9, 15, -28]
+shots:
+  - id: shot-001
+    frames: 120
+    note: Beyond the sunlit array, the freight tug descends into the open wheel.
+    subject: hub
+    refs: [rac103edd]
+    camera:
+      keys:
+        - {t: 0, eye: [-36.5, 9.2, 129], aim: [-3, 5, 59], fov: 51, roll: 14}
+        - {t: 1, eye: [-55, 17, 81], aim: [-8, .2, 26], fov: 50, roll: -13}
+    portrait:
+      keys:
+        - {t: 0, eye: [-41, 28, 143], aim: [-6, -7, 42], fov: 78, roll: 22}
+        - {t: 1, eye: [-57, 48, 84], aim: [-4, -4, 17], fov: 77, roll: -11}
+  - id: shot-002
+    frames: 120
+    note: Track along the loaded tug to the identification band on pier A1.
+    subject: tug:center
+    camera:
+      eye_on: tug:center
+      aim_on: tug:center
+      iris_mm: 29
+      keys:
+        - {t: 0, eye: [-10, 6, 12], aim: [1, -.4, -2], fov: 43, roll: 7}
+        - {t: 1, eye: [-11, .8, -5], aim: [.1, -.45, -5.63], fov: 39, roll: -6}
+    portrait:
+      eye_on: tug:center
+      aim_on: tug:center
+      iris_mm: 29
+      keys:
+        - {t: 0, eye: [-11, 5, 11], aim: [1, -.31, -1.96], fov: 61, roll: 62}
+        - {t: 1, eye: [-13, 1, -6.2], aim: [.1, -.45, -4.92], fov: 67, roll: 76}
+  - id: shot-003
+    frames: 120
+    note: Watch the gap vanish and the yellow capture fingers drop behind the flange.
+    subject: alpha:jaw
+    refs: [r661f064d, re76e466f154f]
+    camera:
+      eye_on: alpha
+      aim_on: alpha
+      iris_mm: 27
+      keys:
+        - {t: 0, eye: [-5.47, 3.14, 1.86], aim: [-.91, .7, .35], fov: 47, roll: 8}
+        - {t: 0.6, eye: [-3.69, 2.71, .76], aim: [-1.25, 1.18, .074], fov: 38, roll: 6}
+        - {t: 1, eye: [-2.53, 2.98, 1.41], aim: [-1.12, 1.18, .017], fov: 36, roll: 3}
+    portrait:
+      eye_on: alpha
+      aim_on: alpha
+      iris_mm: 27
+      keys:
+        - {t: 0, eye: [-5.47, 3.14, 1.7], aim: [-.74, .6, .61], fov: 62, roll: 25}
+        - {t: 1, eye: [-2.49, 3.19, .45], aim: [-1.12, 1.18, .017], fov: 57, roll: 3}
+  - id: shot-004
+    frames: 144
+    note: Drift past the ferry windows and find the B2 collar at contact.
+    subject: liner:nose
+    camera:
+      eye_on: bravo
+      aim_on: bravo
+      iris_mm: 32
+      keys:
+        - {t: 0, eye: [-9.5, 12, 22], aim: [1, 0, 11], fov: 42, roll: -21}
+        - {t: 0.7, eye: [-7.46, 11.6, 4.91], aim: [.37, .1, 3.19], fov: 39, roll: -8}
+        - {t: 1, eye: [-6.13, 13.42, -.27], aim: [0, 0, 4.46], fov: 41, roll: 1}
+    portrait:
+      eye_on: bravo
+      aim_on: bravo
+      iris_mm: 32
+      keys:
+        - {t: 0, eye: [-9.5, 14, 23], aim: [1, -.4, 10], fov: 70, roll: -63}
+        - {t: 1, eye: [-8, 12.52, -.33], aim: [.4, .11, 4], fov: 64, roll: -62}
+  - id: shot-005
+    frames: 72
+    note: Both ships held. Draw back into the shadow of the habitat with Earth below.
+    subject: hub
+    refs: [rac103edd]
+    camera:
+      keys:
+        - {t: 0, eye: [-41, 31, 63], aim: [-1, -1, 23], fov: 48, roll: -17}
+        - {t: 1, eye: [-138, 82, 200], aim: [-34, 6, 16], fov: 45, roll: -8}
+    portrait:
+      keys:
+        - {t: 0, eye: [-58, 61, 69], aim: [1, -3, 7], fov: 72, roll: -23}
+        - {t: 1, eye: [-114, 109, 249], aim: [0, -36, 10], fov: 66, roll: -11}

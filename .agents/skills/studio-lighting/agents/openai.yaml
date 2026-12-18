@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meridian · Licht und HDR"
+  short_description: "Lichtquellen, indirektes Licht und HDR einrichten"
+  default_prompt: "Nutze $studio-lighting, um Licht und Reflexe der Szene einzurichten und HDR zu prüfen."

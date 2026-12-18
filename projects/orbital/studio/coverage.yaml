@@ -1,0 +1,8 @@
+version: 1
+source: board
+takes:
+  - {shot: shot-001, target: haven, include: [hub, arrays], mode: approach, radius: 71, fill: .95, yaw: 28, pitch: 20, arc: 54, fov: 34, travel: .34, roll: -19}
+  - {shot: shot-002, target: 'tug:center', mode: orbit, fill: .95, yaw: -72, pitch: 14, sweep: 39, arc: 45, fov: 28, roll: -21, left_of: [alpha, 'tug:center']}
+  - {shot: shot-003, target: 'alpha:face', include: [tug], mode: cross, radius: 2.45, fill: .96, yaw: -86, pitch: 31, arc: 36, fov: 29, travel: 1.3, roll: -23, left_of: [alpha, 'tug:center']}
+  - {shot: shot-004, target: liner, mode: orbit, fill: .94, yaw: 55, pitch: 20, arc: 85, fov: 29, sweep: 36, roll: 14}
+  - {shot: shot-005, target: haven, include: [hub, arrays], mode: depart, radius: 68, fill: .98, yaw: -35, pitch: 18, arc: 42, fov: 34, travel: .61, roll: 24}

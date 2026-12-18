@@ -1,0 +1,17 @@
+version: 1
+references:
+- id: ra617ef13
+  kind: look
+  url: https://museumofmagneticsoundrecording.org/RecordersStuderReVoxB77.html
+  title: Museum of Magnetic Sound Recording, Studer ReVox B77
+  added: '2026-12-17'
+- id: r5fb32cc4
+  kind: look
+  url: https://www.worldradiohistory.com/Archive-All-Audio/Archive-Modern-Recording/70s/Modern-Recording-1979-11.pdf#page=76
+  title: Modern Recording, November 1979
+  added: '2026-12-17'
+- id: rc11ef59d0154
+  kind: other
+  title: m26
+  added: '2026-12-17'
+  file: assets/references/rc11ef59d0154.glb

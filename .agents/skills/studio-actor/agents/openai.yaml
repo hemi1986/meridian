@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meridian · Animierte GLB-Figuren"
+  short_description: "Gelenke, Animationsclips und Mimik einer GLB steuern"
+  default_prompt: "Nutze $studio-actor für meine GLB und gestalte eine Einstellung mit den vorhandenen Bewegungen und Gesichtsformen."

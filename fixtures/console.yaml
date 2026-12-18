@@ -1,0 +1,128 @@
+version: 1
+id: console
+title: Relay · Division 06
+seed: 86195
+fps: 24
+environment:
+  sun: [-.66,.47,.29]
+  sun_rgb: [.31,.195,.122]
+  fill: [.011,.027,.049]
+  ambient: [.012,.017,.024]
+  exposure: -.11
+  grain: .0038
+  bloom: .13
+  sky: "0e0e0b"
+  panels:
+    - {pos: [-.465,.414,.55], aim: [-.041,.175,0], size: [.411,.463], radiance: [10.47,7.53,4.92], roll: 22}
+    - {pos: [.509,.282,.431], aim: [.081,.132,.04], size: [.22,.39], radiance: [3.22,4.79,7.21], roll: -13}
+    - {pos: [.105,.531,-.44], aim: [.067,.18,-.21], size: [.385,.121], radiance: [18.1,7.97,3.8], roll: -44}
+objects:
+  - {id: room, asset: room.booth@1, params: {finish: "663925"}}
+  - {id: frame, asset: kit.solid@1, pos: [0,.151,-.087], params: {shape: casing, size: [.589,.302,.154], surface: alloy, color: "242427"}}
+  - id: board
+    asset: kit.panel@1
+    pos: [0,.151,-.006]
+    params:
+      size: [.574,.286,.012]
+      color: "304f52"
+      ink: "e5dfc9"
+      labels:
+        - {at: [-.161,.124], height: .0108, text: "DIVISION 06    /    MONITOR"}
+        - {at: [.127,.12], height: .0085, text: "RELAY     FREQUENCY CONTROL"}
+        - {at: [-.13,.109], height: .006, text: "01        02        03        04        05        06"}
+        - {at: [-.13,-.11], height: .005, text: "A           B           C           D           E           F"}
+        - {at: [.169,-.078], height: .0054, text: "1      2      3      4      5      6"}
+        - {at: [.171,-.064], height: .0075, text: "PROGRAM     /     SELECT"}
+        - {at: [.178,-.121], height: .0055, text: "R 10        SERIAL NO. 0784"}
+        - {at: [.034,-.122], height: .0044, text: "ROUTE             OUT"}
+        - {at: [-.26,-.039], height: .0054, text: "LOW"}
+        - {at: [-.26,.004], height: .0054, text: "MID"}
+        - {at: [-.26,.047], height: .0054, text: "HI"}
+        - {at: [-.26,.09], height: .0054, text: "TRM"}
+  - {id: divide, asset: kit.solid@1, attach: "board:face", pos: [-.002,0,-.00039], params: {size: [.0016,.246,.0014], color: "b5a589"}}
+  - {id: line, asset: kit.solid@1, attach: "board:face", pos: [-.145,-.062,-.0004], params: {size: [.243,.00131,.0014], color: "d4c8ae"}}
+  - {id: drum, asset: kit.solid@1, attach: "board:face", pos: [.128,.029,.0054], params: {shape: cylinder, size: [.161,.161,.011], color: "1f211f", surface: alloy}}
+  - {id: rim, asset: kit.solid@1, attach: drum, pos: [0,0,.0056], params: {shape: torus, size: [.151,.151,.0086], color: "a9a39a", surface: steel}}
+  - id: dial
+    asset: kit.panel@1
+    attach: drum
+    pos: [0,0,.005]
+    params:
+      shape: disc
+      size: [.143,.143,.0014]
+      color: "e3dac6"
+      ink: "292a28"
+      screws: false
+      labels:
+        - {at: [-0.03940,-0.02275], height: .0061, text: "400"}
+        - {at: [-0.04481,-0.00790], height: .0061, text: "450"}
+        - {at: [-0.04481,0.00790], height: .0061, text: "500"}
+        - {at: [-0.03940,0.02275], height: .0061, text: "550"}
+        - {at: [-0.02925,0.03486], height: .0061, text: "600"}
+        - {at: [-0.01556,0.04276], height: .0061, text: "650"}
+        - {at: [0.00000,0.04550], height: .0061, text: "700"}
+        - {at: [0.01556,0.04276], height: .0061, text: "750"}
+        - {at: [0.02925,0.03486], height: .0061, text: "800"}
+        - {at: [0.03940,0.02275], height: .0061, text: "850"}
+        - {at: [0.04481,0.00790], height: .0061, text: "900", color: "9b301d"}
+        - {at: [0.04481,-0.00790], height: .0061, text: "950", color: "9b301d"}
+        - {at: [0.03940,-0.02275], height: .0061, text: "1000", color: "9b301d"}
+  - {id: pivot, asset: kit.solid@1, attach: dial, pos: [0,0,.0054], rot: [0,0,9], motion: {type: oscillate, axis: z, hz: .39, amplitude: 36, phase: 56, harmonic: .42}, params: {shape: cylinder, size: [.016,.016,.0095], surface: alloy, color: "292a27"}}
+  - {id: shaft, asset: kit.solid@1, attach: pivot, pos: [0,.022,-.001], params: {size: [.00172,.079,.00188], color: "9f1d0d"}}
+  - {id: boss, asset: kit.solid@1, attach: pivot, pos: [0,0,.0045], params: {shape: cylinder, size: [.009,.009,.00246], surface: steel, color: "998774"}}
+  - id: index
+    asset: kit.panel@1
+    attach: dial
+    pos: [0,-.036,.00125]
+    params:
+      color: "252727"
+      ink: "e8e3d2"
+      size: [.058,.021,.0018]
+      screws: false
+      labels:
+        - {at: [0,.004], height: .0073, text: "KILOCYCLES"}
+        - {at: [0,-.005], height: .0045, text: "400   /   1000"}
+  - {id: patch, asset: kit.cable@1, attach: "board:face", params: {color: "d04c18", radius: .00362, surface: coat, points: [[-.19,-.082,.044],[-.184,-.085,.08],[-.163,-.112,.125],[-.092,-.143,.127],[-.022,-.134,.099],[.013,-.118,.081],[.016,-.097,.044]]}}
+assembly:
+  version: 1
+  libraries: [bench]
+  prefabs:
+    minor:
+      - {id: tick, asset: kit.solid@1, pos: [0,0,.00048], params: {size: [.005,.00113,.00145], color: "242422"}}
+    major:
+      - {id: tick, asset: kit.solid@1, pos: [0,0,.00046], params: {size: [.007,.0022,.0014], color: "332f2a"}}
+    key:
+      - {id: bezel, asset: kit.solid@1, pos: [0,0,.0013], params: {shape: casing, size: [.023,.021,.003], surface: alloy, color: "171614"}}
+      - {id: key, asset: kit.solid@1, attach: bezel, pos: [0,0,.0056], params: {shape: casing, size: [.019,.016,.009], surface: coat, color: "d2ccbb"}}
+    record:
+      - {id: bezel, asset: kit.solid@1, pos: [0,0,.0013], params: {shape: casing, size: [.023,.021,.003], surface: alloy, color: "171614"}}
+      - {id: key, asset: kit.solid@1, attach: bezel, pos: [0,0,.0048], params: {shape: casing, size: [.019,.016,.008], surface: coat, color: "b22b0d"}}
+  placements:
+    - {id: channels, type: grid, rows: 4, columns: 6, prefab: dial, step: [.04,.043], pos: [-.13,.021,0], attach: "board:face", twist: [-110,119]}
+    - {id: plugs, type: grid, rows: 1, columns: 6, prefab: jack, step: [.04,.03], pos: [-.13,-.082,0], attach: "board:face"}
+    - {id: indicators, type: grid, rows: 1, columns: 6, prefab: [green,green,dark,amber], step: [.04,.01], pos: [-.13,-.0215,0], attach: "board:face", skip: [1,6], rot: [0,0,0]}
+    - {id: route, type: grid, rows: 1, columns: 2, prefab: jack, step: [.035,.03], pos: [.0335,-.097,0], attach: "board:face"}
+    - {id: lead, type: single, prefab: plug, pos: [-.19,-.082,0], attach: "board:face"}
+    - {id: tail, type: single, prefab: plug, pos: [.016,-.097,0], attach: "board:face"}
+    - {id: meter, type: ring, count: 61, radius: .064, start: -30, sweep: 240, prefab: minor, attach: dial}
+    - {id: scale, type: ring, count: 13, radius: .057, start: -30, sweep: 240, prefab: major, attach: dial}
+    - {id: signal, type: grid, rows: 6, columns: 3, step: [.0103,.012], prefab: [amber,green,dark,dark], pos: [.239,.026,0], attach: "board:face"}
+    - {id: zero, type: grid, rows: 5, columns: 1, step: [.01,.013], prefab: [green,green,dark], pos: [.022,.029,0], attach: "board:face"}
+    - {id: panel, type: grid, rows: 2, columns: 2, step: [.207,.145], prefab: screw, pos: [.132,.033,0], attach: "board:face", twist: [-90,90]}
+    - {id: select, type: grid, rows: 1, columns: 6, step: [.026,.01], prefab: [key,key,key,record], pos: [.169,-.10,0], attach: "board:face"}
+    - {id: table, type: scatter, count: 18, radius: .011, size: [.346,.147], pos: [.047,0,.197], blocked: [[-.166,-.073,-.03,.001]], prefab: [washer,washer,washer,cap]}
+shots:
+  - id: shot-001
+    frames: 48
+    note: Track the channel trims, starting by the patch.
+    auto: {target: plugs-004-base, mode: cross, bias: [-.003,.047,.0055], radius: .068, fill: .91, yaw: -35, pitch: 22, travel: 1.94, fov: 34, iris_mm: 6}
+    portrait: {target: plugs-004-base, mode: crane, bias: [-.027,.049,.004], radius: .071, fill: .89, yaw: -33, pitch: 19, travel: 1.09, fov: 35, iris_mm: 6.1}
+  - id: shot-002
+    frames: 48
+    note: Move around the moving pointer.
+    auto: {target: dial, mode: orbit, radius: .09, pitch: 11, yaw: 16, sweep: 32, fill: .9, fov: 37, iris_mm: 5.2}
+  - id: shot-003
+    frames: 48
+    note: Pull back, showing the washers left on the bench.
+    auto: {target: board:face, mode: depart, radius: .194, bias: [0,-.021,.009], pitch: 20, yaw: -17, travel: .36, fill: .96, fov: 44, iris_mm: 9.3}
+    portrait: {target: board:face, mode: depart, radius: .194, bias: [-.003,-.032,.015], pitch: 19, yaw: -15, travel: .61, fill: .96, fov: 41, iris_mm: 10.1}

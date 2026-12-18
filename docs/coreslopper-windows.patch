@@ -1,0 +1,44 @@
+--- a/packages/cli/src/render.ts
++++ b/packages/cli/src/render.ts
+@@ -329,6 +329,21 @@
+   walk(naming);
+   walk(shots?.map(withoutLocalValues));
+   for (const file of props.localFiles ?? []) files.add(file);
++  if (process.platform === 'win32') {
++    // Serve only the assets we actually found. Avoid symlink privileges on Windows.
++    for (const file of files) {
++      const source = await realpath(join(root, file));
++      const local = relative(await realpath(root), source);
++      const target = resolve(dir, file);
++      const dest = relative(dir, target);
++      if ([local, dest].some(p => !p || p === '..' || p.startsWith('..' + sep) || isAbsolute(p))) {
++        throw new Error('Public asset escapes project: ' + file);
++      }
++      await mkdir(dirname(target), { recursive: true });
++      await copyFile(source, target);
++    }
++    return files.size;
++  }
+   // Remotion's file server refuses symlinked files but follows symlinked
+   // directories, so link the folders that hold the referenced files (the
+   // outermost one wins when folders are nested).
+@@ -356,7 +371,7 @@
+   return bundle({
+     entryPoint: join(root, 'packages/remotion/src/index.ts'),
+     publicDir,
+-    symlinkPublicDir: true,
++    symlinkPublicDir: process.platform !== 'win32',
+     webpackOverride: webpackOverrideFor(root),
+   });
+ }
+--- a/packages/cli/src/media.ts
++++ b/packages/cli/src/media.ts
+@@ -22,7 +22,7 @@
+   const local = join(repoRoot(), '.tools', 'ffmpeg', name);
+   if (existsSync(local)) return local;
+   try {
+-    execFileSync('which', [name], { stdio: 'ignore' });
++    execFileSync(process.platform === 'win32' ? 'where.exe' : 'which', [name], { stdio: 'ignore' });
+     return name;
+   } catch {
+     throw new ValidationError(

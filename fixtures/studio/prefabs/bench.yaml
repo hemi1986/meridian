@@ -1,0 +1,37 @@
+version: 1
+# Each local root sits at the support point of the part.
+prefabs:
+  dial:
+    - {id: gasket, asset: kit.solid@1, pos: [0,0,.0013], params: {shape: cylinder, size: [.029,.029,.003], surface: alloy, color: "121818"}}
+    - {id: seat, asset: kit.solid@1, attach: gasket, pos: [0,0,.0018], params: {shape: torus, size: [.024,.024,.0021], surface: steel, color: "b5a87e"}}
+    - {id: grip, asset: kit.solid@1, attach: gasket, pos: [0,0,.0081], params: {shape: cylinder, size: [.021,.021,.015], surface: fibre, color: "202122"}}
+    - {id: edge, asset: kit.solid@1, attach: grip, pos: [0,0,.0068], params: {shape: torus, size: [.0189,.0189,.0023], surface: steel, color: "5a5751"}}
+    - {id: face, asset: kit.solid@1, attach: grip, pos: [0,0,.0073], params: {shape: cylinder, size: [.0178,.0178,.002], surface: alloy, color: "bab6ac"}}
+    - {id: mark, asset: kit.solid@1, attach: face, pos: [0,.006,.00056], params: {size: [.00145,.007,.00126], color: "1a1517"}}
+  jack:
+    - {id: base, asset: kit.solid@1, pos: [0,0,.0015], params: {shape: cylinder, size: [.018,.018,.0032], surface: steel, color: "949288"}}
+    - {id: rim, asset: kit.solid@1, attach: base, pos: [0,0,.002], params: {shape: torus, size: [.0126,.0126,.0032], surface: steel, color: "a7a29a"}}
+    - {id: socket, asset: kit.solid@1, attach: base, pos: [0,0,.0013], params: {shape: cylinder, size: [.0105,.0105,.0013], surface: fibre, color: "0b0908"}}
+  plug:
+    - {id: nut, asset: kit.solid@1, pos: [0,0,.009], params: {shape: cylinder, size: [.015,.015,.013], surface: alloy, color: "bdbab1"}}
+    - {id: grip, asset: kit.solid@1, attach: nut, pos: [0,0,.017], params: {shape: cylinder, size: [.0152,.0152,.022], surface: fibre, color: "211e1a"}}
+    - {id: band, asset: kit.solid@1, attach: grip, pos: [0,0,.004], params: {shape: cylinder, size: [.016,.016,.005], surface: paint, color: "d05b28"}}
+    - {id: sleeve, asset: kit.solid@1, attach: nut, pos: [0,0,.031], params: {shape: cylinder, size: [.0102,.0102,.012], surface: fibre, color: "191716"}}
+  screw:
+    - {id: head, asset: kit.solid@1, pos: [0,0,.00063], params: {shape: cylinder, size: [.0095,.0095,.0014], surface: steel, color: "a59c8f"}}
+    - {id: slot, asset: kit.solid@1, attach: head, pos: [0,0,.00022], params: {size: [.0011,.0076,.00114], surface: fibre, color: "23201c"}}
+  amber:
+    - {id: rim, asset: kit.solid@1, pos: [0,0,.001], params: {shape: cylinder, size: [.0078,.0078,.0021], surface: alloy, color: "313330"}}
+    - {id: lens, asset: kit.solid@1, attach: rim, pos: [0,0,.0014], params: {shape: ellipsoid, size: [.0054,.0054,.0042], surface: light, color: "ff8426"}}
+  green:
+    - {id: rim, asset: kit.solid@1, pos: [0,0,.001], params: {shape: cylinder, size: [.0078,.0078,.0021], surface: alloy, color: "313330"}}
+    - {id: lens, asset: kit.solid@1, attach: rim, pos: [0,0,.0014], params: {shape: ellipsoid, size: [.0054,.0054,.0042], surface: light, color: "75edb4"}}
+  dark:
+    - {id: rim, asset: kit.solid@1, pos: [0,0,.001], params: {shape: cylinder, size: [.0078,.0078,.0021], surface: alloy, color: "313330"}}
+    - {id: lens, asset: kit.solid@1, attach: rim, pos: [0,0,.0014], params: {shape: ellipsoid, size: [.0054,.0054,.0042], surface: glass, color: "532f19"}}
+  washer:
+    - {id: hardware, asset: kit.solid@1, pos: [0,.0011,0], rot: [-90,0,0], params: {shape: torus, size: [.013,.013,.0024], surface: steel, color: "b5b4aa"}}
+  cap:
+    - {id: cap, asset: kit.solid@1, pos: [0,.0057,0], rot: [-90,0,0], params: {shape: cylinder, size: [.016,.016,.0115], surface: fibre, color: "252424"}}
+    - {id: trim, asset: kit.solid@1, attach: cap, pos: [0,0,.0055], params: {shape: cylinder, size: [.0135,.0135,.0014], surface: alloy, color: "b1aa9c"}}
+    - {id: mark, asset: kit.solid@1, attach: trim, pos: [0,.004,.00022], params: {size: [.0012,.0067,.00121], color: "9b371d"}}

@@ -1,0 +1,296 @@
+"""Plan a whole cut with paired lenses. Score paths on real geometry, then optimize continuity."""
+
+import math
+import tempfile
+from dataclasses import dataclass
+from itertools import product
+from pathlib import Path
+from typing import Literal
+
+import numpy as np
+from pydantic import Field, model_validator
+
+from .director import Move, compose, direct, read_layout
+from .io import checksum, digest, local, log, read, write_json, write_yaml
+from .motion import Lens, Rig
+from .project import Project
+from .scout import Scout
+from .spec import Anchor, Name, Point, Record, Scene
+
+
+class Intent(Move):
+    shot: Name
+    include: list[Name] = Field(default_factory=list, max_length=32)
+    left_of: tuple[Anchor, Anchor] | None = None
+    arc: float = Field(80, ge=0, le=180)
+    radius: float | None = Field(None, gt=0.001, le=280)
+    bias: Point | None = None
+    layer: int | None = Field(None, ge=0)
+    frames: int | None = Field(None, ge=2, le=1000000, strict=True)
+    note: str | None = Field(None, min_length=3)
+
+    def motion(self, search=None):
+        radius, center = self.radius, self.bias
+        if radius is None:
+            estimate, offset = (1, (0, 0, 0)) if search is None else search.estimate()
+            if center is not None:
+                # A noncentral look-at must still contain the entire estimated sphere.
+                estimate += float(np.linalg.norm(np.subtract(offset, center)))
+            else:
+                center = offset
+            radius = estimate
+        kwargs = self.model_dump(include=set(Move.model_fields))
+        kwargs.update(radius=radius, bias=center or (0, 0, 0))
+        return Move.model_validate(kwargs)
+
+
+class Brief(Record):
+    version: Literal[1]
+    source: Literal["scene", "board", "brief"]
+    takes: list[Intent] = Field(min_length=1, max_length=1000)
+
+    @model_validator(mode="after")
+    def unique(self):
+        if len(set(t.shot for t in self.takes)) != len(self.takes):
+            raise ValueError("one intention per shot")
+        for t in self.takes:
+            if self.source == "brief":
+                if t.frames is None or t.note is None:
+                    raise ValueError(f"{t.shot} needs frames and note in a standalone brief")
+            elif t.frames is not None or t.note is not None:
+                raise ValueError("frames and note come from the selected timeline")
+            if t.layer is not None and self.source != "board":
+                raise ValueError("layers are taken from the project, except for a new board binding")
+            if t.left_of and t.left_of[0] == t.left_of[1]:
+                raise ValueError("left_of requires two distinct anchors")
+        return self
+
+
+def source_scene(root, file, brief):
+    """Make provisional lenses for staging, without modifying an authored shot."""
+    if brief.source == "scene":
+        from .director import load
+
+        scene = load(root, file)
+        if [t.shot for t in brief.takes] != [s.id for s in scene.shots]:
+            raise ValueError("cover each scene shot exactly once in timeline order")
+        return scene
+    layout = read_layout(root, file)
+    if brief.source == "board":
+        return direct(
+            root,
+            layout,
+            dict(
+                version=1,
+                timing="absolute",
+                takes=[dict(shot=t.shot, auto=t.motion(), layer=t.layer) for t in brief.takes],
+            ),
+        )
+    doc = layout.model_dump()
+    doc["shots"] = [
+        dict(id=t.shot, frames=t.frames, note=t.note, camera=compose(t.motion()), subject=t.target)
+        for t in brief.takes
+    ]
+    return Scene.model_validate(doc)
+
+
+def stage(root, scene, dest, cache):
+    """Use a private working copy. A bare set does not need a pre-existing scene timeline."""
+    from .delivery import atomic_copy
+
+    write_yaml(dest / "studio/scene.yaml", scene.model_dump(mode="json", exclude_none=True))
+    if scene.references:
+        doc = read(local(root, "references.yaml"))
+        doc["references"] = [r for r in doc["references"] if r["id"] in scene.references]
+        write_yaml(dest / "references.yaml", doc)
+        for ref in doc["references"]:
+            if ref.get("file"):
+                rel = ref["file"]
+                if (
+                    not isinstance(rel, str)
+                    or not rel.startswith("assets/references/")
+                    or len(Path(rel).parts) != 3
+                ):
+                    raise ValueError("invalid study path")
+                atomic_copy(local(root, rel), local(dest, rel))
+    return Project(dest, cache)
+
+
+@dataclass
+class Choice:
+    quality: dict
+    start: np.ndarray
+    stop: np.ndarray
+
+
+def survey(search, intent, portrait):
+    aspect = 9 / 16 if portrait else 16 / 9
+    if intent.left_of:
+        for key in intent.left_of:
+            if key not in search.pose[search.start]:
+                raise ValueError(f"{intent.shot}: unknown screen-order anchor {key}")
+
+    def obeys(lens):
+        for frame in range(search.start, search.stop):
+            c = search.camera(lens, frame)
+            poses = search.pose[frame]
+            x, y, z = c.project(poses[intent.target][:3, 3], aspect)
+            if z <= 0.079 or min(x, 1 - x, y, 1 - y) < 0.01:
+                return False
+            if intent.left_of:
+                u, v = (c.project(poses[k][:3, 3], aspect) for k in intent.left_of)
+                if min(u[2], v[2]) <= 0.079 or u[0] + 0.01 > v[0]:
+                    return False
+        return True
+
+    result = search.search(intent.motion(search), intent.arc, portrait, limit=5, accepts=obeys)
+    items = []
+    for quality in result["ranked"]:
+        lens = Lens(compose(Move.model_validate(quality["auto"]), portrait))
+        items.append(
+            Choice(
+                quality, search.camera(lens, search.start).ahead, search.camera(lens, search.stop - 1).ahead
+            )
+        )
+    return result, items
+
+
+def turn(a, b):
+    return math.degrees(math.acos(max(-1, min(1, float(a @ b)))))
+
+
+def transition_cost(a, b, shared):
+    """Discourage apparent jump cuts and reversals of viewing direction on the same subject."""
+    if not shared:
+        return 0.0
+    angle = turn(a.stop, b.start)
+    area_change = abs(math.log(max(0.001, b.quality["screen_mean"]) / max(0.001, a.quality["screen_mean"])))
+    jump = max(0, 1 - angle / 30) * max(0, 1 - area_change / math.log(2.0))
+    reverse = max(0, (angle - 112) / 68)
+    return 0.125 * jump + 0.17 * reverse
+
+
+def best_path(groups, subjects):
+    """Dynamic programming over paired 16:9 / 9:16 options. Stable ties use probe order."""
+    scores = []
+    parents = []
+    for idx, group in enumerate(groups):
+        costs = []
+        source = []
+        for a, b in group:
+            agreement = (turn(a.start, b.start) + turn(a.stop, b.stop)) / 360.0
+            score = (a.quality["score"] + b.quality["score"]) * 0.5 - 0.215 * agreement
+            if not idx:
+                costs.append(score)
+                source.append(None)
+                continue
+            shared = bool(subjects[idx - 1] & subjects[idx])
+            prior = [
+                scores[j] - 0.5 * (transition_cost(c, a, shared) + transition_cost(d, b, shared))
+                for j, (c, d) in enumerate(groups[idx - 1])
+            ]
+            best = max(range(len(prior)), key=prior.__getitem__)
+            costs.append(score + prior[best])
+            source.append(best)
+        scores = costs
+        parents.append(source)
+    chosen = [max(range(len(scores)), key=scores.__getitem__)]
+    for row in parents[:0:-1]:
+        chosen.append(row[chosen[-1]])
+    return list(reversed(chosen))
+
+
+def solve(p, brief):
+    groups, subjects, reports = [], [], []
+    trees = {}
+    for t in brief.takes:
+        log(f"{t.shot} · {t.target} · {t.mode}")
+        search = Scout(p, t.shot, t.target, t.include, trees=trees)
+        wide, a = survey(search, t, False)
+        tall, b = survey(search, t, True)
+        groups.append(list(product(a, b)))
+        subjects.append(set(search.targets))
+        reports.append(
+            dict(shot=t.shot, targets=search.targets, frames=search.frames, landscape=wide, portrait=tall)
+        )
+    blocked = [t.shot for t, group in zip(brief.takes, groups, strict=True) if not group]
+    if blocked:
+        return dict(
+            ok=False,
+            blocked=blocked,
+            report=reports,
+            message="No feasible camera pair. Inspect obstruction, subject origin, left_of, radius and arc.",
+        )
+    ranks = best_path(groups, subjects)
+    shots = p.scene.model_dump()
+    takes = []
+    for t, group, rank, report, shot in zip(
+        brief.takes, groups, ranks, reports, shots["shots"], strict=True
+    ):
+        a, b = group[rank]
+        report["selected"] = [
+            report["landscape"]["ranked"].index(a.quality),
+            report["portrait"]["ranked"].index(b.quality),
+        ]
+        move = Move.model_validate(a.quality["auto"])
+        tall = Move.model_validate(b.quality["auto"])
+        shot.update(
+            camera=compose(move).model_dump(), portrait=compose(tall, True).model_dump(), subject=t.target
+        )
+        take = dict(shot=t.shot, auto=a.quality["auto"], portrait=b.quality["auto"])
+        if shot["layer"] is not None:
+            take["layer"] = shot["layer"]
+        takes.append(take)
+    p.scene = Scene.model_validate(shots)
+    p.rig = Rig(p.scene, p.models)
+    p.identity = digest(p.scene, p.refs)
+    return dict(ok=True, report=reports, takes=takes)
+
+
+def coverage(project, brief_path, out, cache=None):
+    """Publish a complete variant atomically. Failed proposals leave no partial project."""
+    from .workspace import freeze
+
+    project = Path(project).resolve()
+    root = project
+    file = local(root, "studio/scene.yaml")
+    if project.is_file():
+        file = project
+        root = project.parent.parent if project.parent.name == "studio" else project.parent
+    out = Path(out).resolve()
+    if out.exists():
+        raise ValueError("coverage requires a new output directory")
+    brief = Brief.model_validate(read(Path(brief_path)))
+    scene = source_scene(root, file, brief)
+    cache = Path(cache).resolve() if cache else local(root, ".meridian")
+    if cache.is_relative_to(out):
+        raise ValueError("keep the geometry cache outside the new variant")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".lens-", dir=out.parent) as temp:
+        dest = Path(temp) / "candidate"
+        p = stage(root, scene, Path(temp) / "set", cache)
+        result = solve(p, brief)
+        if not result["ok"]:
+            return result
+        data = freeze(p, dest)
+        write_yaml(dest / "takes.yaml", dict(version=1, timing="absolute", takes=result["takes"]))
+        write_yaml(
+            dest / "coverage.yaml",
+            brief.model_dump(mode="json", exclude_none=True, exclude_defaults=True) | dict(version=1),
+        )
+        write_json(dest / "coverage.json", dict(version=1, scene=p.identity, decisions=result["report"]))
+        snap = read(dest / "snapshot.json")
+        for name in ("takes.yaml", "coverage.yaml", "coverage.json"):
+            snap["files"][name] = checksum(dest / name)
+        write_json(dest / "snapshot.json", snap)
+        dest.rename(out)
+    return dict(
+        ok=True,
+        folder=out,
+        source=data["source"],
+        frames=data["frames"],
+        shots=len(result["takes"]),
+        report=out / "coverage.json",
+        selection=[d["selected"] for d in result["report"]],
+        bindings=out / "takes.yaml",
+    )

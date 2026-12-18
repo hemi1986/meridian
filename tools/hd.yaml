@@ -1,0 +1,26 @@
+version: 1
+films:
+- project: ../projects/orbital
+  label: ORBITAL
+  title: Ankunft an der Meridian-Station
+  delivery: Master
+  shots: [Anflug, Vorbeiflug, Kontakt A1, Ankunft B2, Rückflug]
+  notes:
+    - Hinter dem Frachter HT-04 öffnet sich der Blick auf das Ringhabitat. Die Erde liegt unter der Station.
+    - Die Kamera gleitet an den Frachtmodulen entlang. Der Frachter richtet seinen Kopplungsring an A1 aus.
+    - Zwei Flansche treffen aufeinander. Acht Greifer fahren hinter den Ring und sichern den Frachter.
+    - Die Passagierfähre Aurora nähert sich dem zweiten Anschluss. Der Frachter bleibt an A1 verriegelt.
+    - Beide Schiffe bleiben an der Station. Der Rückflug zeigt den gesamten Ring und die Sonnenkollektoren.
+  covers: [32, 174, 310, 391, 559]
+  vehicles: {alpha: HT-04, bravo: Aurora}
+  note: >-
+    Fünf Einstellungen derselben 3D-Szene. Die Anzeigen folgen den Bewegungsdaten der Simulation.
+    Vor dem Kontakt zeigt jeder Balken den zurückgelegten Anteil des axialen Anflugs, danach den Schließweg der Greifer.
+    Ein Klick auf die Zahl springt zum Kontakt oder zur Verriegelung. Alle Einzelclips sind stumm.
+  formats:
+  - {label: Full HD, file: ORBITAL-HD.mp4}
+  - {label: CoreSlopper, file: CoreSlopper.mp4}
+  links:
+    Kontaktbogen: Master/review.jpg
+    Prüfprotokoll: Master/qa.json
+    Schnittvergleich: CoreSlopper.qa.json

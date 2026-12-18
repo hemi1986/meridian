@@ -1,0 +1,24 @@
+version: 1
+id: gauge
+title: Hard light test
+seed: 50001
+fps: 24
+environment:
+  sun: [-.5,.57,.707]
+  sun_rgb: [1.32,1.14,1.04]
+  fill: [.044,.071,.122]
+  panels:
+    - {pos: [2,3,1], aim: [0,0,0], radiance: [5,6,8], size: [1.2,.7]}
+objects:
+  - {id: housing, asset: "kit.solid@1", params: {shape: casing, size: [2.4,1.6,.41], surface: alloy, color: "939393"}}
+  - {id: glow, asset: "kit.solid@1", attach: housing, pos: [0,0,.226], params: {shape: torus, size: [.827,1,.142], surface: light, color: "fffade"}}
+  - {id: hand, asset: "kit.solid@1", attach: housing, pos: [0,0,.382], motion: {type: spin, axis: z, degrees_sec: 122}, params: {shape: box, size: [1.2,.082,.091], color: "e93212"}}
+shots:
+  - id: shot-001
+    frames: 14
+    note: Slide past the face.
+    auto: {target: housing, mode: orbit, yaw: 2, sweep: 27, pitch: 27, radius: 1, fill: .82}
+  - id: shot-002
+    frames: 10
+    note: Find the dial.
+    auto: {target: housing, mode: approach, yaw: 27, pitch: -9, radius: .61, fill: .94}

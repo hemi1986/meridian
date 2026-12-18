@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meridian · CoreSlopper"
+  short_description: "Einstellungen anbinden und lokale Clips bereitstellen"
+  default_prompt: "Nutze $studio-coreslopper, um passende Storyboard-Slots zu ermitteln und geprüfte Clips in CoreSlopper einzubinden."

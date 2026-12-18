@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meridian · Referenzen"
+  short_description: "Fotos und Videos nach Rolle und Herkunft einbinden"
+  default_prompt: "Nutze $studio-references, um mein Bild- und Videomaterial als überprüfbare Referenzen einzubinden."

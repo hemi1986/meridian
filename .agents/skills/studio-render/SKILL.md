@@ -1,0 +1,50 @@
+---
+name: studio-render
+description: "Use when rendering frames, contact sheets, a full silent master, HDR10 HEVC, EXR or restarting an interrupted Meridian render. Beschreibt Profile, Cache, Kosten und Ausgabeprüfung."
+---
+
+# Meridian · Rendern
+
+<!--STUDIO_ROOT-->
+
+Arbeite im Studio-Stamm. Prüfe mit `doctor` den tatsächlichen OpenGL-Treiber sowie FFmpeg und mit `plan` Laufzeit und Bildzahl. Verwende unter Windows `.\studio.cmd` und sonst `python studio.py` in der eingerichteten Umgebung. Nutze `--json` und werte `ok` sowie den Exitcode aus.
+
+## Proben
+
+```powershell
+$p = 'projects\orbital'
+.\studio.cmd validate $p --json
+.\studio.cmd check $p --strict --json
+.\studio.cmd preview $p --profile draft --out .work\board.jpg --json
+.\studio.cmd frame $p --frame 308 --profile master --samples 24 --out .work\test.png --json
+.\studio.cmd frame $p --frame 308 --profile master --samples 24 --out .work\linear.exr --json
+```
+
+Öffne die Probe. Prüfe Bildwirkung und Freigabe der Motive. Miss einen repräsentativen Satz aus Totale und Nahaufnahme mit dem Zielprofil. Berücksichtige beim freien Speicher die Zwischenbilder und bei `--hdr` zusätzlich die komprimierten 10-Bit-Daten. `--height` bezeichnet die kurze Kante. `--rays` ist ein Vielfaches von 64, `--samples` steuert räumliche und zeitliche Abtastung und `--shutter` den Öffnungswinkel in Grad.
+
+## Fortsetzen und ausliefern
+
+```powershell
+.\studio.cmd render $p --profile master --frames 0:12,288 --json
+.\studio.cmd status $p --profile master --json
+.\studio.cmd run $p --profile master --strict --out .work\fertig --json
+.\studio.cmd run $p --profile uhd --hdr --strict --out .work\film-4k --json
+```
+
+Verwende nur die gewünschten Ausgaben. Für Hochformat füge `--portrait` hinzu und wähle einen eigenen Ausgabeordner. Die Endgrenze von `--frames` ist exklusiv. `--shots shot-002,shot-003` wählt ganze Einstellungen. Bei Abbruch wiederhole `run` mit identischen Optionen. `resume` verhält sich wie `render`. Beide füllen fehlende Bilder auf. Nur `run` führt den gesamten Prüfablauf aus. `--force` ist für eine bewusst verlangte Neuberechnung.
+
+Änderungen an einer Kamera betreffen die zugehörige Einstellung im jeweiligen Bildformat. Änderungen an Objekten, Licht, globaler Zeitachse oder Rendercode können viele Einstellungen ungültig machen. Ein anderer `--cache` ändert den Speicherort. Verschiedene Qualitätsstufen oder Formate brauchen getrennte Lieferordner.
+
+Prüfe `manifest.json`, `qa.json`, `review.jpg`, den stummen H.264-Master, optional den 10-Bit-PQ-Master und alle stummen Clips. Gib die Pfade an `studio-review` weiter. Ein Teilbereich ohne vollständige Lieferung ist ein Zwischenstand.
+
+## Füge eine Tonspur für die Sichtung hinzu
+
+```powershell
+.\studio.cmd mix .work\cut\orbital.mp4 projects\orbital\audio\song.wav --out .work\film.mp4 --json
+```
+
+`mix` benötigt eine exakt passende Mono- oder Stereo-PCM-WAV und einen stummen Studio-Master. Das Bild bleibt beim Hinzufügen des AAC-Tons bitgleich. Für CoreSlopper bleiben die Clips stumm. Der dortige Schnitt nutzt die Spur einmal. Eine lokale Sichtungsseite entsteht mit `screen` nach dem Muster von `tools/hd.yaml`. Die Seite und alle dazugehörigen Filme bleiben im selben Ausgabebaum.
+
+## Eine ganze Produktion rendern
+
+Nutze für ein oder mehrere Sets `produce` gemäß `docs/Produktion.md`. Stelle `portrait` und `coreslopper` im Auftrag ein, die Bildqualität über die Befehlsoptionen. Für zwei Ausgabeformate und eine exakte WAV-Datei reichen `portrait: true` und `audio`. `--hdr` liefert zusätzlich den PQ-Master im Querformat. Beginne mit `--plan-only` und dann mit `--profile draft` in einem eigenen Ordner. Prüfe globalen Schnitt und lokale Zeitangaben in `production.json`. Für die fertige Lieferung muss `complete` wahr sein. Nach Abbruch wiederhole den Befehl. Die Zwischenspeicher liegen an den Quellsets.

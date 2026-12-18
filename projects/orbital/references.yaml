@@ -1,0 +1,34 @@
+version: 1
+references:
+- id: r461245df
+  kind: location
+  title: ISS fly-around · scale and reflected light
+  added: '2026-12-17'
+  url: https://www.nasa.gov/wp-content/uploads/2023/03/iss066e079893.jpg
+- id: r661f064d
+  kind: concept
+  title: Approach to Harmony · mating plane
+  added: '2026-12-17'
+  url: https://www.nasa.gov/wp-content/uploads/2023/03/iss058e027328.jpg
+- id: r40a42c45
+  kind: other
+  title: Blue Marble July with topography
+  added: '2026-12-17'
+  url: https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography/july/world.topo.200407.3x21600x10800.jpg
+  file: assets/references/earth.jpg
+- id: rc792eca2
+  kind: other
+  title: 8K Earth clouds
+  added: '2026-12-17'
+  url: https://www.solarsystemscope.com/textures/download/8k_earth_clouds.jpg
+  file: assets/references/scope-clouds.jpg
+- id: rac103edd
+  kind: footage
+  title: Orbital structure and scale study · sky stars
+  added: '2026-12-17'
+  url: https://www.youtube.com/watch?v=JEpiTo5rERk
+- id: re76e466f154f
+  kind: look
+  title: collar-study
+  added: '2026-12-17'
+  url: https://www.esa.int/media/space-shuttle-docking-port

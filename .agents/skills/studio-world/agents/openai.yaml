@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meridian · Szenenbau"
+  short_description: "Maßstab und Objektbeziehungen einer 3D-Welt festlegen"
+  default_prompt: "Nutze $studio-world, um eine neue maßstäbliche 3D-Szene im Studio anzulegen."

@@ -1,0 +1,10 @@
+{
+  "rc11ef59d0154": {
+    "credit": "Original M26 carton. Geometry and print from tools/make_carton.py.",
+    "origin": "authored",
+    "rights": "own",
+    "role": "mesh",
+    "sha256": "c11ef59d0154d2ba33edaeca50b9b5ec6ad0c49421d01261faacbcad8560eae6",
+    "use": "Place the box on the walnut desk as a fully shaded prop. Check readable labels."
+  }
+}

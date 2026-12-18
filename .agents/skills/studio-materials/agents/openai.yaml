@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meridian · Materialien"
+  short_description: "Oberflächen und Texturmaßstab in Nahaufnahmen prüfen"
+  default_prompt: "Nutze $studio-materials, um die Oberflächen der Szene unter verschiedenen Blickwinkeln zu prüfen."

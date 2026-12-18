@@ -1,0 +1,635 @@
+version: 1
+id: orbital
+title: ORBITAL — Arrival at Meridian Station
+fps: 24
+seed: 780403
+references:
+  re76e466f154f:
+    role: geometry
+    origin: real
+    use: Study optical alignment targets, mottled insulation, cover-plate sizes, harness clips and warm stencilled
+      serial tags.
+    credit: NASA via ESA, STS-108 view of PMA-2. Geometry study only.
+    rights: study
+  r461245df:
+    role: lighting
+    origin: real
+    use: Keep shadows deep and cool, interrupt silver with dark service zones, separate the PV blankets.
+    credit: NASA, ISS066-E-079893, ISS from Crew Dragon.
+    rights: study
+  r661f064d:
+    role: geometry
+    origin: real
+    use: Read the circular landing collar, thermal seams, scale of railings and utility access.
+    credit: NASA, ISS058-E-027328, uncrewed Dragon approaching Harmony.
+    rights: study
+  rac103edd:
+    role: camera
+    origin: supplied
+    use: Study apparent scale through a near object crossing the habitat at 70–88s and a distant offset planet at
+      137s. Author a new composition.
+    credit: sky stars, Codex 6.3 Rendered This Space Elevator. Comparison only.
+    rights: study
+    window:
+    - 70.0
+    - 141.0
+  r40a42c45:
+    role: texture
+    origin: real
+    use: Equirectangular ground reflectance. Decode color in the planet shader.
+    credit: NASA Earth Observatory, Blue Marble Next Generation with topography, July. Reto Stöckli, NASA GSFC.
+    rights: licensed
+    sha256: 40a42c4511ccfbcdc6928d026a50da190e718772c7e6141ebd4ee9dbe946eda8
+  rc792eca2:
+    role: texture
+    origin: authored
+    use: Cloud coverage, projected onto a separate sphere with sun offset and added structure.
+    credit: Solar System Scope, 8K Earth clouds. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ — resampled,
+      displaced, relit.
+    rights: licensed
+    sha256: c792eca228989d36ebb45d3ea6ff1198be5e21a25d70d2fbcb2124ffd14ba7f5
+environment:
+  sun:
+  - -0.831
+  - 0.525
+  - 0.087
+  sun_rgb:
+  - 2.048
+  - 1.934
+  - 1.831
+  ambient:
+  - 0.014
+  - 0.02
+  - 0.031
+  fill:
+  - 0.48
+  - 0.664
+  - 0.912
+  sky: '000000'
+  exposure: -0.17
+  bloom: 0.117
+  grain: 0.003
+  planet:
+    ground: r40a42c45
+    clouds: rc792eca2
+    direction:
+    - 0.203
+    - -0.65
+    - -0.733
+    radius_km: 6371.0
+    altitude_km: 10100.0
+    longitude: -93.0
+    axial_tilt: 12.0
+    drift_deg_sec: 0.027
+    cloud_bias: 0.0
+  panels: []
+objects:
+- pos:
+  - 0.0
+  - 0.0
+  - 0.0
+  rot:
+  - 0.0
+  - 0.0
+  - 0.0
+  id: haven
+  asset: station.habitat@1
+  params:
+    radius: 72
+    sectors: 48
+    spokes: 5
+    phase: 11
+  refs:
+  - rac103edd
+- pos:
+  - 0.0
+  - 0.0
+  - 0.0
+  rot:
+  - 0.0
+  - 0.0
+  - 0.0
+  id: hub
+  asset: station.terminal@1
+  params:
+    spacing: 8.2
+  refs:
+  - r461245df
+- pos:
+  - 0.0
+  - 0.0
+  - 0.0
+  rot:
+  - 0.0
+  - 0.0
+  - 0.0
+  id: arrays
+  asset: station.power@1
+  params: {}
+  attach: hub:power
+  refs:
+  - r461245df
+- pos:
+  - 0.0
+  - 0.0
+  - 0.0
+  rot:
+  - 0.0
+  - 0.0
+  - 0.0
+  id: alpha
+  asset: port.active@1
+  params:
+    code: A1
+  attach: hub:left
+  refs:
+  - r661f064d
+  - re76e466f154f
+- pos:
+  - 0.0
+  - 0.0
+  - 0.0
+  rot:
+  - 0.0
+  - 0.0
+  - 0.0
+  id: bravo
+  asset: port.active@1
+  params:
+    code: B2
+  attach: hub:right
+  refs:
+  - r661f064d
+  - re76e466f154f
+- pos:
+  - 0.0
+  - 0.0
+  - 0.0
+  rot:
+  - 0.0
+  - 0.0
+  - 0.0
+  id: tug
+  asset: ship.cargo@1
+  params: {}
+  attach: alpha:face
+  motion:
+    type: dock
+    start: 0
+    align: 165
+    final: 250
+    contact: 288
+    locked: 324
+    from_m: 83.0
+    align_m: 7.5
+    final_m: 0.92
+    lateral:
+    - -17.0
+    - 7.0
+    attitude:
+    - -4.0
+    - -11.0
+    - 24.0
+  refs: []
+- pos:
+  - 0.0
+  - 0.0
+  - 0.0
+  rot:
+  - 0.0
+  - 0.0
+  - 0.0
+  id: liner
+  asset: ship.ferry@1
+  params: {}
+  attach: bravo:face
+  motion:
+    type: dock
+    start: 0
+    align: 340
+    final: 420
+    contact: 456
+    locked: 494
+    from_m: 142.0
+    align_m: 11.0
+    final_m: 0.84
+    lateral:
+    - 26.0
+    - -6.5
+    attitude:
+    - 9.0
+    - 15.0
+    - -28.0
+  refs: []
+shots:
+- id: shot-001
+  frames: 120
+  note: Beyond the sunlit array, the freight tug descends into the open wheel.
+  camera:
+    eye_on: haven
+    aim_on: haven
+    keys:
+    - t: 0.0
+      eye:
+      - 150.48109033583287
+      - 116.66444156308904
+      - 283.01376912877305
+      aim:
+      - 0.0
+      - 0.0
+      - 0.0
+      fov: 34.0
+      roll: -19.0
+      ev: 0.0
+    - t: 1.0
+      eye:
+      - 112.29932114614392
+      - 87.06301609185748
+      - 211.20430531997985
+      aim:
+      - 0.0
+      - 0.0
+      - 0.0
+      fov: 34.0
+      roll: -19.0
+      ev: 0.0
+    iris_mm: 0.0
+  portrait:
+    eye_on: haven
+    aim_on: haven
+    keys:
+    - t: 0.0
+      eye:
+      - 190.17695837208313
+      - 147.43971217334223
+      - 357.6708387094444
+      aim:
+      - 0.0
+      - 0.0
+      - 0.0
+      fov: 45.900000000000006
+      roll: -19.0
+      ev: 0.0
+    - t: 1.0
+      eye:
+      - 141.92310326274858
+      - 110.02963595025538
+      - 266.91853635033164
+      aim:
+      - 0.0
+      - 0.0
+      - 0.0
+      fov: 45.900000000000006
+      roll: -19.0
+      ev: 0.0
+    iris_mm: 0.0
+  subject: haven
+  refs: []
+- id: shot-002
+  frames: 120
+  note: Track along the loaded tug to the identification band on pier A1.
+  camera:
+    eye_on: tug:center
+    aim_on: tug:center
+    keys:
+    - t: 0.0
+      eye:
+      - -41.75038991496323
+      - 25.072549053366192
+      - -1.1192116665146767
+      aim:
+      - -0.03696000576019309
+      - 0.0
+      - -0.026907062530515446
+      fov: 28.0
+      roll: -21.0
+      ev: 0.0
+    - t: 0.3333333333333333
+      eye:
+      - -40.92699248113562
+      - 25.072549053366192
+      - 8.292264068094358
+      aim:
+      - -0.03696000576019309
+      - 0.0
+      - -0.026907062530515446
+      fov: 28.0
+      roll: -21.0
+      ev: 0.0
+    - t: 0.6666666666666666
+      eye:
+      - -38.00757728076101
+      - 25.072549053366192
+      - 17.27730016846649
+      aim:
+      - -0.03696000576019309
+      - 0.0
+      - -0.026907062530515446
+      fov: 28.0
+      roll: -21.0
+      ev: 0.0
+    - t: 1.0
+      eye:
+      - -33.14179315874061
+      - 25.072549053366192
+      - 25.375324848291978
+      aim:
+      - -0.03696000576019309
+      - 0.0
+      - -0.026907062530515446
+      fov: 28.0
+      roll: -21.0
+      ev: 0.0
+    iris_mm: 0.0
+  portrait:
+    eye_on: tug:center
+    aim_on: tug:center
+    keys:
+    - t: 0.0
+      eye:
+      - -53.458559367598845
+      - 32.10993853596936
+      - -1.4258008735201415
+      aim:
+      - -0.03696000576019309
+      - 0.0
+      - -0.026907062530515446
+      fov: 37.800000000000004
+      roll: -21.0
+      ev: 0.0
+    - t: 0.3333333333333333
+      eye:
+      - -52.40404987458302
+      - 32.10993853596936
+      - 10.627297785409
+      aim:
+      - -0.03696000576019309
+      - 0.0
+      - -0.026907062530515446
+      fov: 37.800000000000004
+      roll: -21.0
+      ev: 0.0
+    - t: 0.6666666666666666
+      eye:
+      - -48.66521014011982
+      - 32.10993853596936
+      - 22.13426328430311
+      aim:
+      - -0.03696000576019309
+      - 0.0
+      - -0.026907062530515446
+      fov: 37.800000000000004
+      roll: -21.0
+      ev: 0.0
+    - t: 1.0
+      eye:
+      - -42.43369260455459
+      - 32.10993853596936
+      - 32.5052500626518
+      aim:
+      - -0.03696000576019309
+      - 0.0
+      - -0.026907062530515446
+      fov: 37.800000000000004
+      roll: -21.0
+      ev: 0.0
+    iris_mm: 0.0
+  subject: tug:center
+  refs: []
+- id: shot-003
+  frames: 120
+  note: Watch the gap vanish and the yellow capture fingers drop behind the flange.
+  camera:
+    eye_on: alpha:face
+    aim_on: alpha:face
+    keys:
+    - t: 0.0
+      eye:
+      - -8.805328781422581
+      - 5.23678393039421
+      - -0.9806601528949509
+      aim:
+      - 0.0
+      - 0.0
+      - 0.0
+      fov: 29.0
+      roll: -23.0
+      ev: 0.0
+    - t: 1.0
+      eye:
+      - -8.583154412547543
+      - 5.23678393039421
+      - 2.19658134718259
+      aim:
+      - 0.0
+      - 0.0
+      - 0.0
+      fov: 29.0
+      roll: -23.0
+      ev: 0.0
+    iris_mm: 0.0
+  portrait:
+    eye_on: alpha:face
+    aim_on: alpha:face
+    keys:
+    - t: 0.0
+      eye:
+      - -11.220439384066905
+      - 6.691472329948032
+      - -0.8117791679610633
+      aim:
+      - 0.0
+      - 0.0
+      - 0.0
+      fov: 39.150000000000006
+      roll: -23.0
+      ev: 0.0
+    - t: 1.0
+      eye:
+      - -10.998265015191867
+      - 6.691472329948032
+      - 2.3654623321164774
+      aim:
+      - 0.0
+      - 0.0
+      - 0.0
+      fov: 39.150000000000006
+      roll: -23.0
+      ev: 0.0
+    iris_mm: 0.0
+  subject: alpha:face
+  refs: []
+- id: shot-004
+  frames: 144
+  note: Drift past the ferry windows and find the B2 collar at contact.
+  camera:
+    eye_on: liner
+    aim_on: liner
+    keys:
+    - t: 0.0
+      eye:
+      - -26.134822281219808
+      - 13.560338712397112
+      - 30.35198901922558
+      aim:
+      - 0.0
+      - 0.7602800130844116
+      - 6.820089340209961
+      fov: 29.0
+      roll: 14.0
+      ev: 0.0
+    - t: 0.3333333333333333
+      eye:
+      - -20.67115665956154
+      - 13.560338712397112
+      - 35.271495641657765
+      aim:
+      - 0.0
+      - 0.7602800130844116
+      - 6.820089340209961
+      fov: 29.0
+      roll: 14.0
+      ev: 0.0
+    - t: 0.6666666666666666
+      eye:
+      - -14.304062300665683
+      - 13.560338712397112
+      - 38.94753928372203
+      aim:
+      - 0.0
+      - 0.7602800130844116
+      - 6.820089340209961
+      fov: 29.0
+      roll: 14.0
+      ev: 0.0
+    - t: 1.0
+      eye:
+      - -7.311811780724497
+      - 13.560338712397112
+      - 41.2194591986457
+      aim:
+      - 0.0
+      - 0.7602800130844116
+      - 6.820089340209961
+      fov: 29.0
+      roll: 14.0
+      ev: 0.0
+    iris_mm: 0.0
+  portrait:
+    eye_on: liner
+    aim_on: liner
+    keys:
+    - t: 0.0
+      eye:
+      - -33.410150203205426
+      - 17.12357795910448
+      - 36.90272370377443
+      aim:
+      - 0.0
+      - 0.7602800130844116
+      - 6.820089340209961
+      fov: 39.150000000000006
+      roll: 14.0
+      ev: 0.0
+    - t: 0.3333333333333333
+      eye:
+      - -26.42552688664034
+      - 17.12357795910448
+      - 43.191706785906625
+      aim:
+      - 0.0
+      - 0.7602800130844116
+      - 6.820089340209961
+      fov: 39.150000000000006
+      roll: 14.0
+      ev: 0.0
+    - t: 0.6666666666666666
+      eye:
+      - -18.285981241382416
+      - 17.12357795910448
+      - 47.89107565527753
+      aim:
+      - 0.0
+      - 0.7602800130844116
+      - 6.820089340209961
+      fov: 39.150000000000006
+      roll: 14.0
+      ev: 0.0
+    - t: 1.0
+      eye:
+      - -9.347250470002832
+      - 17.12357795910448
+      - 50.79544534222192
+      aim:
+      - 0.0
+      - 0.7602800130844116
+      - 6.820089340209961
+      fov: 39.150000000000006
+      roll: 14.0
+      ev: 0.0
+    iris_mm: 0.0
+  subject: liner
+  refs: []
+- id: shot-005
+  frames: 72
+  note: Both ships held. Draw back into the shadow of the habitat with Earth below.
+  camera:
+    eye_on: haven
+    aim_on: haven
+    keys:
+    - t: 0.0
+      eye:
+      - -129.24353301672573
+      - 73.21390284966427
+      - 184.57889406214557
+      aim:
+      - 0.0
+      - 0.0
+      - 0.0
+      fov: 34.0
+      roll: 24.0
+      ev: 0.0
+    - t: 1.0
+      eye:
+      - -208.08208815692842
+      - 117.87438358795946
+      - 297.1720194400543
+      aim:
+      - 0.0
+      - 0.0
+      - 0.0
+      fov: 34.0
+      roll: 24.0
+      ev: 0.0
+    iris_mm: 0.0
+  portrait:
+    eye_on: haven
+    aim_on: haven
+    keys:
+    - t: 0.0
+      eye:
+      - -163.18536640520443
+      - 92.44127952561739
+      - 233.05285576107437
+      aim:
+      - 0.0
+      - 0.0
+      - 0.0
+      fov: 45.900000000000006
+      roll: 24.0
+      ev: 0.0
+    - t: 1.0
+      eye:
+      - -262.7284399123791
+      - 148.83046003624398
+      - 375.2150977753297
+      aim:
+      - 0.0
+      - 0.0
+      - 0.0
+      fov: 45.900000000000006
+      roll: 24.0
+      ev: 0.0
+    iris_mm: 0.0
+  subject: haven
+  refs: []

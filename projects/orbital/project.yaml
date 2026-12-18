@@ -1,0 +1,13 @@
+version: 1
+slug: orbital
+title: ORBITAL — Arrival at Meridian Station
+created: "2026-12-17T19:00:00Z"
+workflow:
+  version: 0.24.0
+# Required positive schema value. No external generation, no API credentials.
+budget_usd: 1
+formats:
+  master: {aspect: "16:9", width: 1920, height: 1080, fps: 24}
+  derivatives: []
+providers: {image: mock, video: mock, song: import}
+models: {}

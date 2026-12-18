@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meridian · Regie"
+  short_description: "Storyboards in prüfbare 3D-Einstellungen übersetzen"
+  default_prompt: "Nutze $studio-director, um ein Storyboard als eigenständige 3D-Produktion zu planen, umzusetzen und zu prüfen."

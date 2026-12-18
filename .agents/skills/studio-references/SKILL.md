@@ -1,0 +1,29 @@
+---
+name: studio-references
+description: "Use when planning, collecting, generating, inspecting or registering reference images and clips for a Meridian scene. Behandelt Realaufnahmen, lokale und Cloudmodelle, Nutzungsrechte, Zeitfenster und den Unterschied zwischen Studie und Renderdaten."
+---
+
+# Meridian · Referenzen
+
+<!--STUDIO_ROOT-->
+
+Lies `docs/Referenzen.md` im Studio-Stamm für Aufnahmepläne, Beispielprompts, Quellenangaben und die Aufteilung von realen und erzeugten Studien.
+
+## Formuliere den Zweck vor der Suche
+
+1. Schreibe pro ungelöster Frage einen erkennbaren Bildtest. Beispielhaft kann eine Halterung in der Seitenansicht frei über den Flansch laufen, das Metall im Gegenlicht feine Kratzer zeigen oder der Planet über zwei Schnitte dieselbe Lichtrichtung halten.
+2. Sammle für ein Hauptobjekt nach Möglichkeit eine Totale mit Maßbezug, zwei ergänzende Winkel, ein Oberflächendetail und eine Rückseite. Nutze für Kamerafahrt und Bewegung je ein kurzes, relevantes Zeitfenster. Entscheide ausdrücklich, welche Merkmale trotz abweichender Fotos bindend bleiben.
+3. Verwende selbst erstelltes oder freigegebenes Material, reale Quellen oder Ausgaben lokaler bzw. externer Bild- und Videomodelle. Halte Anbieter, Modellversion, Prompt, Seed, Seitenverhältnis und Änderungen fest, soweit bekannt. Übertrage private Vorlagen nur bei entsprechender Freigabe an externe Dienste.
+4. Prüfe jede Datei mit `study` und öffne das Ergebnis. Zeitlich gleiche Abstände garantieren keine gleichen Blickwinkel. Stelle bei Videos Szenenwechsel, Verformungen und Kamerabewegungen fest. Erfasse einen unzugänglichen Link als ungeprüft.
+
+```powershell
+$p = 'projects\mein-film'
+.\studio.cmd schema reference --json
+.\studio.cmd study .\eingang\fahrt.mp4 --window 2 6 --count 9 --columns 3 --out .work\fahrt.jpg --json
+.\studio.cmd ref-add $p .\eingang\fahrt.mp4 --role camera --origin supplied --rights study --window 2 6 --credit "Vom Auftraggeber bereitgestellte Fahrt" --use "Geschwindigkeit und Verdeckung am Schwenkpunkt vergleichen" --bind --json
+.\studio.cmd references $p --json
+```
+
+`ref-add` benötigt einen vorhandenen Projektordner. Es darf vor dem ersten Entwurf laufen. Mit `--bind` speichert es die Rolle in `studio/studies.json`. Ohne diese Option füge die ausgegebene Zuordnung unter `references` in `studio/scene.yaml` ein. Verwende die ID in `refs` passender Objekte oder Shots. Ein reiner Link ist mit `--url` und ohne lokalen Pfad möglich. Er wird nie abgerufen.
+
+`texture`, `mesh` und `plate` liefern direkt verwendbare Renderdaten. Sie brauchen eine lokale Datei mit SHA-256 und belegter Freigabe über `own`, `licensed` oder für zweckgebunden angeliefertes Material `origin: supplied` mit `rights: project`. Bei bewegten Aufnahmen lies `studio-plate`. Für animierte GLBs nutze `studio-actor`. `study` dient der visuellen Analyse. Gib Entscheidungen über Maßstab, Materialien oder Licht als konkrete Studio-Parameter weiter. Fehlende Ansichten und unsichere Maße gehören in den Übergabebericht.

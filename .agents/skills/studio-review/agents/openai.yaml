@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meridian · Bildprüfung"
+  short_description: "Bewegung, Geometrie, Licht und Schnitt kontrollieren"
+  default_prompt: "Nutze $studio-review, um diese Produktion vor der Übergabe visuell und technisch zu kontrollieren."

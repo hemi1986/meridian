@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meridian · Figurenreferenz"
+  short_description: "Drehvideos auf Eignung für 3D-Figuren prüfen"
+  default_prompt: "Nutze $studio-character-reference, um mein Drehvideo zu sichten und die fehlenden Ansichten für einen animierbaren Charakter zu bestimmen."

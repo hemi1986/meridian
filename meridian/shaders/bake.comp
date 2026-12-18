@@ -1,0 +1,68 @@
+#version 430
+layout(local_size_x = 64) in;
+#include "rays.glsl"
+#include "panels.glsl"
+struct Point {vec4 pos; vec4 n;};
+layout(std430,binding=2) readonly buffer Rec {Point receivers[];};
+layout(std430,binding=3) writeonly buffer Cache {vec4 light[];};
+
+uniform int first, endNode;
+uniform uint start, pass, samples;
+uniform vec3 sun, sunlight, fillDir, fill, ambient;
+uniform float edge;
+shared vec4 sRGB[64];
+
+void main(){
+    uint local=gl_LocalInvocationID.x;
+    uint target=start+gl_WorkGroupID.x;
+    uint sampleId=local+pass*64u;
+    Point pt=receivers[target];
+    seed=hash(target*137u+sampleId+719u);
+    const float i32=2.3283064365386963e-10;
+    float s0=(float(sampleId)+.5)/float(samples);
+    float s1=fract(float(bitfieldReverse(sampleId))*i32+float(hash(target))*i32);
+    vec3 d=cosineDir(pt.n.xyz,s0,TAU*s1);
+    vec3 origin=pt.pos.xyz+pt.n.xyz*.0011;
+    vec3 sum=vec3(0.), weight=vec3(1.);
+    float ao=1.;
+    for(int k=0;k<=2;k++) {
+        float t=512.;
+        int j=traceMesh(first,endNode,origin,d,false,t);
+        if(k==0)ao=smoothstep(.002,.721,t);
+        if(j==-1) {
+            float hemi=dot(fillDir,d);
+            vec3 env=ambient+fill*smoothstep(edge-.012,edge+.012,hemi);
+            sum+=weight*env;
+            break;
+        }
+        Primitive hit=faces[j];
+        vec3 n=faceNormal(hit);
+        if(dot(n,d)>0.)n=-n;
+        vec3 a=coating(hit);
+        if(a.r<0.){sum+=weight*abs(a);break;}
+        if(k==2)break;
+        origin+=t*d+n*.00086;
+        weight*=a;
+        float nl=dot(sun,n);
+        if(nl>0.){
+            float testT=512.;
+            if(traceMesh(first,endNode,origin,sun,true,testT)<0)sum+=weight*sunlight*nl;
+        }
+        for(int i=0;i<cardCount;i++){
+            vec3 ln;float dist;
+            vec3 energy=cardSample(origin,i,vec2(rand(),rand()),ln,dist);
+            float cosine=max(0.,dot(n,ln));
+            if(cosine>0.&&traceMesh(first,endNode,origin,ln,true,dist)<0)
+                sum+=weight*energy*cosine;
+        }
+        if(max(weight.r,max(weight.g,weight.b))<.002)break;
+        d=cosineDir(n,rand(),rand()*TAU);
+    }
+    sRGB[local]=vec4(sum,ao);
+    barrier();
+    for(uint step=32u;step!=0u;step/=2u){
+        if(local<step) sRGB[local]+=sRGB[local+step];
+        barrier();
+    }
+    if(local==0u)light[gl_WorkGroupID.x]=sRGB[0]*(1./64.);
+}

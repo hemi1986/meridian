@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meridian · Aufnahmen im Raum"
+  short_description: "Bewegte Freisteller mit Tiefe in 3D einsetzen"
+  default_prompt: "Nutze $studio-plate für meine fertige Aufnahme und prüfe Zeit, Verdeckung und Kamera in beiden Formaten."

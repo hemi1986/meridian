@@ -1,0 +1,17 @@
+version: 1
+id: archive
+title: Empfangsstation
+sets:
+  orbit: {project: projects/orbital, coverage: projects/orbital/studio/coverage.yaml}
+  room: {project: projects/bandmaschine}
+edit:
+  - {world: orbit, shot: shot-001, label: Station, note: Das Ringhabitat taucht über der Erde auf.}
+  - {world: room, shot: shot-002, label: Empfang, note: Zwei Zeiger schlagen aus.}
+  - {world: orbit, shot: shot-003, label: Kontakt, note: Die Greifer schließen sich.}
+  - {world: room, shot: shot-003, label: Aufzeichnung, note: Das Magnetband läuft über den Tonkopf.}
+portrait: true
+coreslopper: true
+credit: >-
+  Meridian Studio. Blue Marble, Reto Stöckli, NASA GSFC.
+  Clouds adapted from Solar System Scope, 8K Earth clouds (https://www.solarsystemscope.com/textures/),
+  resampled, displaced, relit, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/

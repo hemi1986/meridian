@@ -1,0 +1,21 @@
+version: 1
+id: orbital
+title: ORBITAL — Arrival at Meridian Station
+sets:
+  meridian:
+    project: projects/orbital
+    # Uncomment the following line for camera B, calculated automatically from five intentions.
+    # coverage: projects/orbital/studio/coverage.yaml
+edit:
+  - {world: meridian, shot: shot-001, label: Anflug}
+  - {world: meridian, shot: shot-002, label: Vorbeiflug}
+  - {world: meridian, shot: shot-003, label: Kontakt A1}
+  - {world: meridian, shot: shot-004, label: Ankunft B2}
+  - {world: meridian, shot: shot-005, label: Rückflug}
+portrait: true
+coreslopper: true
+audio: projects/orbital/audio/song.wav
+credit: >-
+  Original 3D & score, Meridian Studio. Blue Marble, Reto Stöckli, NASA GSFC.
+  Clouds adapted from Solar System Scope, 8K Earth clouds (https://www.solarsystemscope.com/textures/),
+  resampled, displaced, relit, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/

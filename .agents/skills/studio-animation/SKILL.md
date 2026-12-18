@@ -1,0 +1,26 @@
+---
+name: studio-animation
+description: "Use for deterministic rigid-body motion, docking, roll rates, pivots, oscillations and timing in Meridian. Teste Posen vor und nach jedem Ereignis und sichere die mechanischen Übergänge ab."
+---
+
+# Meridian · Animation
+
+<!--STUDIO_ROOT-->
+
+Lege vor der Programmierung die beobachtbaren Zustände, Achsen, Abstände und Zeitpunkte fest. Lasse die Rate und die absoluten Framegrenzen durch `plan` oder `slots` anzeigen. Verwende ganzzahlige, nullbasierte Frame-Indizes für Objektereignisse. Beim Retiming eines CoreSlopper-Boards prüfe die aufgelösten Ereignisse erneut.
+
+## Wähle die Bewegung
+
+- `spin` dreht mit `degrees_sec` um `axis`. `oscillate` verwendet `amplitude` und `phase` in Grad, `hz` und optional einen Anteil `harmonic`. Für sichtbare Zeiger, die einen bestimmten Ton verfolgen müssen, setze die tatsächlich gemessenen Ereignisse als Pfad.
+- `path` benötigt eine streng ansteigende Liste `keys` aus `frame`, `pos` und `rot`. Außerhalb des Intervalls bleibt die letzte erreichbare Pose erhalten. Rotationen sind fortlaufende Eulerwinkel. Gib eine volle Umdrehung als 360 Grad an. Der Interpolator arbeitet pro Komponente und berechnet jede Zeit unabhängig.
+- `roll` leitet die Drehgeschwindigkeit der Spule aus `speed_m_s` und `pack` ab. Gleiche die Wickelradien mit den beiden Einstellungen der Bandmaschine ab. Das kurze Beispiel hält die Radien konstant.
+- `dock` benötigt `ship.cargo@1` oder `ship.ferry@1` am Anschluss `port-ID:face` eines `port.active@1`. Die lokale Grundpose ist null. Pro Port ist ein Anflug vorgesehen. Aus `from_m`, `align_m` und `final_m` entsteht eine monoton abnehmende Annäherung. Lege `start`, `align`, `final`, `contact` und `locked` in dieser Reihenfolge fest. Die Greifer folgen automatisch. Der Dockvorgang ist eine kontrollierte Kinematik.
+
+```powershell
+.\studio.cmd plan projects\orbital --json
+.\studio.cmd inspect projects\orbital --frame 288 --json
+.\studio.cmd check projects\orbital --strict --json
+.\studio.cmd preview projects\orbital --frames 287,288,289,306,323,324,325 --out .work\lock.jpg --json
+```
+
+Prüfe für jedes Ereignis die vorherige, exakte und nächste Pose. Vergleiche seitlichen Versatz, Orientierung, Geschwindigkeit, Restabstand und anschließende Drift. Bei einem Dock kontrolliere `sweep_pairs` und `clear_pairs` sowie die Einfärbung der Anzeige in der Nahaufnahme. `inspect` gibt die Pose vor zeitlicher Belichtungsintegration zurück. Verwende `--shutter 0` für eine scharfe technische Einzelbildprobe.

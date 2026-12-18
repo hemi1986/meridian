@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meridian · Animation"
+  short_description: "Bewegung und Andockvorgänge bildgenau festlegen"
+  default_prompt: "Nutze $studio-animation, um Bewegung, Kontakt und Verriegelung mit einer reproduzierbaren Zeitachse umzusetzen."

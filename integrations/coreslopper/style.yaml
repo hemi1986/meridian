@@ -1,0 +1,19 @@
+version: 1
+name: Meridian / Low sun
+palette:
+  background: "#020306"
+  surface: "#222833"
+  primary: "#d5d4cb"
+  secondary: "#88aebe"
+  accent: "#d68432"
+  text: "#fffaf1"
+  muted: "#909eaa"
+typography:
+  display: {family: Arial, weight: 700}
+  body: {family: Arial, weight: 400}
+  mono: {family: Consolas, weight: 400}
+look:
+  keywords: [hard sunlight, blue bounce, curved horizon, brushed alloy, gold insulation]
+  negative: [fog in vacuum, oversaturated glow, star trails]
+  references: []
+motion: {easing: easeOut, grain: 0}

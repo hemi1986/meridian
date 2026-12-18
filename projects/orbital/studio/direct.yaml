@@ -1,0 +1,8 @@
+version: 1
+timing: stretch
+takes:
+  - {shot: shot-001, lens: shot-001}
+  - {shot: shot-002, lens: shot-002}
+  - {shot: shot-003, lens: shot-003}
+  - {shot: shot-004, lens: shot-004}
+  - {shot: shot-005, lens: shot-005}

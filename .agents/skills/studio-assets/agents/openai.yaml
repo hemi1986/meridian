@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meridian · 3D-Bibliothek"
+  short_description: "Generatoren auswählen und eigene GLB-Modelle importieren"
+  default_prompt: "Nutze $studio-assets, um die passenden Modelle zu finden, zu prüfen und maßstabsgetreu einzusetzen."

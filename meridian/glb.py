@@ -1,0 +1,497 @@
+"""Strict subset of glTF 2.0 for props and skinned actors with embedded metallic-roughness materials.
+
+Only binary, self-contained files are read. Unsupported features are errors, never
+a reason to execute code, consult relative paths, or request a fallback asset.
+"""
+
+import io
+import json
+import struct
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy.spatial.transform import Rotation
+
+from . import geo
+
+FIRST = 32
+COMPONENTS = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
+WIDTHS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
+WRAP = {10497: 0, 33071: 1, 33648: 2}
+MAX_MATERIALS = 128
+
+
+def require(test, reason):
+    if not test:
+        raise ValueError("GLB " + reason)
+
+
+def take(rows, key):
+    require(type(key) is int and 0 <= key < len(rows), "index out of range")
+    return rows[key]
+
+
+def vector(data, n):
+    x = np.asarray(data, dtype="d")
+    require(x.shape == (n,) and np.isfinite(x).all(), "invalid numeric vector")
+    return x
+
+
+def put(node):
+    if "matrix" in node:
+        require(
+            not any(k in node for k in ("rotation", "scale", "translation")), "matrix conflicts with TRS"
+        )
+        m = vector(node["matrix"], 16).reshape(4, 4).T
+    else:
+        m = np.eye(4)
+        scale = vector(node.get("scale", [1, 1, 1]), 3)
+        rot = Rotation.from_quat(vector(node.get("rotation", [0, 0, 0, 1]), 4))
+        m[:3, :3] = rot.as_matrix() * scale
+        m[:3, 3] = vector(node.get("translation", [0, 0, 0]), 3)
+    require(
+        np.allclose(m[3], [0, 0, 0, 1]) and abs(np.linalg.det(m[:3, :3])) > 1e-14,
+        "non-affine or singular transform",
+    )
+    return m
+
+
+class Material:
+    def __init__(self, model, mat):
+        self.model = model
+        # Optional scalar optical properties on a standard metallic-roughness material.
+        # No material name, model source, or character pipeline is involved.
+        extra = mat.get("extras")
+        optics = extra.get("meridian", {}) if isinstance(extra, dict) else {}
+        require(isinstance(optics, dict), "material extras.meridian must be an object")
+
+        def property_value(name, cap=1):
+            v = optics.get(name, 0)
+            require(type(v) in (float, int) and 0 <= v <= cap, f"invalid material {name}")
+            return float(v)
+
+        self.scatter = property_value("scatter_mm", 20)
+        self.fiber = property_value("fiber")
+        self.coat = property_value("coat")
+        mode = mat.get("alphaMode", "OPAQUE")
+        require(
+            mode in ("OPAQUE", "MASK"), "use OPAQUE or MASK materials. Continuous BLEND is not supported"
+        )
+        self.masked = mode == "MASK"
+        self.cutoff = float(mat.get("alphaCutoff", 0.5))
+        require(0.0 <= self.cutoff <= 1e6, "invalid alphaCutoff")
+        require(
+            not set(mat.get("extensions", {})) - {"KHR_materials_emissive_strength"},
+            "unsupported material extension",
+        )
+        pbr = mat.get("pbrMetallicRoughness", {})
+        factor = vector(pbr.get("baseColorFactor", [1] * 4), 4)
+        self.factor = factor[:3]
+        self.opacity = float(factor[3])
+        require(0 <= self.opacity <= 1, "invalid alpha factor")
+        self.metal = float(pbr.get("metallicFactor", 1.0))
+        self.rough = float(pbr.get("roughnessFactor", 1.0))
+        self.ao = float(mat.get("occlusionTexture", {}).get("strength", 1.0))
+        self.scale = float(mat.get("normalTexture", {}).get("scale", 1.0))
+        self.hot = vector(mat.get("emissiveFactor", [0, 0, 0]), 3)
+        self.strength = float(
+            mat.get("extensions", {})
+            .get("KHR_materials_emissive_strength", {})
+            .get("emissiveStrength", 1.0)
+        )
+        require(
+            all(0 <= x <= 1 for x in (*self.factor, *self.hot, self.metal, self.rough, self.ao))
+            and 0 <= self.strength <= 2048
+            and -32 <= self.scale <= 32,
+            "material factor out of bounds",
+        )
+        self.maps = {}
+        self.ao_uv = 0
+        self.ao_wrap = None
+        self.wrap = None
+        for key, pair in {
+            "base": (pbr, "baseColorTexture"),
+            "mr": (pbr, "metallicRoughnessTexture"),
+            "ao": (mat, "occlusionTexture"),
+            "normal": (mat, "normalTexture"),
+            "hot": (mat, "emissiveTexture"),
+        }.items():
+            source, name = pair
+            if name not in source:
+                continue
+            ref = source[name]
+            channel = ref.get("texCoord", 0)
+            require(
+                type(channel) is int
+                and (channel == 0 or key == "ao" and channel == 1)
+                and not ref.get("extensions"),
+                "use TEXCOORD_0 or a separate occlusion map on TEXCOORD_1, without transformations",
+            )
+            tex = take(model.data["textures"], ref["index"])
+            if "sampler" in tex:
+                s = take(model.data["samplers"], tex["sampler"])
+            else:
+                s = {}
+            modes = tuple(WRAP[s.get(axis, 10497)] for axis in ["wrapS", "wrapT"])
+            if key == "ao":
+                self.ao_uv = channel
+                self.ao_wrap = modes
+            else:
+                require(self.wrap in (None, modes), "material maps except occlusion need matching wrapping")
+                self.wrap = modes
+            self.maps[key] = refid = tex["source"]
+            take(model.image_sizes, refid)
+        self.wrap = self.wrap or self.ao_wrap or (0, 0)
+        self.ao_wrap = self.ao_wrap or self.wrap
+
+    def coverage(self, n):
+        if "base" not in self.maps:
+            return np.full((n, n), 255, np.uint8)
+        source = take(self.model.data["images"], self.maps["base"])
+        with Image.open(io.BytesIO(self.model.view(source["bufferView"]))) as image:
+            return np.ascontiguousarray(
+                image.convert("RGBA").getchannel("A").resize((n, n), Image.Resampling.LANCZOS),
+                dtype=np.uint8,
+            )
+
+    def maps_at(self, n):
+        def read(name, default):
+            if name not in self.maps:
+                return np.full((n, n, 3), default, np.uint8)
+            return self.model.image(self.maps[name], n)
+
+        base = read("base", 255)
+        out = np.empty_like(base, dtype=np.uint8)
+        out[..., 0] = np.rint(255 * (1.0 - self.ao) + read("ao", 255)[:, :, 0] * self.ao)
+        mr = read("mr", 255)
+        out[..., 1] = np.rint(mr[..., 1] * self.rough)
+        out[..., 2] = np.rint(mr[..., 2] * self.metal)
+        normal = read("normal", (128, 128, 255))
+        hot = np.rint(read("hot", 255) * self.hot ** (1 / 2.2)).astype("u1")
+        return base, out, normal, hot
+
+
+class Model:
+    def __init__(self, path):
+        self.path = Path(path).resolve()
+        require(self.path.suffix.lower() == ".glb", "expected .glb")
+        require(36 <= self.path.stat().st_size <= 256 * 1024**2, "file size outside 36 B – 256 MiB")
+        blob = self.path.read_bytes()
+        magic, version, length = struct.unpack_from("<4sII", blob)
+        require(magic == b"glTF" and version == 2 and length == len(blob), "invalid 2.0 header")
+        js, kind = struct.unpack_from("<II", blob, 12)
+        require(
+            kind == 0x4E4F534A and js % 4 == 0 and 0 < js <= 16 * 1024**2 and js + 28 <= length,
+            "invalid JSON chunk",
+        )
+        self.data = doc = json.loads(blob[20 : 20 + js].decode("utf-8"))
+        require(doc["asset"]["version"] == "2.0", "requires version 2.0")
+        binary, kind = struct.unpack_from("<II", blob, 20 + js)
+        require(
+            kind == 0x004E4942 and binary % 4 == 0 and binary + js + 28 == length,
+            "expected exactly one BIN chunk",
+        )
+        buffers = doc.get("buffers", [])
+        require(len(buffers) == 1 and "uri" not in buffers[0], "embed the buffer")
+        require(binary - 3 <= buffers[0]["byteLength"] <= binary, "invalid buffer length")
+        self.buffer = memoryview(blob)[28 + js : 28 + js + buffers[0]["byteLength"]]
+        require(
+            not set(doc.get("extensionsRequired", [])) - {"KHR_materials_emissive_strength"},
+            "unsupported required extension",
+        )
+        shapes = any(
+            primitive.get("targets")
+            for mesh in doc.get("meshes", [])
+            for primitive in mesh.get("primitives", [])
+        )
+        require(
+            not doc.get("animations") or doc.get("skins") or shapes,
+            "animation requires an active skin or morph targets",
+        )
+        self.image_sizes = []
+        for img in doc.get("images", []):
+            require(
+                "uri" not in img and img.get("mimeType") in ("image/png", "image/jpeg"),
+                "embed PNG or JPEG maps",
+            )
+            with Image.open(io.BytesIO(self.view(img["bufferView"]))) as f:
+                require(f.format in ("PNG", "JPEG") and f.width * f.height <= 8192**2, "invalid texture")
+                self.image_sizes.append(f.size)
+        materials = doc.get("materials", [])
+        require(len(materials) <= MAX_MATERIALS, "too many materials")
+        self.materials = [Material(self, m) for m in materials]
+        self._default = None
+        self.offset = 0
+        self.parts = []
+        self.extra_parts = []
+        self.separate_uv = False
+        self.triangles = 0
+        self.vertices = 0
+        scene = take(doc["scenes"], doc.get("scene", 0))
+        seen = set()
+
+        def visit(index, parent, depth):
+            require(index not in seen and depth < 128, "node cycle or excessive depth")
+            seen.add(index)
+            node = take(doc["nodes"], index)
+            require("skin" not in node, "unsupported skin")
+            world = parent @ put(node)
+            if "mesh" in node:
+                mesh = take(doc["meshes"], node["mesh"])
+                for prim in mesh["primitives"]:
+                    self.add(prim, world)
+            for child in node.get("children", []):
+                visit(child, world, depth + 1)
+
+        self.skin = None
+        if doc.get("skins") or shapes:
+            from .skin import Skeleton
+
+            self.skin = Skeleton(self, scene)
+        else:
+            for node in scene.get("nodes", []):
+                visit(node, np.eye(4), 0)
+        require(self.parts, "no triangles in active scene")
+        self.low = np.min([p[0].min(0) for p in self.parts], axis=0)
+        self.high = np.max([p[0].max(0) for p in self.parts], axis=0)
+        self.image_cache = {}
+        self.masked = any(m.masked for m in self.materials)
+        self.auxiliary = np.concatenate(self.extra_parts) if self.separate_uv or self.masked else None
+        self.extra_parts.clear()
+
+    def view(self, k):
+        v = take(self.data["bufferViews"], k)
+        start = v.get("byteOffset", 0)
+        size = v["byteLength"]
+        require(
+            v.get("buffer") == 0 and 0 <= start < start + size <= len(self.buffer), "invalid bufferView"
+        )
+        require(not v.get("extensions"), "compressed views are not supported")
+        return self.buffer[start : start + size]
+
+    def array(self, k, width, integer=False, *, morph=False):
+        a = take(self.data["accessors"], k)
+        require(morph or "sparse" not in a, "expand sparse non-morph accessors")
+        c = a["componentType"]
+        if integer:
+            require(c in (5121, 5123, 5125) and not a.get("normalized", False), "invalid index accessor")
+        dtype = np.dtype(COMPONENTS[c])
+        dim = WIDTHS[a["type"]]
+        require(dim in width, "wrong accessor shape")
+        n = a["count"]
+        require(type(n) is int and 0 < n <= 6_000_000, "invalid accessor length")
+        if "bufferView" in a:
+            data = self.view(a["bufferView"])
+            v = self.data["bufferViews"][a["bufferView"]]
+            offset = a.get("byteOffset", 0)
+            stride = v.get("byteStride", dim * dtype.itemsize)
+            require(
+                type(offset) is int
+                and type(stride) is int
+                and 0 <= offset
+                and dim * dtype.itemsize <= stride <= 252
+                and offset + stride * (n - 1) + dim * dtype.itemsize <= len(data),
+                "accessor exceeds view",
+            )
+            matrix = np.ndarray(
+                (n, dim), dtype, buffer=data, offset=offset, strides=(stride, dtype.itemsize)
+            )
+        else:
+            require(morph and not a.get("byteOffset"), "missing bufferView")
+            matrix = np.zeros((n, dim), dtype=dtype)
+        if "sparse" in a:
+            matrix = self.sparse_morph(matrix, a["sparse"])
+        if integer:
+            return matrix
+        result = matrix.astype("d")
+        if a.get("normalized"):
+            require(dtype.kind in "ui", "only integer components may be normalized")
+            result = np.maximum(-1, result / np.iinfo(dtype).max)
+        require(np.isfinite(result).all(), "non-finite accessor")
+        return result
+
+    def sparse_morph(self, base, sparse):
+        """glTF sparse overrides are tightly packed, unique and ascending."""
+        rows, dim = base.shape
+        count = sparse["count"]
+        require(type(count) is int and 0 < count <= rows, "invalid sparse count")
+
+        def block(kind, dtype, width):
+            item = sparse[kind]
+            view = self.view(item["bufferView"])
+            require("byteStride" not in self.data["bufferViews"][item["bufferView"]], "strided sparse data")
+            offset = item.get("byteOffset", 0)
+            n = count * width
+            require(
+                type(offset) is int
+                and offset >= 0
+                and offset % dtype.itemsize == 0
+                and offset + n * dtype.itemsize <= len(view),
+                "invalid sparse block",
+            )
+            return np.frombuffer(view, dtype=dtype, count=n, offset=offset)
+
+        c = sparse["indices"]["componentType"]
+        require(c in (5121, 5123, 5125), "invalid sparse index component")
+        indices = block("indices", np.dtype(COMPONENTS[c]), 1)
+        require(
+            indices[-1] < rows and np.all(indices[:-1] < indices[1:]), "invalid sparse index order or range"
+        )
+        out = base.copy()
+        out[indices] = block("values", base.dtype, dim).reshape(count, dim)
+        return out
+
+    def add(self, prim, m, *, actor=False):
+        require(
+            prim.get("mode", 4) == 4 and (actor or not prim.get("targets")) and not prim.get("extensions"),
+            "use uncompressed TRIANGLES and load morphs as library.actor@1",
+        )
+        attrs = prim["attributes"]
+        xyz = self.array(attrs["POSITION"], (3,))
+        n = len(xyz)
+        self.vertices += n
+        require(self.vertices <= 2_000_000, "too many vertices across nodes")
+        if "indices" in prim:
+            ix = self.array(prim["indices"], (1,), True).ravel()
+        else:
+            ix = np.arange(n)
+        self.triangles += len(ix) // 3
+        require(
+            self.triangles <= 2_000_000 and len(ix) % 3 == 0 and ix.max() < n,
+            "invalid or excessive triangle indices",
+        )
+        faces = ix.reshape(-1, 3).astype("i")
+        if "material" not in prim and self._default is None:
+            self._default = len(self.materials)
+            self.materials.append(Material(self, {}))
+        material = prim.get("material", self._default)
+        mat = take(self.materials, material)
+        require(
+            not mat.maps or "TEXCOORD_0" in attrs or (set(mat.maps) == {"ao"} and mat.ao_uv == 1),
+            "textured primitive is missing TEXCOORD_0",
+        )
+        uv = self.array(attrs["TEXCOORD_0"], (2,)) if "TEXCOORD_0" in attrs else np.zeros((n, 2))
+        ao_uv = uv
+        if mat.ao_uv == 1:
+            require("TEXCOORD_1" in attrs, "occlusion map requires TEXCOORD_1")
+            ao_uv = self.array(attrs["TEXCOORD_1"], (2,))
+            require(len(ao_uv) == n, "secondary UV length differs")
+            self.separate_uv = True
+        color = self.array(attrs["COLOR_0"], (3, 4)) if "COLOR_0" in attrs else np.ones((n, 3))
+        alpha = np.full(n, mat.opacity)
+        if color.shape[1] == 4:
+            require(len(color) == n, "vertex attributes differ in length")
+            alpha *= np.clip(color[:, 3], 0.0, 1.0)
+            color = color[:, :3]
+        require(len(uv) == len(color) == n, "vertex attributes differ in length")
+        color = np.clip(color * mat.factor, 0, 1) ** (1 / 2.2)
+        A = m[:3, :3]
+        xyz = xyz @ A.T + m[:3, 3]
+        if np.linalg.det(A) < 0:
+            faces = faces[:, ::-1]
+        if "NORMAL" in attrs:
+            normals = geo.unit(self.array(attrs["NORMAL"], (3,)) @ np.linalg.inv(A))
+            require(len(normals) == n, "normal count mismatch")
+        else:
+            # Missing normals mean flat faces under glTF.
+            xyz = xyz[faces.ravel()]
+            color = color[faces.ravel()]
+            uv = uv[faces.ravel()]
+            ao_uv = ao_uv[faces.ravel()]
+            alpha = alpha[faces.ravel()]
+            faces = np.arange(len(xyz), dtype="i").reshape(-1, 3)
+            normals = geo.unit(np.cross(xyz[1::3] - xyz[::3], xyz[2::3] - xyz[::3])).repeat(3, axis=0)
+        self.extra_parts.append(np.column_stack((ao_uv, alpha)).astype("f"))
+        self.parts.append((xyz, faces, normals, color, uv, material))
+
+    def image(self, i, n):
+        key = (i, n)
+        if key in self.image_cache:
+            return self.image_cache[key]
+        img = take(self.data["images"], i)
+        with Image.open(io.BytesIO(self.view(img["bufferView"]))) as f:
+            f.draft("RGB", (n, n))
+            out = np.asarray(f.convert("RGB").resize((n, n), Image.Resampling.LANCZOS, reducing_gap=3))
+        if n <= 512:
+            self.image_cache[key] = out
+        return out
+
+    def describe(self):
+        return dict(
+            kind="mesh",
+            **(self.skin.describe() if self.skin else {}),
+            triangles=self.triangles,
+            vertices=self.vertices,
+            materials=len(self.materials),
+            images=self.image_sizes,
+            occlusion_uv1=self.separate_uv,
+            masked_materials=sum(m.masked for m in self.materials),
+            lower=self.low,
+            upper=self.high,
+            size_m=self.high - self.low,
+        )
+
+
+def build(source, model, origin, scale, **_):
+    pivot = (model.low + model.high) * 0.5
+    if origin == "authored":
+        pivot = np.zeros(3)
+    elif origin == "base":
+        pivot[1] = model.low[1]
+    for xyz, f, n, c, uv, material in model.parts:
+        geo.emit((xyz - pivot) * scale, f, n, FIRST + model.offset + material, c, uv)
+
+
+def actor(source, model, **_):
+    """Vertex layout at bind time. Player supplies positions and normals at render time."""
+    require(model.skin is not None, "actor needs a skin or morphs")
+    build(source, model, "authored", 1.0)
+
+
+def layer_plan(materials, limit):
+    """Two bounded pools. Small attachments shouldn't evict a high-detail surface."""
+    sizes = [
+        max((max(m.model.image_sizes[i]) for i in m.maps.values()), default=1)
+        for m in materials
+    ]
+    wanted = min(4096, limit, 2 ** (max(sizes, default=1) - 1).bit_length())
+    small = min(2048, wanted)
+    budget = 16 * 1024**2
+    while small * small * len(materials) > budget:
+        small //= 2
+    # Prefer large sources. Material index is the stable tie-breaker.
+    high = sorted((i for i, size in enumerate(sizes) if size > small), key=lambda i: -sizes[i])
+    large = wanted if high and wanted > small else 1
+    high = high[:budget // (large * large)] if large > small else []
+    detail = set(high)
+    return (small, [i for i in range(len(sizes)) if i not in detail]), (large, high)
+
+
+def gpu_layers(ctx, materials, limit):
+    """Each pool has independent mip chains. The fourth metadata value selects its slice."""
+    import moderngl as gl
+
+    layers = max(1, len(materials))
+    metadata = np.zeros((3, layers, 4), np.float32)
+    textures = {}
+    for pool, (n, indices) in enumerate(layer_plan(materials, limit)):
+        size = (n, n, len(indices)) if indices else (1, 1, 1)
+        arrays = [ctx.texture_array(size, 3, dtype="f1", alignment=1) for _ in range(4)]
+        prefix = "propDetail" if pool else "prop"
+        for suffix, t in zip(("Base", "ORM", "Normal", "Emission"), arrays):
+            textures[prefix + suffix] = t
+        for slot, index in enumerate(indices):
+            m = materials[index]
+            metadata[0, index] = [*m.wrap, m.scale, m.strength]
+            layer = -(slot + 1) if pool else slot
+            metadata[1, index] = [*m.ao_wrap, float(m.ao_uv or m.ao_wrap != m.wrap), layer]
+            metadata[2, index] = [m.scatter, m.fiber, m.coat, 0]
+            for t, arr in zip(arrays, m.maps_at(n)):
+                t.write(np.ascontiguousarray(arr), viewport=(0, 0, slot, n, n, 1), alignment=1)
+    for t in textures.values():
+        t.build_mipmaps()
+        t.filter = (gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR)
+        t.anisotropy = min(4.0, ctx.max_anisotropy)
+    textures["propLayers"] = ctx.texture((layers, 3), 4, metadata, dtype="f4")
+    return textures

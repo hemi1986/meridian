@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meridian · Kamera"
+  short_description: "Automatische und manuelle Kamerafahrten komponieren"
+  default_prompt: "Nutze $studio-camera, um Kamerafahrten für Querformat und Hochformat zu komponieren."

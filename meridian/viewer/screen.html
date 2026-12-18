@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self' file:; img-src data:; base-uri 'none'">
+  <title>Meridian Studio</title>
+  <style>/*CSS*/</style>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4.7Q6 3.2 7.5 4L20 11.1Q21.4 12 20 12.9L7.5 20Q6 20.8 6 19.3Z" stroke="none" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5V19M16 5V19" stroke-width="4" stroke-linecap="round"/></symbol>
+    <symbol id="i-step" viewBox="0 0 24 24"><path d="M18 5V19M5 6L14 12 5 18Z"/></symbol>
+    <symbol id="i-audio" viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3ZM16 8Q20 12 16 16M19 5Q26 12 19 19"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3ZM16 9L22 15M22 9L16 15"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3V15M7 10L12 15 17 10M4 15V20H20V15"/></symbol>
+    <symbol id="i-caret" viewBox="0 0 24 24"><path d="M6 9L12 15 18 9"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 11V9Q4 6 7 6H19M15 2L19 6 15 10 M20 13V15Q20 18 17 18H5M9 14L5 18 9 22"/></symbol>
+    <symbol id="i-orbit" viewBox="0 0 40 40"><g transform="rotate(-35 20 20)" stroke-width="2.2"><circle cx="20" cy="20" r="13"/><ellipse cx="20" cy="20" rx="19" ry="5.8"/><circle cx="21" cy="7" r="2" fill="currentColor"/></g></symbol>
+  </svg>
+  <header>
+    <div class="brand"><svg><use href="#i-orbit"/></svg><strong>Meridian</strong><span>Studio</span></div>
+    <nav id="programmes" aria-label="Filme"></nav>
+    <a id="download" href="#" download><svg><use href="#i-save"/></svg>Film speichern</a>
+  </header>
+  <main>
+    <div class="heading">
+      <div class="title"><h1 id="heading"></h1><p id="subtitle"></p></div>
+      <div id="versions" aria-label="Fassung"></div>
+    </div>
+    <section class="layout">
+      <section id="player" aria-label="Wiedergabe">
+        <div id="box">
+          <video id="film" playsinline preload="auto" aria-label="Film" tabindex="-1"></video>
+          <div id="error" hidden></div>
+        </div>
+        <div id="bar">
+          <div class="position" id="position">
+            <div class="track"><div id="progress"></div><div id="points"></div><i id="thumb"></i></div>
+            <input id="seek" type="range" min="0" step="1" value="0" aria-label="Bild auswählen">
+            <output id="hover" hidden></output>
+          </div>
+          <div class="controls">
+            <button id="toggle" aria-label="Start" title="Start oder Pause (Leertaste)"><svg><use href="#i-play"/></svg></button>
+            <button id="prev" title="Ein Bild zurück (←)" aria-label="Ein Bild zurück"><svg style="transform:rotate(180deg)"><use href="#i-step"/></svg></button>
+            <button id="next" title="Ein Bild vor (→)" aria-label="Ein Bild vor"><svg><use href="#i-step"/></svg></button>
+            <div class="clock"><b id="time">00:00:00</b><span>/</span><span id="end">00:24:00</span></div>
+            <span class="space"></span>
+            <button id="repeat" aria-label="Wiederholen" aria-pressed="false" title="Wiederholen"><svg><use href="#i-repeat"/></svg></button>
+            <button id="sound" aria-label="Ton" title="Ton umschalten (M)"><svg><use href="#i-audio"/></svg></button>
+            <label id="rate"><select id="speed" title="Geschwindigkeit" aria-label="Geschwindigkeit"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option></select><svg><use href="#i-caret"/></svg></label>
+            <button id="full" title="Vollbild (F)" aria-label="Vollbild"><svg><use href="#i-full"/></svg></button>
+          </div>
+        </div>
+      </section>
+      <aside class="inspector">
+        <div class="line"><span id="shot-index"></span><span id="index"></span></div>
+        <h2 id="shot-title"></h2>
+        <p id="shot-note"></p>
+        <div id="ports"></div>
+        <div id="lens">
+          <div><small>Bildwinkel</small><span id="fov"></span></div>
+          <div><small>Fokus</small><span id="focus"></span></div>
+          <div><small>Blende</small><span id="aperture"></span></div>
+        </div>
+        <a id="clip" href="#" download><svg><use href="#i-save"/></svg>Clip ohne Ton</a>
+      </aside>
+    </section>
+    <section class="cuts">
+      <div class="line"><h3>Einstellungen</h3><span id="tech"></span></div>
+      <div id="shots"></div>
+    </section>
+    <footer><nav id="files" aria-label="Dateien"></nav>
+      <details>
+        <summary>Aufnahme &amp; Bedienung</summary>
+        <div>
+          <p id="note"></p>
+          <p id="stats"></p>
+          <p>Leertaste startet und pausiert. Die Pfeiltasten wechseln das Bild. Mit Umschalt wechselst du ganze Sekunden. Die Ziffern 1 bis 9 springen zum Schnitt. V wechselt zwischen den beiden zuletzt gewählten Fassungen, M schaltet den Ton um und F öffnet das Vollbild. Die Anzeige zählt Minuten, Sekunden und Einzelbilder ab Null.</p>
+        </div>
+      </details>
+    </footer>
+  </main>
+  <script type="application/json" id="data">/*DATA*/</script>
+  <script>/*JS*/</script>
+</body>
+</html>

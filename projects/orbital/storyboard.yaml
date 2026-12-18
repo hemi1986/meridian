@@ -1,0 +1,67 @@
+version: 1
+shots:
+- id: shot-001
+  section: approach
+  start:
+    type: section
+    id: approach
+    edge: start
+  end:
+    type: section
+    id: approach
+    edge: end
+  source: footage
+  description: Beyond the sunlit array, the freight tug descends into the open wheel.
+  asset: assets/footage/orbital-shot-001.mp4
+- id: shot-002
+  section: crossing
+  start:
+    type: section
+    id: crossing
+    edge: start
+  end:
+    type: section
+    id: crossing
+    edge: end
+  source: footage
+  description: Track along the loaded tug to the identification band on pier A1.
+  asset: assets/footage/orbital-shot-002.mp4
+- id: shot-003
+  section: capture
+  start:
+    type: section
+    id: capture
+    edge: start
+  end:
+    type: section
+    id: capture
+    edge: end
+  source: footage
+  description: Watch the gap vanish and the yellow capture fingers drop behind the flange.
+  asset: assets/footage/orbital-shot-003.mp4
+- id: shot-004
+  section: arrival
+  start:
+    type: section
+    id: arrival
+    edge: start
+  end:
+    type: section
+    id: arrival
+    edge: end
+  source: footage
+  description: Drift past the ferry windows and find the B2 collar at contact.
+  asset: assets/footage/orbital-shot-004.mp4
+- id: shot-005
+  section: departure
+  start:
+    type: section
+    id: departure
+    edge: start
+  end:
+    type: section
+    id: departure
+    edge: end
+  source: footage
+  description: Both ships held. Draw back into the shadow of the habitat with Earth below.
+  asset: assets/footage/orbital-shot-005.mp4

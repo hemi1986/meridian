@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meridian · Rendern"
+  short_description: "Lokale Filme, Einzelbilder und HDR ausgeben"
+  default_prompt: "Nutze $studio-render, um die Szene zuverlässig bis zu den fertigen Videos zu rendern."
