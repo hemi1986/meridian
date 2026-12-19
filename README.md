@@ -6,7 +6,7 @@ Meridian rendert lokal aus einer 3D-Szene und einem Kameraplan einen Film. Die S
 
 *ORBITAL, eine gerenderte Einstellung aus der enthaltenen [Raumstation](projects/orbital). [Bildquellen und Credits](docs/Quellen.md).*
 
-[Version 0.2.0](https://github.com/hemi1986/meridian/releases/tag/v0.2.0) · [Für Agenten](AGENTS.md) · [Licht und HDR](docs/Renderer.md) · [Aufnahmen und Figuren](docs/Figuren.md) · [Schnittstelle](docs/Vertraege.md)
+[Version 0.3.0](https://github.com/hemi1986/meridian/releases/tag/v0.3.0) · [Für Agenten](AGENTS.md) · [Licht und HDR](docs/Renderer.md) · [Aufnahmen und Figuren](docs/Figuren.md) · [Schnittstelle](docs/Vertraege.md)
 
 - Die Renderpipeline kombiniert vorberechnete indirekte Beleuchtung mit Strahlen für Schatten und Spiegelungen. Sie kann lineare EXR-Einzelbilder und Filme in SDR oder HDR10 ausgeben.
 - Für Quer- und Hochformat lassen sich eigene Kamerafahrten planen. Die Aufnahmezeit bleibt beim Formatwechsel erhalten.
@@ -16,9 +16,7 @@ Meridian rendert lokal aus einer 3D-Szene und einem Kameraplan einen Film. Die S
 
 ## Eine neue Szene ohne GPU planen
 
-Dieser Abschnitt gilt für die Entwicklungsversion `0.3.0.dev1`. Die verlinkte Veröffentlichung `0.2.0` enthält den neuen Drehplan noch nicht.
-
-Im eingerichteten Studio baut `stage` aus einem strukturierten Storyboard wiederverwendbare Drehorte. **RESTDRUCK** enthält zwei Räume eines Wasserwerks, ein bewegliches Ventil, ein Manometer, einen Leitstand und einen Dampfstoß. Eine zweite Folge übernimmt die Endstellungen der ersten. Für die Beispiele sind keine externen Eingaben nötig.
+Ab Version 0.3.0 baut `stage` aus einem strukturierten Storyboard wiederverwendbare Drehorte. **RESTDRUCK** enthält zwei Räume eines Wasserwerks, ein bewegliches Ventil, ein Manometer, einen Leitstand und einen Dampfstoß. Eine zweite Folge übernimmt die Endstellungen der ersten. Der [Kontaktfehler](docs/Partikel.md) zeigt eine alternative Einstellung mit Funken und Rauch. Für die Beispiele sind keine externen Eingaben nötig.
 
 ```powershell
 .\studio.cmd doctor --cpu --json
