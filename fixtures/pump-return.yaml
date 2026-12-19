@@ -1,0 +1,57 @@
+version: 1
+id: pumpstation-return
+title: Restdruck – Wiederanlauf
+fps: 24
+sets:
+  intake-hall: pump-hall.yaml
+requires:
+  intake-hall:
+    intake-wheel: {rot: [0, 0, 112]}
+    intake-needle: {rot: [0, 0, 162]}
+shots:
+  - shot: verify
+    label: Kontrolle
+    world: intake-hall
+    frames: 40
+    note: Der Druckzeiger steht zu Beginn noch auf dem zuletzt erreichten Wert.
+    target: "intake:dial"
+    include: [intake-needle]
+    must_see: ["intake-needle:tip"]
+    front_deg: 27
+    radius: 0.165
+    mode: depart
+    yaw: 9
+    pitch: 7
+    travel: 0.13
+  - shot: close
+    label: Ventil schließen
+    world: intake-hall
+    frames: 60
+    note: Das rote Rad dreht von der geöffneten Stellung bis zur Ruhelage zurück.
+    target: "intake:shaft"
+    include: [intake-wheel]
+    must_see: ["intake-wheel:handle"]
+    front_deg: 33
+    radius: 0.285
+    mode: cross
+    yaw: -22
+    pitch: 10
+    sweep: -12
+    actions:
+      - {object: intake-wheel, start: 5, end: 49, rot: [0, 0, 0]}
+  - shot: reset
+    label: Druckaufbau
+    world: intake-hall
+    frames: 64
+    note: Rad und Zeiger im gemeinsamen Bild. Der Druck steigt wieder an.
+    target: intake
+    include: [intake-wheel, intake-needle]
+    front_deg: 40
+    must_see: ["intake-needle:tip"]
+    mode: depart
+    yaw: -9
+    pitch: 12
+    fill: 0.81
+    travel: 0.19
+    actions:
+      - {object: intake-needle, start: 0, end: 58, rot: [0, 0, 0]}

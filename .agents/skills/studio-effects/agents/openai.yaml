@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meridian · Partikel"
+  short_description: "Rauch, Dampf, Schwebstaub und Funken zeitlich steuern"
+  default_prompt: "Nutze $studio-effects, um eine räumliche Partikelquelle zu setzen und ihren Einfluss auf die Lesbarkeit der Einstellung zu prüfen."

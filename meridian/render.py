@@ -74,6 +74,8 @@ class Profile:
             files.append("skin.py")
         if p.rig.plates:
             files.append("plate.py")
+        if p.scene.effects:
+            files.extend(["effects.py", "particle_pass.py"])
         if self.hdr:
             files.append("hdr.py")
         from .catalog import recipe
@@ -93,6 +95,7 @@ class Profile:
             asdict(self),
             p.scene.seed,
             p.scene.environment,
+            p.scene.effects,
             p.scene.fps,
             inputs,
             [o.model_dump(exclude={"refs"}) for o in p.scene.objects],
@@ -277,7 +280,7 @@ class Renderer:
                 giMode=("baked", "hybrid", "path").index(profile.gi),
             )
         self.raw = c.texture(profile.size, 4, dtype="f2")
-        self.depth = c.depth_renderbuffer(profile.size)
+        self.depth = c.depth_texture(profile.size) if project.rig.fx else c.depth_renderbuffer(profile.size)
         self.pre = c.framebuffer(depth_attachment=self.depth)
         self.target = c.framebuffer([self.raw], self.depth)
         self.target.depth_mask = False
@@ -291,7 +294,9 @@ class Renderer:
             self.clear_scatter = c.framebuffer([self.scatter])
             self.scattering = c.framebuffer([self.raw, self.scatter], self.depth)
             self.scattering.depth_mask = False
-            self.items.extend([program, self.diffuse_vao, self.scatter, self.clear_scatter, self.scattering])
+            self.items.extend(
+                [program, self.diffuse_vao, self.scatter, self.clear_scatter, self.scattering]
+            )
         if self.plate_draws or project.rig.panes:
             self.plate_target = c.framebuffer([self.raw], self.depth)
             self.plate_target.depth_mask = True
@@ -324,6 +329,11 @@ class Renderer:
             if n not in self.plate_draws
         ]
         self.indices = {n: i for i, n in enumerate(self.p.draws)}
+        self.particles = None
+        if project.rig.fx:
+            from .particle_pass import ParticlePass
+
+            self.particles = ParticlePass(self)
         c.blend_func = gl.ONE, gl.ONE
         c.depth_func = "<"
 
@@ -392,14 +402,12 @@ class Renderer:
             self.scatter.use(0)
             self.diffuser["angle"].value = math.pi * halton(sample_id, 2)
             self.diffuse_vao.render(vertices=3)
+        xi = ((sample_id - 0.5) / self.options.samples, halton(sample_id, 2))
+        if self.particles:
+            self.particles.prepare(t, eye, axes, projection, sun, xi)
         if self.plate_draws or rig.panes:
             # Depth-test against opaque objects. Draw non-intersecting transparent
             # layers from far to near, with premultiplied scene-linear radiance.
-            self.plate_target.use()
-            c.enable_only(gl.DEPTH_TEST | gl.BLEND)
-            c.depth_func = "<"
-            c.blend_func = gl.ONE, gl.ONE_MINUS_SRC_ALPHA
-            xi = ((sample_id - 0.5) / self.options.samples, halton(sample_id, 2))
             layers = []
             for spec, local in rig.panes:
                 m = poses[spec.attach] @ local if spec.attach else local
@@ -410,7 +418,13 @@ class Renderer:
                     m = poses[name]
                     center = m[:3, :3] @ surface.player.center + m[:3, 3]
                     layers.append((np.dot(center - eye, cam.ahead), name, surface.player.spec, m))
-            for _, name, spec, m in sorted(layers, key=lambda row: row[0], reverse=True):
+            for distance, name, spec, m in sorted(layers, key=lambda row: row[0], reverse=True):
+                if self.particles:
+                    self.particles.behind(distance)
+                self.plate_target.use()
+                c.enable_only(gl.DEPTH_TEST | gl.BLEND)
+                c.depth_func = "<"
+                c.blend_func = gl.ONE, gl.ONE_MINUS_SRC_ALPHA
                 if name is None:
                     uniforms(
                         self.passes["pane"],
@@ -443,6 +457,8 @@ class Renderer:
                     self.transport.dynamic[name].texture.use(0)
                     self.plate_draws[name].render()
             c.blend_func = gl.ONE, gl.ONE
+        if self.particles:
+            self.particles.behind()
         c.enable_only(gl.BLEND)
         self.sum.use()
         self.raw.use(0)

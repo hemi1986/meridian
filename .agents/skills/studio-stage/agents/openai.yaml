@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meridian · Szenenbau"
+  short_description: "Aus Storyboard und Referenzen prüfbare 3D-Sets bauen"
+  default_prompt: "Nutze $studio-stage, um das Storyboard in 3D-Sets mit nachvollziehbaren Anschlüssen und einem lokalen Drehplan zu übersetzen."

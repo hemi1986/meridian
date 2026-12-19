@@ -14,6 +14,20 @@ Meridian rendert lokal aus einer 3D-Szene und einem Kameraplan einen Film. Die S
 
 **Das erste Projekt ist ORBITAL.** Ein Frachter und eine Fähre koppeln nacheinander an ein Ringhabitat über der Erde an. Die fünf Einstellungen teilen sich Raum, Zeit und Licht. **Stereo M** zeigt dieselbe Arbeitsweise in einem anderen Maßstab mit einer Bandmaschine in einem Aufnahmeraum. **Relay** entsteht aus einer [Bibliothek wiederverwendbarer Baugruppen](docs/Baugruppen.md). `fixtures/gauge.yaml` ist der kurze technische Funktionstest.
 
+## Eine neue Szene ohne GPU planen
+
+Dieser Abschnitt gilt für die Entwicklungsversion `0.3.0.dev1`. Die verlinkte Veröffentlichung `0.2.0` enthält den neuen Drehplan noch nicht.
+
+Im eingerichteten Studio baut `stage` aus einem strukturierten Storyboard wiederverwendbare Drehorte. **RESTDRUCK** enthält zwei Räume eines Wasserwerks, ein bewegliches Ventil, ein Manometer, einen Leitstand und einen Dampfstoß. Eine zweite Folge übernimmt die Endstellungen der ersten. Für die Beispiele sind keine externen Eingaben nötig.
+
+```powershell
+.\studio.cmd doctor --cpu --json
+.\studio.cmd stage fixtures\pump-story.yaml --out .work\akt-1 --json
+.\studio.cmd stage fixtures\pump-return.yaml --match .work\akt-1\stage.json --carry --out .work\akt-2 --json
+```
+
+Öffne `.work\akt-1\Plan.html` im Browser. Wechsle mit `B` ins Bildfeld, mit `G` zum Grundriss und mit `V` ins andere Format. Ein Klick auf „Dampf“ in Einstellung 2 zeigt eine Stichprobe der Partikel. Die Leertaste startet und stoppt die technische Zeichnung. Die erzeugte `production.yaml` ist der Ausgangspunkt für einen späteren Render. [Szenenbau und Referenzen](docs/Szenenbau.md) und [Partikeleffekte](docs/Partikel.md) erklären die Eingaben.
+
 ## Figuren ab Version 0.2
 
 Für eine gefilmte oder extern erzeugte Darbietung verarbeitet `library.plate@1` Bildfolgen mit Transparenz und optionalem Tiefenrelief. Die Aufnahme lebt auf einer Fläche im Raum. Die Kamera sollte in der Nähe der Aufnahmerichtung bleiben. Für freie Ansichten liest `library.actor@1` vorbereitete GLBs mit Gelenken, Animationsclips und optionalen Gesichtsformen. Beide Wege unterstützen Verdeckung, Schatten und Spiegelungen. Meridian erzeugt keine Figur aus einem Drehvideo. Auswahl, Eingabeformate, Grenzen und ein vollständiges Szenenbeispiel stehen in [Figuren](docs/Figuren.md).
@@ -52,7 +66,7 @@ Der Film liegt danach unter `.work/mein-orbit/Studio.html` mit allen verlinkten 
 
 > Lies AGENTS.md und studio-director. Erzeuge in einem neuen Projekt eine kurze Einstellung einer bemalten, verwitterten Messkapsel. Nutze die seitliche Beleuchtung meiner ersten Referenz und die Linsenbewegung der zweiten. Plane die Modellierung und die Kamerafahrt, baue sie in Code, überprüfe einen Kontaktbogen und liefere 6 Sekunden bei 24 Bildern pro Sekunde im Quer- und Hochformat. Behalte das bestehende Projekt unverändert.
 
-Der Agent analysiert Bedeutung, Stil, Referenzen, fehlende Objekte und Kontinuität. Er schreibt eine typisierte Eingabe und kann für neue Objektfamilien einen Generator ergänzen oder eigene GLBs einbinden. Das Studio kennt keinen eingebauten Sprachmodell-Anbieter. Ein beliebiger Satz allein bewirkt keine fertige Modellierung. Die [15 lokalen Skills](.agents/skills) beschreiben die einzelnen Arbeitsschritte. Zum projektlokalen Export steht `.\studio.cmd skills --dest PFAD\.agents\skills` bereit. Bestehende abweichende Skills werden geschützt. Andere Agenten können die Markdown-Dateien direkt lesen.
+Der Agent analysiert Bedeutung, Stil, Referenzen, fehlende Objekte und Kontinuität. Er schreibt eine typisierte Eingabe und kann für neue Objektfamilien einen Generator ergänzen oder eigene GLBs einbinden. Das Studio kennt keinen eingebauten Sprachmodell-Anbieter. Ein beliebiger Satz allein bewirkt keine fertige Modellierung. Die [17 lokalen Skills](.agents/skills) beschreiben die einzelnen Arbeitsschritte. Zum projektlokalen Export steht `.\studio.cmd skills --dest PFAD\.agents\skills` bereit. Bestehende abweichende Skills werden geschützt. Andere Agenten können die Markdown-Dateien direkt lesen.
 
 ## Die Pilotfassung nachrechnen
 
@@ -74,6 +88,8 @@ Das ursprüngliche Projekt unter `projects/orbital` ist absichtlich auch ein gew
 | Anliegen | Einstieg |
 | --- | --- |
 | Ein neues Motiv, eine zweite Fassung, ein kompletter Durchlauf | [Ablauf](docs/Ablauf.md) |
+| Storyboard, Bodenvermessung, Farbproben, wiederkehrende Sets und Anschlüsse | [Szenenbau](docs/Szenenbau.md) |
+| Dampf, Rauch, Staub, Funken und ihre Sichtprüfung | [Partikeleffekte](docs/Partikel.md) |
 | Mehrere Sets, automatischer Schnitt und beide Bildrichtungen in einem Auftrag | [Produktion](docs/Produktion.md) |
 | Agenten, Referenzrollen, Aufnahmevorgaben, Promptbeispiele | [Referenzen](docs/Referenzen.md) |
 | Viele Objekte aus einer Bibliothek, Beschriftungen, Kabel und Abstände | [Baugruppen](docs/Baugruppen.md) |

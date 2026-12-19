@@ -13,6 +13,8 @@ Das ist am Pilotprojekt prüfbar. Die erste Inszenierung steuert die Kamera übe
 | Ein- und Ausgabe | `meridian/cli.py`, `io.py`, `spec.py` | Versionierte Verträge, eindeutige Schlüssel, lokale Pfade, eine JSON-Antwort pro Befehl |
 | Projekt und Vorlagen | `project.py`, `workspace.py`, `studies.py`, `glb.py` | Medienprüfung, SHA-256, Kontaktbogen, Import eingebetteter Oberflächen, portable Momentaufnahme |
 | Auftrag | `production.py` | Mehrere Sets, Auswahl von Einstellungen, gemeinsame Zeitachse und fertige Übergabe |
+| [Szenenbau](Szenenbau.md) | `staging.py`, `venue.py`, `layout.py`, `floorplan.py` | Messungen, Bodenbelegung, Zeitachsen, wiederkehrende Sets und Offline-Drehplan |
+| [Partikel](Partikel.md) | `effects.py`, `particle_pass.py`, `shaders/particles.*` | Bewegliche Quellen, analytische Flugbahnen, Sichttest und Streuung vor der Belichtung |
 | Schnitt | `director.py`, `coreslopper.py`, `handoff.py` | Absolute Bildzeit, symbolische Anker, Linsen, Zuordnung und lokale Übergabe |
 | Baugruppen | `assembly.py` | Bibliotheken, lokale Anschlüsse, wiederholte Bauteile und Abstände vor der Auflösung der Welt |
 | Bau | `catalog.py`, `generators/`, `geo.py` | Versionierte Formen, Parameter, Montagepunkte und Dreiecke mit Werkstoffattributen |

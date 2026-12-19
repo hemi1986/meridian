@@ -8,13 +8,50 @@ from pydantic import Field, model_validator
 
 from . import glb, plate
 from .generators import hardware as hw
-from .generators import observatory, props, recorder, station, vehicles
+from .generators import observatory, props, recorder, station, vehicles, works
 from .skin import ActorSpec
 from .spec import Color, Point, Pose, Record, RefId
 
 
 class Empty(Record):
     pass
+
+
+class HallFinish(Record):
+    wall: Color = "b9ac92"
+    stripe: Color = "376366"
+    frame: Color = "45494a"
+    windows: bool = True
+
+
+class EngineHall(HallFinish):
+    width: float = Field(10, ge=6, le=36)
+    depth: float = Field(12, ge=6, le=60)
+    height: float = Field(5.2, ge=3.4, le=12)
+
+
+class WaterPump(Record):
+    color: Color = "366462"
+    tag: str = Field("P-14", pattern=r"^[A-Z0-9-]{1,9}$")
+
+
+class Handwheel(Record):
+    radius: float = Field(0.201, ge=0.075, le=0.34)
+    spokes: int = Field(5, ge=3, le=10, strict=True)
+    color: Color = "b93823"
+
+
+class SwitchGrip(Record):
+    color: Color = "ae3b24"
+
+
+class SignalLight(Record):
+    color: Color = "ffb642"
+
+
+class ToolCase(Record):
+    color: Color = "586049"
+    tag: str = Field("SPARES", pattern=r"^[A-Z0-9-]{1,12}$")
 
 
 class Prop(Record):
@@ -255,6 +292,51 @@ class Recipe:
 
 
 ASSETS = {
+    "room.works@1": Recipe(
+        "Waterworks hall with a clear floor centred at the origin and high side openings.",
+        EngineHall,
+        works.hall,
+        lambda p: dict(center=Pose(pos=(0, p.height / 2, 0)), entrance=Pose(pos=(0, 1.3, p.depth / 2))),
+    ),
+    "works.pump@1": Recipe(
+        "Pump skid and pressure gauge. Floor at y=0. Mount a handwheel at shaft and a pointer at dial.",
+        WaterPump,
+        works.pump,
+        fixed(shaft=works.SHAFT, dial=works.GAUGE, vent=works.VENT, motor=(0, 0.656, -0.041)),
+    ),
+    "works.wheel@1": Recipe(
+        "Cast handwheel with a handle and witness mark. Turn about the local Z axis.",
+        Handwheel,
+        works.valve,
+        lambda p: dict(handle=Pose(pos=(0, p.radius, p.radius * 0.612))),
+    ),
+    "works.pointer@1": Recipe(
+        "Pressure needle at dial centre. Turn about Z.", Empty, works.pointer, fixed(tip=(0, 0.09, 0.004))
+    ),
+    "works.selector@1": Recipe(
+        "Two-position switch bezel on an XY panel. Seat the lever on spindle.",
+        Empty,
+        works.selector,
+        fixed(spindle=(0, 0, 0.03), contact=(0.086, -0.086, 0.01848)),
+    ),
+    "works.lever@1": Recipe(
+        "Rotary lever. At zero degrees points to I, at -55 degrees to O.",
+        SwitchGrip,
+        works.lever,
+        fixed(handle=(0, 0.061, 0.058)),
+    ),
+    "works.pilot@1": Recipe(
+        "Signal lamp with an amber lens. The base sits on a panel facing +Z.",
+        SignalLight,
+        works.pilot,
+        fixed(lens=(0, 0, 0.039)),
+    ),
+    "works.case@1": Recipe(
+        "Stackable tools case with feet at y=0 and handle at +Z.",
+        ToolCase,
+        works.trunk,
+        fixed(top=(0, 0.4355, 0), grip=(0, 0.187, 0.265)),
+    ),
     "station.console@1": Recipe(
         "Crew console. Origin at worktop, monitor mounts on left.",
         Console,

@@ -167,6 +167,9 @@ def direct(root, layout, direction):
         def retime(i):
             return map_frame(i, layout.shots, shots)
 
+        for emitter in out.get("effects", []):
+            emitter["start"] = retime(emitter["start"])
+            emitter["stop"] = max(emitter["start"] + 1, retime(emitter["stop"]))
         for obj in out["objects"]:
             m = obj["motion"]
             if m and m["type"] == "dock":

@@ -61,8 +61,21 @@ def parser():
     def cmd(name, help):
         return sub.add_parser(name, help=help, description=help)
 
-    cmd("doctor", "Verify dependencies, GPU and media tools.")
+    c = cmd("doctor", "Verify dependencies, GPU and media tools.")
+    c.add_argument(
+        "--cpu", action="store_true", help="check the planning environment without opening OpenGL"
+    )
     cmd("catalog", "List available versioned generators.")
+    c = cmd("stage", "Build reusable locations and choose paired camera paths from a Meridian storyboard.")
+    c.add_argument("storyboard", type=Path)
+    target = c.add_mutually_exclusive_group(required=True)
+    target.add_argument("--out", type=Path, help="new directory for the portable production")
+    target.add_argument(
+        "--plan-only", action="store_true", help="return the plan without writing a production"
+    )
+    c.add_argument("--match", type=Path, help="require recurring sets to match a prior stage.json")
+    c.add_argument("--carry", action="store_true", help="start at the last storyboard poses in --match")
+    c.add_argument("--cache", type=Path, help="optional shared CPU geometry cache")
     c = cmd("screen", "Generate a local review player with thumbnails, cameras and live docking data.")
     c.add_argument("spec", type=Path)
     c.add_argument("--out", type=Path, required=True)
@@ -99,6 +112,9 @@ def parser():
         choices=[
             "scene",
             "story",
+            "stage",
+            "venue",
+            "effect",
             "assembly",
             "prefabs",
             "direction",
@@ -254,36 +270,32 @@ def profile(args):
     )
 
 
-def doctor():
+def doctor(cpu=False):
     import platform
     from importlib.metadata import version
 
     import imageio_ffmpeg as ff
 
+    report = dict(
+        version=__version__,
+        python=platform.python_version(),
+        ffmpeg=ff.get_ffmpeg_version(),
+        packages={
+            k: version(k)
+            for k in ("numpy", "Pillow", "scipy", "moderngl", "numba", "pydantic", "PyYAML", "jsonschema")
+        },
+    )
+    if cpu:
+        return dict(**report, gpu_checked=False)
     from .light import context
 
     c = context()
     try:
         return dict(
-            version=__version__,
-            python=platform.python_version(),
-            ffmpeg=ff.get_ffmpeg_version(),
+            **report,
             gpu=c.info["GL_RENDERER"],
             opengl=c.info["GL_VERSION"],
             ssbo_max=c.info["GL_MAX_SHADER_STORAGE_BLOCK_SIZE"],
-            packages={
-                k: version(k)
-                for k in (
-                    "numpy",
-                    "Pillow",
-                    "scipy",
-                    "moderngl",
-                    "numba",
-                    "pydantic",
-                    "PyYAML",
-                    "jsonschema",
-                )
-            },
         )
     finally:
         c.release()
@@ -365,7 +377,13 @@ def visual(p, a):
 def execute(a):
     k = a.command
     if k == "doctor":
-        return doctor()
+        return doctor(a.cpu)
+    if k == "stage":
+        from .staging import stage
+
+        return stage(
+            a.storyboard, a.out, plan_only=a.plan_only, cache=a.cache, match=a.match, carry=a.carry
+        )
     if k == "screen":
         from .screen import screen
 
@@ -403,11 +421,16 @@ def execute(a):
         from .director import Direction, Move, Story
         from .plate import Header
         from .production import Production
-        from .spec import Reference, Scene
+        from .spec import Emitter, Reference, Scene
+        from .staging import Storyboard
+        from .venue import Venue
 
         return dict(
             schema={
                 "scene": Scene,
+                "stage": Storyboard,
+                "venue": Venue,
+                "effect": Emitter,
                 "story": Story,
                 "assembly": Assembly,
                 "prefabs": Prefabs,

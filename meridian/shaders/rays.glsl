@@ -10,7 +10,7 @@ uint hash(uint a) {
     a^=a>>16u; a*=0x7feb352du; a^=a>>15u;
     a*=0x846ca68bu; a^=a>>16u; return a;
 }
-uint seed;
+uint seed=0u;
 float rand(){seed=hash(seed+0x9e3779b9u);return float(seed)*2.3283064365386963e-10;}
 vec3 cosineDir(vec3 n,float r2,float angle) {
     vec3 bt=normalize(cross(n,abs(n.x)<.8?vec3(1,0,0):vec3(0,0,1)));

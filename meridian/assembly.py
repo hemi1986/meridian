@@ -212,16 +212,7 @@ class Assembly(Record):
         return self
 
     def instantiate(self, seed: int, root: Path | None, capacity=512):
-        catalog = self.prefabs.copy()
-        for lib in self.libraries:
-            if root is None:
-                raise ValueError("prefab libraries require a project directory")
-            path = local(root, f"studio/prefabs/{safe_name(lib)}.yaml")
-            data = Prefabs.model_validate(read(path))
-            for name, parts in data.prefabs.items():
-                if name in catalog:
-                    raise ValueError(f"{lib}: duplicate prefab {name}")
-                catalog[name] = parts
+        catalog = load_prefabs(root, self.libraries, self.prefabs)
         objects = []
         for pattern in self.placements:
             types = pattern.kinds()
@@ -260,3 +251,17 @@ class Assembly(Record):
                         obj["seed"] = int(digest("assembly-v1", seed, key, part.id)[:8], 16)
                     objects.append(Object.model_validate(obj))
         return objects
+
+
+def load_prefabs(root, libraries, inline=None):
+    catalog = dict(inline or {})
+    for lib in libraries:
+        if root is None:
+            raise ValueError("prefab libraries require a project directory")
+        path = local(root, f"studio/prefabs/{safe_name(lib)}.yaml")
+        data = Prefabs.model_validate(read(path))
+        for name, parts in data.prefabs.items():
+            if name in catalog:
+                raise ValueError(f"{lib}: duplicate prefab {name}")
+            catalog[name] = parts
+    return catalog

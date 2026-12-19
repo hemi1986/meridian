@@ -14,12 +14,9 @@ from meridian.project import Project
 PUBLIC_MEDIA = {
     "docs/orbital.jpg": "c3093425e35ada503d3cac1c6cd0357b67d6940f44312bfa52555cd445dc2704",
     "projects/orbital/audio/song.wav": "d73b0bb68df271ee8c84ef7004071eb6b9bfa7c0a183ae0059dad6eefceeb7a8",
-    "projects/orbital/assets/references/earth.jpg":
-        "40a42c4511ccfbcdc6928d026a50da190e718772c7e6141ebd4ee9dbe946eda8",
-    "projects/orbital/assets/references/scope-clouds.jpg":
-        "c792eca228989d36ebb45d3ea6ff1198be5e21a25d70d2fbcb2124ffd14ba7f5",
-    "projects/bandmaschine/assets/references/rc11ef59d0154.glb":
-        "c11ef59d0154d2ba33edaeca50b9b5ec6ad0c49421d01261faacbcad8560eae6",
+    "projects/orbital/assets/references/earth.jpg": "40a42c4511ccfbcdc6928d026a50da190e718772c7e6141ebd4ee9dbe946eda8",
+    "projects/orbital/assets/references/scope-clouds.jpg": "c792eca228989d36ebb45d3ea6ff1198be5e21a25d70d2fbcb2124ffd14ba7f5",
+    "projects/bandmaschine/assets/references/rc11ef59d0154.glb": "c11ef59d0154d2ba33edaeca50b9b5ec6ad0c49421d01261faacbcad8560eae6",
 }
 
 BASE = (
@@ -41,6 +38,7 @@ CODE = (
     "meridian/*.py",
     "meridian/generators/*.py",
     "meridian/viewer/screen.*",
+    "meridian/viewer/stage.*",
     "meridian/shaders/*",
     "schemas/coreslopper/*",
     "docs/*.md",
@@ -86,7 +84,9 @@ def add(items, root, file):
 
 
 def check_media(items):
-    media = {k: v for k, v in items.items() if v.suffix.lower() in {".jpg", ".glb", ".wav", ".mplate", ".mp4"}}
+    media = {
+        k: v for k, v in items.items() if v.suffix.lower() in {".jpg", ".glb", ".wav", ".mplate", ".mp4"}
+    }
     if media.keys() != PUBLIC_MEDIA.keys():
         raise ValueError("unexpected release media list")
     for key, path in media.items():

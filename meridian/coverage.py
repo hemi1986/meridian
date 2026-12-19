@@ -3,6 +3,7 @@
 import math
 import tempfile
 from dataclasses import dataclass
+from functools import lru_cache
 from itertools import product
 from pathlib import Path
 from typing import Literal
@@ -11,10 +12,11 @@ import numpy as np
 from pydantic import Field, model_validator
 
 from .director import Move, compose, direct, read_layout
+from .effects import transmittance
 from .io import checksum, digest, local, log, read, write_json, write_yaml
 from .motion import Lens, Rig
 from .project import Project
-from .scout import Scout
+from .scout import Scout, trace
 from .spec import Anchor, Name, Point, Record, Scene
 
 
@@ -22,6 +24,10 @@ class Intent(Move):
     shot: Name
     include: list[Name] = Field(default_factory=list, max_length=32)
     left_of: tuple[Anchor, Anchor] | None = None
+    front_deg: float | None = Field(None, gt=0, le=90)
+    must_see: list[Anchor] = Field(default_factory=list, max_length=16)
+    safe_margin: float = Field(0.025, ge=0, lt=0.5)
+    min_transmission: float = Field(0.55, ge=0, le=1)
     arc: float = Field(80, ge=0, le=180)
     radius: float | None = Field(None, gt=0.001, le=280)
     bias: Point | None = None
@@ -123,8 +129,17 @@ class Choice:
     stop: np.ndarray
 
 
-def survey(search, intent, portrait):
+def survey(search, intent, portrait, bounds=None):
     aspect = 9 / 16 if portrait else 16 / 9
+
+    @lru_cache(maxsize=64)
+    def cloud(frame):
+        return search.p.rig.fx.all(frame)
+
+    for key in intent.must_see:
+        if key not in search.pose[search.start]:
+            raise ValueError(f"{intent.shot}: unknown landmark {key}")
+    limit = math.cos(math.radians(intent.front_deg)) if intent.front_deg is not None else None
     if intent.left_of:
         for key in intent.left_of:
             if key not in search.pose[search.start]:
@@ -133,7 +148,32 @@ def survey(search, intent, portrait):
     def obeys(lens):
         for frame in range(search.start, search.stop):
             c = search.camera(lens, frame)
+            if bounds is not None and (np.any(c.eye < bounds[0]) or np.any(c.eye > bounds[1])):
+                return False
             poses = search.pose[frame]
+            if limit is not None:
+                target = poses[intent.target]
+                offset = c.eye - target[:3, 3]
+                if offset @ target[:3, 2] < limit * np.linalg.norm(offset):
+                    return False
+            if intent.must_see:
+                points = [poses[k][:3, 3] for k in intent.must_see]
+                for point in points:
+                    u, v, depth = c.project(point, aspect)
+                    if depth <= 0.079 or min(u, v, 1 - u, 1 - v) < intent.safe_margin:
+                        return False
+                # The body can remain visible even as the one moving detail disappears.
+                # Test landmarks against the full geometry, including the subject itself.
+                rays = np.array(points) - c.eye
+                distances = np.linalg.norm(rays, axis=1)
+                rays /= distances[:, None]
+                search.pose_trees(frame)
+                for name, tree in search.blockers.items():
+                    if np.any(trace(tree, poses.get(name), c.eye, rays) + 0.0003 < distances):
+                        return False
+                if search.p.rig.fx and intent.min_transmission:
+                    if min(transmittance(cloud(frame), c.eye, points)) < intent.min_transmission:
+                        return False
             x, y, z = c.project(poses[intent.target][:3, 3], aspect)
             if z <= 0.079 or min(x, 1 - x, y, 1 - y) < 0.01:
                 return False
@@ -200,14 +240,14 @@ def best_path(groups, subjects):
     return list(reversed(chosen))
 
 
-def solve(p, brief):
+def solve(p, brief, *, bounds=None):
     groups, subjects, reports = [], [], []
     trees = {}
     for t in brief.takes:
         log(f"{t.shot} · {t.target} · {t.mode}")
         search = Scout(p, t.shot, t.target, t.include, trees=trees)
-        wide, a = survey(search, t, False)
-        tall, b = survey(search, t, True)
+        wide, a = survey(search, t, False, bounds)
+        tall, b = survey(search, t, True, bounds)
         groups.append(list(product(a, b)))
         subjects.append(set(search.targets))
         reports.append(
@@ -219,7 +259,7 @@ def solve(p, brief):
             ok=False,
             blocked=blocked,
             report=reports,
-            message="No feasible camera pair. Inspect obstruction, subject origin, left_of, radius and arc.",
+            message="No feasible camera pair. Inspect obstruction, bounds, front_deg, must_see, left_of, radius and arc.",
         )
     ranks = best_path(groups, subjects)
     shots = p.scene.model_dump()

@@ -271,6 +271,11 @@ class Rig:
             if recipe(o.asset).family == "dock"
             for j in range(8)
         ]
+        self.fx = None
+        if scene.effects:
+            from .effects import Particles
+
+            self.fx = Particles(self, anchors)
 
     def matrices(self, t):
         m = {}
@@ -318,4 +323,5 @@ class Rig:
             docking={k: d.state(frame) for k, d in self.berths.items()},
             actors={k: p.state(frame) for k, p in self.actors.items()},
             plates={k: p.state(frame) for k, p in self.plates.items()},
+            effects=self.fx.inspect(frame) if self.fx else {},
         )

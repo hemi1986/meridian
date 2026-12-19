@@ -1,0 +1,91 @@
+version: 1
+id: pumpstation
+title: Restdruck
+fps: 24
+sets:
+  intake-hall: pump-hall.yaml
+  control: pump-control.yaml
+shots:
+  - shot: approach
+    label: Pumpenhalle
+    world: intake-hall
+    frames: 72
+    note: Die Kamera fährt zwischen den Pumpen auf das rote Rad von P-14 zu.
+    target: intake
+    include: [intake-wheel, intake-needle]
+    front_deg: 40
+    mode: approach
+    yaw: 16
+    pitch: 10
+    travel: 0.25
+    fill: 0.65
+    effects:
+      - id: suspended
+        kind: dust
+        pos: [-2.7, 1.94, 0.25]
+        extent: [4.1, 2.8, 2.9]
+        wind: [0.063, 0, -0.02]
+        warmup: 4.5
+        rate: 58
+        radius: 0.0012
+        density: 0.58
+        stop: 72
+  - shot: release
+    label: Ventil öffnen
+    world: intake-hall
+    frames: 48
+    note: Das rote Rad dreht sich um 112 Grad und hält vor dem Schnitt an.
+    target: "intake:shaft"
+    include: [intake-wheel]
+    front_deg: 36
+    must_see: ["intake-wheel:handle", "intake:vent"]
+    safe_margin: 0.125
+    min_transmission: 0.52
+    bias: [-0.065, 0.055, 0]
+    radius: 0.33
+    mode: cross
+    yaw: -16
+    pitch: 19
+    actions:
+      - {object: intake-wheel, start: 5, end: 42, rot: [0, 0, 112]}
+    effects:
+      - id: relief
+        kind: steam
+        attach: "intake:vent"
+        start: 21
+        stop: 40
+        wind: [-0.22, 0.035, -0.05]
+        life: 1.35
+  - shot: control-room
+    label: Leitstand
+    world: control
+    frames: 48
+    note: Im Leitstand schwenkt der linke Schalter neben der gelben Kontrollleuchte.
+    target: power-fascia
+    include: [power-left, power-handle, power-lamp, power-right, power-backup]
+    front_deg: 30
+    must_see: ["power-handle:handle", "power-lamp:lens"]
+    radius: 0.5
+    fill: 0.79
+    mode: crane
+    yaw: -7
+    pitch: 3
+    actions:
+      - {object: power-handle, start: 13, end: 29, rot: [0, 0, -55]}
+  - shot: pressure
+    label: Druckabfall
+    world: intake-hall
+    frames: 60
+    note: Zurück bei P-14 fällt der Druck. Das Handrad bleibt in seiner letzten Stellung.
+    target: "intake:dial"
+    include: [intake-needle]
+    front_deg: 25
+    must_see: ["intake-needle:tip"]
+    mode: approach
+    radius: 0.166
+    yaw: 6
+    pitch: 4
+    travel: 0.18
+    fill: 0.78
+    actions:
+      - {object: intake-needle, start: 0, end: 47, rot: [0, 0, 162]}

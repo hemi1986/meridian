@@ -1,0 +1,49 @@
+version: 1
+id: pumpstation-fault
+title: Restdruck – Kontaktfehler
+fps: 24
+sets:
+  control: pump-control.yaml
+shots:
+  - shot: fault
+    label: Kurzschluss
+    world: control
+    frames: 96
+    note: Am unteren rechten Kontakt des linken Schalters sprühen Funken. Eine dünne Rauchfahne bleibt stehen.
+    target: power-left
+    include: [power-fascia, power-handle, power-lamp, power-right, power-backup]
+    must_see: ["power-handle:handle"]
+    safe_margin: 0.1
+    front_deg: 30
+    bias: [0.056, 0.055, 0]
+    mode: approach
+    yaw: 16
+    pitch: 7
+    radius: 0.3
+    travel: 0.18
+    fill: 0.84
+    actions:
+      - {object: power-handle, start: 5, end: 16, rot: [0, 0, -55]}
+    effects:
+      - id: discharge
+        kind: sparks
+        attach: "power-left:contact"
+        pos: [0, 0, 0.006]
+        start: 15
+        stop: 20
+        velocity: [0.28, 1.05, 0.83]
+        rate: 210
+        life: 0.48
+        radius: 0.0019
+      - id: scorch
+        kind: smoke
+        attach: "power-left:contact"
+        pos: [0, 0, 0.009]
+        start: 17
+        stop: 61
+        velocity: [0.025, 0.23, 0.18]
+        wind: [0.064, 0, 0.015]
+        life: 2.45
+        radius: 0.018
+        rate: 48
+        tint: "807c78"

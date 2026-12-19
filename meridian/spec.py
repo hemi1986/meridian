@@ -249,6 +249,38 @@ class Shot(Record):
     layer: int | None = Field(None, ge=0)
 
 
+class Emitter(Pose):
+    """Event on the world clock. In a stage take, start and stop are shot-relative."""
+
+    id: Name
+    kind: Literal["steam", "smoke", "dust", "sparks"]
+    start: Frame = 0
+    stop: Frame
+    attach: Anchor | None = None
+    seed: int | None = Field(None, ge=0, le=4294967295, strict=True)
+    rate: float | None = Field(None, gt=0, le=2000)
+    life: float | None = Field(None, ge=0.04, le=30)
+    radius: float | None = Field(None, ge=0.0001, le=2)
+    density: float = Field(1.0, gt=0, le=12)
+    extent: Point = (0, 0, 0)
+    velocity: Point | None = None
+    wind: Point = (0, 0, 0)
+    tint: Color | None = None
+    warmup: float = Field(0, ge=0, le=30)
+
+    @model_validator(mode="after")
+    def valid(self):
+        if self.stop <= self.start:
+            raise ValueError(f"{self.id}: use start < stop, stop is exclusive")
+        if min(self.extent) < 0 or max(self.extent) > 100:
+            raise ValueError(f"{self.id}: extent is the full source size in metres (0 to 100)")
+        if max(map(abs, (*self.wind, *(self.velocity or ())))) > 100:
+            raise ValueError(f"{self.id}: wind or speed above 100 m/s")
+        if max(map(abs, self.pos)) > 1e5:
+            raise ValueError(f"{self.id}: source position beyond the supported range")
+        return self
+
+
 class Scene(Record):
     version: Literal[1]
     id: Name
@@ -257,12 +289,18 @@ class Scene(Record):
     seed: Annotated[int, Field(ge=0, le=4294967295, strict=True)]
     references: dict[RefId, Reference] = Field(default_factory=dict)
     environment: Environment
+    effects: list[Emitter] = Field(default_factory=list, max_length=128, exclude_if=lambda x: not x)
     objects: list[Object] = Field(min_length=1, max_length=512)
     shots: list[Shot] = Field(min_length=1, max_length=1000)
 
     @model_validator(mode="after")
     def unique(self):
         safe_name(self.id)
+        if len({e.id for e in self.effects}) != len(self.effects):
+            raise ValueError("use distinct effect IDs within each world")
+        for e in self.effects:
+            if self.shots and e.stop > self.length:
+                raise ValueError(f"{e.id}: emission extends beyond the timeline")
         for s in self.shots:
             safe_name(s.id)
         for kind, nodes in [("object", self.objects), ("shot", self.shots)]:

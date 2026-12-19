@@ -1,0 +1,33 @@
+version: 1
+prefabs:
+  intake:
+    - {id: body, asset: works.pump@1, params: {tag: P-14, color: "315e5c"}}
+    - {id: wheel, asset: works.wheel@1, attach: "body:shaft"}
+    - {id: needle, asset: works.pointer@1, attach: "body:dial", rot: [0, 0, -89]}
+  backup:
+    - {id: body, asset: works.pump@1, params: {tag: P-08, color: "6e796f"}}
+    - {id: wheel, asset: works.wheel@1, attach: "body:shaft", params: {color: "db993d", spokes: 6}}
+    - {id: needle, asset: works.pointer@1, attach: "body:dial", rot: [0, 0, 119]}
+  breaker:
+    - id: cabinet
+      asset: kit.solid@1
+      params: {shape: casing, size: [1.32, 1.86, 0.65], color: "485b5b"}
+    - id: fascia
+      asset: kit.panel@1
+      attach: cabinet
+      pos: [0, 0.34, 0.331]
+      params:
+        size: [1.13, 0.86, 0.012]
+        surface: coat
+        color: "242d2e"
+        labels:
+          - {at: [0, 0.335], text: "PUMP STATION   /   04", height: 0.043}
+          - {at: [-0.256, 0.15], text: "P-14", height: 0.052}
+          - {at: [0.256, 0.15], text: "P-08", height: 0.052}
+          - {at: [0, -0.307], text: "SUPPLY  /  380 V", height: 0.028}
+    - {id: left, asset: works.selector@1, attach: "fascia:face", pos: [-0.256, -0.071, 0]}
+    - {id: right, asset: works.selector@1, attach: "fascia:face", pos: [0.256, -0.071, 0]}
+    - {id: handle, asset: works.lever@1, attach: "left:spindle"}
+    - {id: backup, asset: works.lever@1, attach: "right:spindle", params: {color: "dfad58"}}
+    - {id: lamp, asset: works.pilot@1, attach: "fascia:face", pos: [0, 0.147, 0]}
+    - {id: grid, asset: kit.solid@1, attach: cabinet, pos: [0, -0.54, 0.33], params: {size: [0.94, 0.39, 0.022], surface: grille, color: "1c272b"}}

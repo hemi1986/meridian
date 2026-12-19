@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <title>Meridian · Drehplan</title>
+  <style>/*CSS*/</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="13"/><ellipse cx="21" cy="21" rx="22.5" ry="6.8" transform="rotate(-36 21 21)"/><circle cx="35" cy="8" r="2" fill="currentColor"/></svg>
+    <div><small>Meridian · Drehplan</small><h1></h1></div>
+  </div>
+  <div class="switch" aria-label="Kameraformat" role="group">
+    <button id="wide" aria-pressed="true" title="Querformat (V)"><i></i>16∶9</button>
+    <button id="tall" aria-pressed="false" title="Hochformat (V)"><i></i>9∶16</button>
+  </div>
+</header>
+<main>
+  <section class="canvas">
+    <div class="bar"><span id="world"></span><span id="span"></span>
+      <div class="views" aria-label="Ansicht" role="group"><button id="planView" aria-pressed="true" title="Grundriss (G)">Grundriss</button><button id="frameView" aria-pressed="false" title="Bildfeld (B)">Bildfeld</button></div>
+    </div>
+    <svg id="map" role="img" aria-label="Grundriss mit Motiv, Aufnahmerichtung und Kameraweg"></svg>
+    <div class="key"><span id="subjectKey">Motiv</span><span id="cameraKey">Kamera</span><span id="aisles">Freizone</span><span id="scale"></span><button aria-pressed="false" id="zoom">Motiv vergrößern</button></div>
+  </section>
+  <aside>
+    <div class="bar"><small>Einstellungen</small><span id="length"></span></div>
+    <nav aria-label="Zur Einstellung springen"></nav>
+    <article>
+      <small id="focus"></small><h2></h2><p id="note"></p>
+      <dl>
+        <div><dt>Kamerahöhe</dt><dd id="height"></dd></div>
+        <div><dt>Distanz</dt><dd id="distance"></dd></div>
+        <div><dt>Bildwinkel ↕</dt><dd id="fov"></dd></div>
+      </dl>
+      <div id="actions"></div>
+      <div id="events"></div>
+      <p class="proof" id="proof"></p>
+    </article>
+  </aside>
+</main>
+<footer>
+  <div class="time"><button id="play" aria-label="Abspielen" title="Abspielen oder anhalten (Leertaste)">▶</button><button id="prev" aria-label="Vorheriges Bild">‹</button><output id="tc"></output><button id="next" aria-label="Nächstes Bild">›</button></div>
+  <div id="strip"><div id="sections"></div><input id="seek" type="range" min="0" step="1" value="0" aria-label="Filmbild"></div>
+  <output id="count"></output>
+</footer>
+<div class="fine"><span id="hint">Grundriss am Anfang der Szene · Kamerawege abgetastet · Zeitcode in Minuten, Sekunden und Bildern</span><span id="rate"></span></div>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>/*JS*/</script>
+</body>
+</html>
