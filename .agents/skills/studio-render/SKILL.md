@@ -59,6 +59,10 @@ Für eine Modellreferenz ergänze `--guides` und wähle zwei feste Entfernungen 
 
 Bei vielen gleichen starren Modellen, etwa Bänken oder Schwellen, miss mit `compile PROJEKT --instances --json` zuerst die mögliche Ersparnis in `instances.saved_bytes`. Diese Zahl betrifft die statische Rastergeometrie. Falls `enabled` wahr ist, vergleiche ein Bild mit und ohne `--instances`. Kontrolliere Schatten, Gebrauchsspuren, Emission und feine Kanten. Verwende die gewählte Variante durchgehend von `anchors` bis `resume` und `review`. Weiteres in `docs/Instanzen.md`.
 
+## Separate Kanäle für die Nachbearbeitung
+
+Bei einem Wunsch nach Masken, Z-Tiefe, Vorwärtsvektoren oder einzeln dosierbaren Effekten prüfe [Filmkanäle](../../../docs/Filmkanaele.md). Beginne mit `passes SET --frames LISTE --mask NAME --plan-only --json` und prüfe Platzbedarf sowie `selected` und `additive`. Für die Aufnahme denselben Befehl mit `--out ORDNER` anstelle von `--plan-only` und der vereinbarten GPU-Nutzung starten. Halte die Abtastung und die Kamerafassung konstant. Verwende `pass-view ORDNER --frame NR --out DATEI.html --json` für die lokale Sichtung und `mix-passes ORDNER --look DATEI.json --out ZIEL --json` für die volle Auflösung. Der Mix ist auf der CPU wiederholbar. Kontrolliere die EXRs. Die PNGs zeigen eine einfache SDR-Vorschau.
+
 ## Einzelbilder vor einem teuren Film
 
 Falls ein Abnahmeplan vorliegt, nutze `studio-review` und `docs/Abnahme.md`. `anchors --proof REGELN` zieht zusätzlich zu den Schnittgrenzen Bilder vor und bei jedem geforderten Wechsel sowie Proben aus den Messfenstern. Für `response` werden alle drei Bilder angefordert. Ergänze mit `--extra` die künstlerisch wichtigsten Zwischenbilder. Bei identischem Profil, Projekt, Rendercode und Cache kann `produce` die fertigen Quellbilder weiterverwenden. Ist HDR beauftragt, aktiviere `--hdr` bereits für die wiederzuverwendenden Bilder. Die Prüfkopien aus `anchors` sind SDR-PNGs. Ein reiner Kontrolllauf mit abweichender Auflösung oder Abtastung hat einen eigenen Cache-Schlüssel.

@@ -24,7 +24,7 @@ PRESETS = {
     "master": (1080, 16, 256, 8192),
     "uhd": (2160, 16, 512, 8192),
 }
-RENDER = {"preview", "render", "resume", "status", "review", "run", "frame", "sheet"}
+RENDER = {"preview", "render", "resume", "status", "review", "run", "frame", "sheet", "passes"}
 PROJECTS = {
     "produce": "Build an ordered multi-set cut, its films, player and CoreSlopper handoff.",
     "freeze": "Make an independent snapshot of resolved shots and referenced assets.",
@@ -49,6 +49,7 @@ PROJECTS = {
     "proxy": "Fast motion preview with optional depth, masks and motion vectors.",
     "sheet": "Build a review sheet from existing verified frames.",
     "frame": "Render one PNG or a linear half-float OpenEXR.",
+    "passes": "Real shutter light layers, atmospheric changes, matte, depth, normals and motion in EXR.",
     "render": "Render missing frames. Encode a master and separate shots if complete.",
     "resume": "Same as render. Skip checksum-verified frames.",
     "review": "Report flat images, discontinuities, missing frames and corrupted files.",
@@ -69,6 +70,18 @@ def parser():
     c.add_argument(
         "--cpu", action="store_true", help="check the planning environment without opening OpenGL"
     )
+    c = cmd(
+        "mix-passes", "Rebalance lighting and effect passes on the CPU. Write RGB EXR and an SDR proof."
+    )
+    c.add_argument("source", type=Path, help="directory containing passes.json")
+    c.add_argument("--out", type=Path, required=True)
+    c.add_argument("--gain", action="append", default=[], help="layer=factor, may be repeated")
+    c.add_argument("--frame", type=int, help="one absolute frame from the source selection")
+    c.add_argument("--look", type=Path, help="saved gains from pass-view")
+    c = cmd("pass-view", "Open a film frame for offline interactive mixing without OpenGL.")
+    c.add_argument("source", type=Path, help="directory containing passes.json")
+    c.add_argument("--frame", type=int, required=True, help="absolute frame number")
+    c.add_argument("--out", type=Path, required=True, help="standalone HTML file")
     c = cmd("catalog", "List versioned generators or draw a CPU-only illustrated catalogue.")
     c.add_argument("--out", type=Path, help="new directory for Katalog.html, views and catalog.json")
     c.add_argument("--assets", help="comma-separated, versioned asset names to illustrate")
@@ -265,6 +278,7 @@ def parser():
             "tour",
             "produce",
             "frame",
+            "passes",
             "run",
             "render",
             "resume",
@@ -363,6 +377,13 @@ def parser():
             c.add_argument("--portrait", action="store_true")
         if k in ("inspect", "frame"):
             c.add_argument("--frame", type=int, required=True)
+        if k == "passes":
+            c.add_argument(
+                "--plan-only", action="store_true", help="report channels and storage before rendering"
+            )
+            c.add_argument("--out", type=Path, help="new directory, or the same selection for resume")
+            c.add_argument("--mask", help="matte of comma-separated opaque objects, including attachments")
+            c.add_argument("--no-children", action="store_true", help="limit the matte to the exact names")
         if k == "inspect":
             c.add_argument(
                 "--pixel",
@@ -427,7 +448,7 @@ def parser():
             c.add_argument("--rays", type=int, help="indirect paths per vertex, multiple of 64")
             c.add_argument("--atlas", type=int, choices=[1024, 2048, 4096, 8192])
             c.add_argument("--shutter", type=float, default=144.0)
-            if k != "frame":
+            if k not in ("frame", "passes"):
                 c.add_argument(
                     "--hdr", action="store_true", help="also cache native HDR and deliver 10-bit HEVC PQ"
                 )
@@ -523,6 +544,19 @@ def visual(p, a):
     k = a.command
     opts = profile(a)
     out = getattr(a, "out", None)
+    if k == "passes":
+        from .passes import render
+
+        return render(
+            p,
+            opts,
+            out,
+            frames=a.frames,
+            shots=a.shots,
+            mask=a.mask,
+            children=not a.no_children,
+            plan_only=a.plan_only,
+        )
     if k == "frame":
         p.rig.shot(a.frame)
         out = (out or p.cache / "stills" / f"{a.frame:06}.png").resolve()
@@ -595,6 +629,14 @@ def execute(a):
     k = a.command
     if k == "doctor":
         return doctor(a.cpu)
+    if k == "mix-passes":
+        from .passes import mix
+
+        return mix(a.source, a.out, a.gain, a.frame, a.look)
+    if k == "pass-view":
+        from .pass_view import viewer
+
+        return viewer(a.source, a.frame, a.out)
     if k == "probe":
         from .measure import probe
 

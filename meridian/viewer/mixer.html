@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meridian · Lichtmischer</title><style>/*STYLES*/</style></head>
+<body>
+<main>
+<header><div class="brand"><i></i>MERIDIAN <em>/</em> <span>LICHTMISCHER</span></div><div id="frame"></div></header>
+<div id="desk">
+<section class="screen" aria-label="Vorschau">
+ <nav id="viewModes" aria-label="Kanalauswahl">
+  <button data-view="mix" aria-pressed="true">Bild</button><button data-view="mask">Maske</button><button data-view="depth">Tiefe</button>
+  <button data-view="normal">Normalen</button><button data-view="motion">Bewegung</button><button data-view="valid">Gültigkeit</button>
+  <button data-view="coverage">Deckung</button>
+ </nav>
+ <div id="stage"><canvas id="view" aria-label="Gemischtes Bild"></canvas><img id="proof" alt="SDR-Ausgangsbild"><img id="map" alt="Messkanal" hidden><div id="ruler" hidden></div></div>
+ <div class="proofbar"><button id="compare" aria-pressed="false" disabled>Vorher / Nachher</button>
+ <input id="line" type="range" min="0" max="100" step="1" value="50" aria-label="Anteil des Originalbilds" hidden>
+ <button id="png" class="end" disabled>PNG sichern</button></div>
+ <p id="legend" role="status">Die Lichtkanäle werden lokal geöffnet.</p>
+ <details><summary>So funktioniert die Mischung</summary>
+ <p>Jeder Regler verändert einen Anteil des linearen Filmbildes. 100 % übernimmt die ursprüngliche Stärke. Klicke auf den Namen, um den Anteil auszuschalten. Ein weiterer Klick stellt den letzten Wert wieder her.</p>
+ <p>Effekte enthalten den sichtbaren Unterschied vor und nach ihrem Zeichnen. Wasser kann eine Fläche verdecken und Dunst kann sie abdunkeln. Große Änderungen können zu negativen Helligkeitswerten führen. Die Vorschau stellt sie schwarz dar. Die Wechselwirkung mit anderen Oberflächen bleibt im ursprünglichen Licht enthalten.</p>
+ <p>„Look speichern“ lädt eine kleine JSON-Datei herunter. Übergib sie mit <code>mix-passes --look</code> zusammen mit dem ursprünglichen Passordner. Die EXRs werden in voller Größe berechnet. Das PNG hier ist eine vereinfachte SDR-Vorschau ohne Objektiveffekte oder Filmkorn.</p>
+ </details>
+</section>
+<aside aria-label="Mischpult">
+ <div class="title"><h1>Licht &amp; Luft</h1><button id="reset" disabled>Zurücksetzen</button></div>
+ <div id="faders"></div>
+ <footer><button id="save" disabled>Look speichern</button><output id="changes"></output></footer>
+</aside>
+</div>
+<div class="fineprint"><span id="format"></span><span id="id"></span></div>
+</main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>/*APP*/</script>
+</body></html>

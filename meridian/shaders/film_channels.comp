@@ -1,0 +1,47 @@
+#version 430
+// Each invocation owns one pixel across all the layers. No quantization or
+// tone curve between subframes. Keep geometric data independent of exposure.
+layout(local_size_x=8,local_size_y=8) in;
+layout(rgba16f,binding=0) readonly uniform image2D film;
+layout(rgba16f,binding=1) readonly uniform image2D indirectPart;
+layout(rgba16f,binding=2) readonly uniform image2D reflectionPart;
+layout(rgba16f,binding=3) readonly uniform image2D emissionPart;
+layout(rgba32f,binding=4) readonly uniform image2D metricPart;
+layout(rgba32f,binding=5) readonly uniform image2D normalPart;
+layout(rgba16f,binding=6) uniform image2D previous;
+layout(rgba32f,binding=7) uniform image2DArray totals;
+uniform float gain;
+uniform int target;
+uniform bool first;
+void add(ivec2 cell,int layer,vec4 value){
+    ivec3 pos=ivec3(cell,layer);
+    if(!first)value+=imageLoad(totals,pos);
+    imageStore(totals,pos,value);
+}
+void main(){
+    ivec2 at=ivec2(gl_GlobalInvocationID.xy);
+    if(any(greaterThanEqual(at,imageSize(film))))return;
+    vec3 rgb=imageLoad(film,at).rgb;
+    if(target==0){
+        if(first){
+            for(int i=7;i<imageSize(totals).z;i++)imageStore(totals,ivec3(at,i),vec4(0.));
+        }
+        vec4 metric=imageLoad(metricPart,at);
+        vec3 bounce=imageLoad(indirectPart,at).rgb;
+        vec3 reflection=imageLoad(reflectionPart,at).rgb;
+        vec3 emission=imageLoad(emissionPart,at).rgb;
+        vec3 sky=metric.x==0.?rgb:vec3(0.);
+        add(at,0,metric);
+        add(at,1,imageLoad(normalPart,at));
+        add(at,2,vec4(sky*gain,float(metric.x>0.)));
+        add(at,3,vec4((rgb-sky-bounce-reflection-emission)*gain,0.));
+        add(at,4,vec4(bounce*gain,0.));
+        add(at,5,vec4(reflection*gain,0.));
+        add(at,6,vec4(emission*gain,0.));
+    }else{
+        // A later pass may be translucent, absorptive, or cover another
+        // sample entirely. Store its actual *signed* change in radiance.
+        add(at,target,vec4((rgb-imageLoad(previous,at).rgb)*gain,0.));
+    }
+    imageStore(previous,at,vec4(rgb,1.));
+}

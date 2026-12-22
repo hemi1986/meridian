@@ -150,6 +150,7 @@ Das ursprüngliche Projekt unter `projects/orbital` ist absichtlich auch ein gew
 | Eigene Modelle über Begriffe im Storyboard auswählen und aufstellen | [Modellfundus](docs/Modellfundus.md) |
 | Dampf, Rauch, Staub, Funken und ihre Sichtprüfung | [Partikeleffekte](docs/Partikel.md) |
 | Wasserlauf, Ablaufkante, Trittspuren und Dunst | [Wasserwerk](docs/Wasserwerk.md) |
+| Licht, Regen und Nebel neu mischen, Tiefe, Bewegungsvektoren und Masken als EXR | [Filmkanäle](docs/Filmkanaele.md) |
 | Mehrere Sets, automatischer Schnitt und beide Bildrichtungen in einem Auftrag | [Produktion](docs/Produktion.md) |
 | Agenten, Referenzrollen, Aufnahmevorgaben, Promptbeispiele | [Referenzen](docs/Referenzen.md) |
 | Viele Objekte aus einer Bibliothek, Beschriftungen, Kabel und Abstände | [Baugruppen](docs/Baugruppen.md) |

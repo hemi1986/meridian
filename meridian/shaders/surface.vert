@@ -36,12 +36,36 @@ in vec4 band3;
 out vec3 p, localPoint, n, tint;
 out vec4 gi;
 out vec2 uv, aoUV;
+#ifdef FILM_SIGNALS
+uniform mat4 nextProjection,nextModel;
+uniform sampler2D pickMask;
+uniform bool staticDraw,selectedObject;
+uniform float futureTime;
+out vec4 futureClip;
+flat out float matte;
+#endif
 out float opacity;
 flat out int kind;
+// Both the film and its forward vectors use the same bend at a given time.
+vec3 windPoint(vec3 pos,float clockTime){
+    if(int(material+.5)==201 && dot(airFlow.xy,airFlow.xy)>.0001){
+        float speed=length(airFlow.xy);
+        vec2 axis=airFlow.xy/speed;
+        vec2 drift=pos.xz-airFlow.xy*clockTime;
+        float gust=sin(dot(drift,vec2(.73,.41))+.53*sin(dot(drift,vec2(.35,-.28))));
+        float flicker=sin(6.39*clockTime+dot(pos,vec3(3.21,4.7,1.46)));
+        float weight=coords.y*coords.y;
+        float x=weight*min(.054,.013*speed)*(.68+gust*airFlow.z+.28*flicker);
+        pos.xz+=axis*x+vec2(-axis.y,axis.x)*(.32*x*flicker);
+        pos.y-=abs(x)*(.21+.11*gust);
+    }
+    return pos;
+}
 void main(){
     p=(model*vec4(position,1)).xyz;
     n=mat3(model)*normal;
     vec3 surfacePoint=position;
+    int original=gl_VertexID;
 #ifdef STATIC_COPIES
     int base=-1;
     if(useCopies){
@@ -51,22 +75,16 @@ void main(){
         p=vec3((m*dvec4(position,1.)).xyz);
         n=vec3(dmat3(m)*dvec3(normal));
         surfacePoint=p;
-        base=(int(m[3][3])+gl_VertexID)*(CIRCUITS+1);
+        original+=int(m[3][3]);
+        base=original*(CIRCUITS+1);
     }
 #endif
-    // The depth and colour passes share this vertex path. Root vertices
-    // (v=0) are exactly fixed. Gusts travel across the site in world space.
-    if(int(material+.5)==201 && dot(airFlow.xy,airFlow.xy)>.0001){
-        float speed=length(airFlow.xy);
-        vec2 axis=airFlow.xy/speed;
-        vec2 drift=p.xz-airFlow.xy*fieldTime;
-        float gust=sin(dot(drift,vec2(.73,.41))+.53*sin(dot(drift,vec2(.35,-.28))));
-        float flicker=sin(6.39*fieldTime+dot(p,vec3(3.21,4.7,1.46)));
-        float weight=coords.y*coords.y;
-        float x=weight*min(.054,.013*speed)*(.68+gust*airFlow.z+.28*flicker);
-        p.xz+=axis*x+vec2(-axis.y,axis.x)*(.32*x*flicker);
-        p.y-=abs(x)*(.21+.11*gust);
-    }
+#ifdef FILM_SIGNALS
+    vec3 future=staticDraw?p:(nextModel*vec4(position,1.)).xyz;
+    futureClip=nextProjection*vec4(windPoint(future,futureTime),1.);
+    matte=staticDraw?texelFetch(pickMask,ivec2(original&1023,original>>10),0).r:float(selectedObject);
+#endif
+    p=windPoint(p,fieldTime);
     gl_Position=viewProjection*vec4(p,1.);
     localPoint=material>=160.?secondaryCoords:surfacePoint;
     tint=color;

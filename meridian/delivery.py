@@ -2,7 +2,6 @@
 
 import json
 import shutil
-import struct
 import subprocess
 import time
 from collections import deque
@@ -24,37 +23,9 @@ def linear_exr(path, array):
     if channels != 3 or not np.isfinite(array).all():
         raise ValueError("bad linear RGB frame")
 
-    def s(text):
-        return text.encode("ascii") + b"\0"
+    from .exr import write_exr
 
-    def pack(fmt, *args):
-        return struct.pack("<" + fmt, *args)
-
-    def prop(name, kind, val):
-        return s(name) + s(kind) + pack("I", len(val)) + val
-
-    layer = b"".join(s(c) + pack("i4xii", 1, 1, 1) for c in "BGR") + b"\0"
-    window = pack("4i", 0, 0, width - 1, height - 1)
-    head = (
-        pack("II", 20000630, 2)
-        + prop("channels", "chlist", layer)
-        + prop("compression", "compression", b"\0")
-    )
-    head += prop("dataWindow", "box2i", window) + prop("displayWindow", "box2i", window)
-    head += prop("lineOrder", "lineOrder", b"\0") + prop("pixelAspectRatio", "float", pack("f", 1.0))
-    head += (
-        prop("screenWindowCenter", "v2f", pack("ff", 0.0, 0.0))
-        + prop("screenWindowWidth", "float", pack("f", 1.0))
-        + b"\0"
-    )
-    with publish(path) as tmp, tmp.open("wb") as fp:
-        fp.write(head)
-        offset = len(head) + height * 8
-        stride = width * 6
-        fp.write((np.arange(height, dtype="<u8") * (stride + 8) + offset).tobytes())
-        for y in range(height):
-            fp.write(pack("ii", y, stride))
-            fp.write(array[y, :, ::-1].T.astype("<f2").tobytes())
+    write_exr(path, {c: array[:, :, i] for i, c in enumerate("RGB")}, half=True)
 
 
 def encode(args, cwd=None):

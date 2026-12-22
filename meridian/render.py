@@ -273,7 +273,7 @@ class RasterDraw:
 
 
 class Renderer:
-    def __init__(self, project, profile=Profile(), ctx=None):
+    def __init__(self, project, profile=Profile(), ctx=None, *, film_mask=None):
         self.p = project
         self.options = profile
         self.scene = project.scene
@@ -311,14 +311,16 @@ class Renderer:
             )
             if self.layout and name in ("surface", "depth"):
                 vertex = vertex.replace("\n", "\n#define STATIC_COPIES\n", 1)
-            sh = c.program(
-                vertex_shader=vertex,
-                fragment_shader=shader(
-                    name + ".frag",
-                    medium_shadows=self.medium_shadows and name == "surface",
-                    rain=bool(name == "surface" and self.scene.environment.rain),
-                ),
+            fragment = shader(
+                name + ".frag",
+                medium_shadows=self.medium_shadows and name == "surface",
+                rain=bool(name == "surface" and self.scene.environment.rain),
             )
+            if film_mask is not None and name in ("surface", "depth"):
+                fragment = fragment.replace("\n", "\n#define FILM_SIGNALS\n", 1)
+                if name == "depth":
+                    vertex = vertex.replace("\n", "\n#define FILM_SIGNALS\n", 1)
+            sh = c.program(vertex_shader=vertex, fragment_shader=fragment)
             self.items.append(sh)
             self.passes[name] = sh
             if name not in ("surface", "depth"):
@@ -384,9 +386,14 @@ class Renderer:
                 aux_binding = (aux, "3f", "secondaryCoords")
             else:
                 aux_binding = (vbo, "24x 3f 12x", "secondaryCoords")
+            coords = (
+                (vbo, "3f 3f 2f 12x 1f", "position", "normal", "coords", "material")
+                if film_mask is not None
+                else (vbo, "3f 12x 2f 12x 1f", "position", "coords", "material")
+            )
             pre = c.vertex_array(
                 self.passes["depth"],
-                [(vbo, "3f 12x 2f 12x 1f", "position", "coords", "material"), aux_binding, *attributes],
+                [coords, aux_binding, *attributes],
                 ibo,
                 index_element_size=4,
             )
@@ -528,6 +535,11 @@ class Renderer:
         self.haze = None
         if env.haze:
             self.haze = HazePass(self)
+        self.signals = None
+        if film_mask is not None:
+            from .film_channels import FilmChannels
+
+            self.signals = FilmChannels(self, film_mask)
         c.blend_func = gl.ONE, gl.ONE
         c.depth_func = "<"
 
@@ -535,6 +547,9 @@ class Renderer:
         c = self.ctx
         rig = self.p.rig
         env = self.scene.environment
+        signals = self.signals
+        if signals:
+            signals.future(t, shot, jitter, lens)
         poses = rig.matrices(t)
         cam = rig.camera(t, self.options.portrait, shot, poses)
         w, h = self.options.size
@@ -566,14 +581,17 @@ class Renderer:
         # secondary rays. Vertex projection is invariant across both programs.
         if self.rain:
             self.rain.update(poses, elapsed)
-        self.pre.use()
-        self.pre.clear(depth=1.0)
+        prepass = signals.pre if signals else self.pre
+        prepass.use()
+        prepass.clear(0, 0, 0, 0, depth=1.0)
         c.enable_only(gl.DEPTH_TEST)
         c.depth_func = "<"
         depth = self.passes["depth"]
         uniforms(depth, viewProjection=projection)
         world = np.eye(4)
         for _, name, pre, _ in self.draws:
+            if signals:
+                signals.bind(name)
             uniforms(depth, model=poses[name] if name != "@world" else world)
             self.draw_mesh(depth, name, pre)
         self.target.use()
@@ -585,6 +603,8 @@ class Renderer:
             self.clear_scatter.use()
             self.clear_scatter.clear(0, 0, 0, 0)
             self.scattering.use()
+        if signals:
+            signals.surface()
         c.enable_only(gl.DEPTH_TEST)
         sh = self.passes["surface"]
         # Unit zero is reused by later passes. Keep unit 15 free for glTF cutouts.
@@ -621,9 +641,15 @@ class Renderer:
             self.scatter.use(0)
             self.diffuser["angle"].value = math.pi * halton(sample_id, 2)
             self.diffuse_vao.render(vertices=3)
+        gain = 2.0 ** (env.exposure + cam.ev) / self.options.samples
+        if signals:
+            signals.gather(gain=gain, first=sample_id == 1)
+            self.target.use()
         xi = ((sample_id - 0.5) / self.options.samples, halton(sample_id, 2))
         if self.water:
             self.water.draw(t, eye, projection, sun, xi, lon)
+            if signals:
+                signals.gather("runoff")
         if self.particles:
             self.particles.prepare(t, eye, axes, projection, sun, xi)
         if self.rain:
@@ -632,6 +658,8 @@ class Renderer:
             # dashed trail in front of the plane of focus.
             _, central, _ = optics(cam, w, h, (0, 0), (0, 0), radius)
             self.rain.draw(elapsed, cam, central)
+            if signals:
+                signals.gather("rain")
         if self.plate_draws or rig.panes:
             # Depth-test against opaque objects. Draw non-intersecting transparent
             # layers from far to near, with premultiplied scene-linear radiance.
@@ -649,6 +677,8 @@ class Renderer:
             for distance, name, spec, m in sorted(layers, key=lambda row: row[0], reverse=True):
                 if self.particles:
                     self.particles.behind(distance)
+                    if signals:
+                        signals.gather("particles")
                 self.plate_target.use()
                 c.enable_only(gl.DEPTH_TEST | gl.BLEND)
                 c.depth_func = "<"
@@ -683,15 +713,21 @@ class Renderer:
                     )
                     self.transport.dynamic[name].texture.use(0)
                     self.plate_draws[name].render()
+                if signals:
+                    signals.gather("panes" if name is None else "plates")
             c.blend_func = gl.ONE, gl.ONE
         if self.particles:
             self.particles.behind()
+            if signals:
+                signals.gather("particles")
         if self.haze:
             self.haze.draw(eye, axes, projection, sun, xi[0])
+            if signals:
+                signals.gather("haze")
         c.enable_only(gl.BLEND)
         self.sum.use()
         self.raw.use(0)
-        uniforms(self.passes["combine"], gain=2.0 ** (env.exposure + cam.ev) / self.options.samples)
+        uniforms(self.passes["combine"], gain=gain)
         self.vaos["combine"].render(vertices=3)
 
     def frame(self, frame, linear=False):
@@ -701,6 +737,8 @@ class Renderer:
         center = exposure_center(a, b, frame, width)
         self.sum.use()
         self.sum.clear(0, 0, 0, 0)
+        if self.signals:
+            self.signals.start(frame, a, b, width)
         for i, (jitter, dt, sun, lens) in enumerate(self.grid):
             time = center + dt * width
             with gpu_work(self.ctx):
@@ -721,6 +759,15 @@ class Renderer:
         return Image.frombytes(
             "RGB", (w, h), self.final.read(components=3, alignment=1), "raw", "RGB", 0, -1
         )
+
+    def film_channels(self, frame):
+        """Return linear RGB and simultaneous passes from the same exposure."""
+        if self.signals is None:
+            raise ValueError("open the renderer with a film_mask tuple")
+        beauty = self.frame(frame, linear=True)
+        if self.ctx.error != "GL_NO_ERROR":
+            raise RuntimeError(f"GPU signals failed on frame {frame}")
+        return self.signals.finish(beauty)
 
     def pq_readback(self):
         """Read the second attachment after frame(). Row zero is the bottom row."""

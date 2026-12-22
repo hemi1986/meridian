@@ -43,6 +43,8 @@ Für Regen in einem starren Set kontrolliere mit `kind: rain` die Wege gegen die
 
 Berichte Befunde mit Projekt, Shot, Frame, sichtbarem Symptom, Ursache, Korrektur und erneuter Prüfung. Trenne technische Prüfung von der kreativen Beurteilung. Bestätige eine HDR-Sichtabnahme nur nach Prüfung auf einem geeigneten Display.
 
+Bei [Mehrkanal-EXRs](../../../docs/Filmkanaele.md) kontrolliere die RGB-Summe und `peak_error` sowie die Maske an feinen Kanten. Prüfe `motion.valid` an jedem Schnitt und `coverage.Y` vor jeder Tiefenmessung. Glas, Effekte, Wasserlauf und Videoebenen verwenden eigene Farbanteile. Sie liefern keine deckende Z-Maske. Kontrolliere den Look zuerst am selben Originalbild. Starke Abweichungen können negative Werte erzeugen oder Wechselwirkungen sichtbar lassen.
+
 ## Bilder, Modellreferenzen und Ton abgleichen
 
 Prüfe `guides ORDNER --json`, die Anzahl der Abschnitte und die Clipping-Zahlen der Tiefenbilder. Stelle die Maske mit `guides ORDNER --mask OBJEKT --out AUSWAHL --json` her. Kontrolliere Vordergrund, Verdeckung, Anbauteile, Ausschnitte und ausdrücklich auch Bilder, auf denen das Objekt fehlt. Bewerte Bewegungen nur dort, wo `valid` gesetzt ist. An Schnitten muss das Feld leer bleiben. Die Kontrollfilme dienen der Sichtprüfung, Modelladapter verwenden die Rohdaten.

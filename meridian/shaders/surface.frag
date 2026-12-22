@@ -24,7 +24,14 @@ in vec2 uv, aoUV;
 in float opacity;
 flat in int kind;
 layout(location=0) out vec4 outColor;
+#ifdef FILM_SIGNALS
+layout(location=1) out vec4 filmBounce;
+layout(location=2) out vec4 filmReflection;
+layout(location=3) out vec4 filmEmit;
+layout(location=4) out vec4 outDiffusion;
+#else
 layout(location=1) out vec4 outDiffusion;
+#endif
 
 float propCoord(float x,float mode){
     return mode==0.?x:mode==1.?clamp(x,.00003,.99997):1.-abs(mod(x,2.)-1.);
@@ -525,9 +532,12 @@ void main(){
     }
     vec3 bounce=indirect(root,Ng,L,pixelSeed);
     vec3 outLight=direct+cavity*(bounce*diffuse+envF*specEnv*(1.-.31*rough))+emit*a+behind;
+    vec3 clearLight=vec3(0.);
+    float coatShare=0.;
     if(optics.z>0.){
-        float reflectance=optics.z*(.027+.973*pow5(1.-nv));
-        outLight=mix(outLight,coatReflection(p+Ng*.00014,R),reflectance);
+        coatShare=optics.z*(.027+.973*pow5(1.-nv));
+        clearLight=coatReflection(p+Ng*.00014,R);
+        outLight=mix(outLight,clearLight,coatShare);
     }
     outDiffusion=vec4(0.);
     if(optics.x>0.){
@@ -535,4 +545,13 @@ void main(){
         outDiffusion=vec4(clamp(diffusePart+cavity*bounce*diffuse,0.,260.),radius);
     }
     outColor=vec4(clamp(outLight,vec3(0.),vec3(260.)),1.);
+#ifdef FILM_SIGNALS
+    // At peaks apportion the renderer's clamp to the same component colours.
+    // The remaining direct layer includes direct specular and the diffusion pass.
+    vec3 scaleLight=min(vec3(1.),vec3(260.)/max(outLight,vec3(.001)));
+    vec3 gain=(1.-coatShare)*scaleLight;
+    filmBounce=vec4(gain*cavity*bounce*diffuse,1.);
+    filmReflection=vec4(gain*cavity*envF*specEnv*(1.-.31*rough)+scaleLight*coatShare*clearLight,1.);
+    filmEmit=vec4(gain*(emit*a+behind),1.);
+#endif
 }

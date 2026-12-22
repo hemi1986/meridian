@@ -1,5 +1,7 @@
 # Bildberechnung und Kontrolle
 
+Für die Abnahme von Materialänderungen gibt es eine [Lichtprobe mit drei Beleuchtungen](Lichtprobe.md). Für die Nachbearbeitung kannst du [Filmkanäle als Mehrkanal-EXR](Filmkanaele.md) ausgeben, im Browser abstimmen und auf der CPU neu mischen.
+
 ## Herkunft
 
 Der Offline-Renderer führt Geometriebau, die Raumaufteilung per Bounding Volume Hierarchy (BVH) und den Lichttransport der Freizeitpark-Engine aus `work/src` weiter. Die Weiterentwicklung liegt eigenständig in `meridian`. Sie nutzt einen lokalen OpenGL-Kontext über ModernGL und eigene Shader. Das frühere Browser-Spiel bleibt erhalten. Der Browser dient dem Studio für die spätere Sichtung. Der Render selbst benötigt weder Browser noch Blender.
