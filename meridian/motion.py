@@ -437,6 +437,21 @@ class Rig:
             plates={k: p.state(frame) for k, p in self.plates.items()},
             effects=self.fx.inspect(frame) if self.fx else {},
         )
+        glass = []
+        for i, (pane, local) in enumerate(self.panes):
+            if not pane.thickness_mm:
+                continue
+            from .glass import response
+
+            pose = mats[pane.attach] @ local if pane.attach else local
+            view = cam.eye - pose[:3, 3]
+            cosine = min(1.0, abs(float(view @ pose[:3, 2])) / max(1e-10, np.linalg.norm(view)))
+            if cosine > 1e-5:
+                glass.append(
+                    dict(index=i, cosine=cosine, thickness_mm=pane.thickness_mm, **response(pane, cosine))
+                )
+        if glass:
+            result["slabs"] = glass
         if self.scene.environment.runoff:
             from .runoff import Runoff
 

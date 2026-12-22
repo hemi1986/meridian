@@ -163,12 +163,24 @@ class Pose(Record):
 
 
 class Pane(Pose):
-    """Thin glass in camera paths. Its centre and +Z normal follow the given pose."""
+    """Glass in camera paths. The local XY plane faces +Z. Positive thickness enables a slab."""
 
     attach: Anchor | None = None
     size: tuple[float, float]
     corner: float = Field(0.0, ge=0.0)
     reflectance: float = Field(0.038, ge=0.0, le=1.0)
+    thickness_mm: float = Field(
+        0,
+        ge=0,
+        le=500,
+        exclude_if=lambda x: x == 0,
+        description="Distance between parallel glass faces, measured along the normal. Zero keeps the thin approximation.",
+    )
+    absorption_m: Point = Field(
+        (0, 0, 0),
+        exclude_if=lambda x: not any(x),
+        description="Linear RGB Beer absorption coefficients per metre inside the glass.",
+    )
     beads: float = Field(0, ge=0, le=1, exclude_if=lambda x: not x)
     roughness: float = Field(0.025, ge=0.0, le=0.5)
     residue: float = Field(0.0, ge=0.0, le=1.0)
@@ -180,6 +192,8 @@ class Pane(Pose):
     def dimensions(self):
         if not 0.001 <= min(self.size) <= max(self.size) <= 500 or self.corner * 2 > min(self.size):
             raise ValueError("use a pane of .001–500 m with corner radius up to half its short side")
+        if min(self.absorption_m) < 0 or (any(self.absorption_m) and not self.thickness_mm):
+            raise ValueError("absorption_m needs nonnegative coefficients and positive thickness_mm")
         return self
 
 
@@ -281,6 +295,7 @@ class Rain(Record):
 
 class Flash(Record):
     """Time of the main return stroke on the local weather clock."""
+
     at_s: WeatherSeconds
     strength: float = Field(1, gt=0, le=8)
     decay_s: float = Field(0.074, ge=0.018, le=0.42)
@@ -289,6 +304,7 @@ class Flash(Record):
 
 class Weather(Record):
     """World-space horizontal wind in m/s, low fog modulation and lightning."""
+
     wind: tuple[float, float] = (1.3, -0.31)
     gust: float = Field(0.56, ge=0, le=1)
     mist: float = Field(0, ge=0, le=1)
@@ -299,7 +315,7 @@ class Weather(Record):
 
     @model_validator(mode="after")
     def plausible(self):
-        if sum(v*v for v in self.wind) > 24**2:
+        if sum(v * v for v in self.wind) > 24**2:
             raise ValueError("use a wind speed at or below 24 m/s")
         if any(a.at_s >= b.at_s for a, b in zip(self.flashes, self.flashes[1:])):
             raise ValueError("lightning strikes must be in strictly increasing order")

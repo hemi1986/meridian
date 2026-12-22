@@ -15,6 +15,9 @@ uniform ivec2 wired;
 in vec3 p;
 in vec2 q;
 out vec4 outColor;
+#ifdef GLASS_SLAB
+#include "slab.glsl"
+#endif
 
 // Safety glazing. Integrate the wire against the projected pixel interval.
 // The unresolved grid tends towards its true coverage instead of sparkling.
@@ -59,10 +62,17 @@ void main(){
     float edgeDistance=length(max(d,0.))+min(max(d.x,d.y),0.)-corner;
     vec4 veil=texture(randomMap,q*.69);
     vec4 fleck=texture(randomMap,q*1.91);
+#ifdef GLASS_SLAB
+    float frontZ=1./gl_FragCoord.w;
+    vec2 slope=vec2(dFdx(frontZ),dFdy(frontZ));
+#endif
     if(edgeDistance>0.)discard;
     vec3 N=model[2].xyz;
     vec3 V=normalize(eye-p);
     if(dot(N,V)<0.)N=-N;
+#ifdef GLASS_SLAB
+    vec3 axis=N;
+#endif
     // A film left by cleaning is strongest along the gasket. Avoid painting
     // reflections onto the backdrop. The rays stay attached to this surface.
     float film=residue*(.26+exp(103.*edgeDistance)*.74);
@@ -133,5 +143,8 @@ void main(){
     }
     // Fresnel reflection and straight-through transmission in linear light.
     outColor=vec4(f*value+(1.-f)*haze*scatter,f+(1.-f)*haze);
+#ifdef GLASS_SLAB
+    if(thickness>0.)outColor=vec4(throughSlab(V,axis,value,scatter,haze,slope),1.);
+#endif
     if(wired.x>0)outColor=mix(outColor,vec4(.032,.026,.018,1.),.86*wire);
 }

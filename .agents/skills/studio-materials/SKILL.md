@@ -33,6 +33,8 @@ Nutze für ein starres Set `inspect <Set> --frame N --height 1080 --pixel X Y --
 - Bei wiederkehrenden Aufnahmen behalte Set-Seed, Objekt-ID und gegebenenfalls den Objekt-Seed bei. Prüfe bei einer Drehung, ob ein markanter Abplatzer dem Werkstück folgt. Vergleiche ein Bild vor und nach der Bewegung sowie dieselbe Position nach einem Zeitsprung.
 - Wähle für den detaillierten Werkraum `hall: {asset: room.works@2}`. Der Abschnitt „Details im Wasserwerk“ in `docs/Szenenbau.md` zeigt die Glaspositionen. Die Schutzscheiben stehen unter `environment.panes`. Übernimm sie bei einer Kopie der Baugruppe mit den passenden Objekt-IDs.
 
+- Bei schrägen Durchblicken mit nahen Kanten setze unter `environment.panes` die gemessene `thickness_mm` und gegebenenfalls `absorption_m` in linearem RGB pro Meter. Prüfe mit `inspect --frame N --json` die Werte `slabs`, danach zwei echte Filmbilder mit schräger und gerader Sicht. Lies [Glas](../../../docs/Glas.md) zu Platzbedarf, Bildrand und Verdeckungen.
+
 ## Nasse Flächen
 
 `asphalt`, `puddle` und `carpaint` reagieren unterschiedlich auf `environment.rain`. Baue eine begrenzte Wasserfläche mit flachem Übergang und einem kleinen Höhenunterschied zum Untergrund. Vermeide zwei koplanare Schichten. Die Spuren auf dem Fahrzeug bleiben nach der Einfahrt unter ein Dach am Lack haften. `environment.panes[].beads` steuert Resttropfen auf Glas. Prüfe das Detail mit fahrender Kamera, auch an dünnen Lichtkanten. Bei störendem Monte-Carlo-Rauschen vergleiche zwei direkte Nachbarbilder und teste `environment.denoise` zwischen 0 und 1. Die Rekonstruktion wirkt bei mehreren Samples und benötigt keine Vorgängerbilder.

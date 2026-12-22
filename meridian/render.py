@@ -84,6 +84,8 @@ class Profile:
             files.extend(["effects.py", "particle_pass.py"])
         if p.scene.environment.rain:
             files.append("rain.py")
+        if any(pane.thickness_mm for pane in p.scene.environment.panes):
+            files.append("glass.py")
         if p.scene.environment.runoff:
             files.extend(["runoff.py", "water_pass.py"])
         if self.hdr:
@@ -330,8 +332,12 @@ class Renderer:
             sheet = c.program(vertex_shader=shader("plate.vert"), fragment_shader=shader("plate.frag"))
             self.items.append(sheet)
             self.passes["plate"] = sheet
+        thick = any(spec.thickness_mm for spec, _ in project.rig.panes)
         if project.rig.panes:
-            pane = c.program(vertex_shader=shader("pane.vert"), fragment_shader=shader("pane.frag"))
+            fragment = shader("pane.frag")
+            if thick:
+                fragment = fragment.replace("\n", "\n#define GLASS_SLAB\n", 1)
+            pane = c.program(vertex_shader=shader("pane.vert"), fragment_shader=fragment)
             self.passes["pane"] = pane
             self.vaos["pane"] = c.vertex_array(pane, [])
             self.items.extend([pane, self.vaos["pane"]])
@@ -463,7 +469,7 @@ class Renderer:
         self.raw = c.texture(profile.size, 4, dtype="f2")
         self.depth = (
             c.depth_texture(profile.size)
-            if project.rig.fx or env.haze
+            if project.rig.fx or env.haze or thick
             else c.depth_renderbuffer(profile.size)
         )
         self.pre = c.framebuffer(depth_attachment=self.depth)
@@ -535,6 +541,11 @@ class Renderer:
         self.haze = None
         if env.haze:
             self.haze = HazePass(self)
+        self.glass = None
+        if thick:
+            from .glass import Glass
+
+            self.glass = Glass(self)
         self.signals = None
         if film_mask is not None:
             from .film_channels import FilmChannels
@@ -679,6 +690,8 @@ class Renderer:
                     self.particles.behind(distance)
                     if signals:
                         signals.gather("particles")
+                if name is None and self.glass:
+                    self.glass.capture(self.plate_target, spec, projection, eye, axes["axisZ"])
                 self.plate_target.use()
                 c.enable_only(gl.DEPTH_TEST | gl.BLEND)
                 c.depth_func = "<"
