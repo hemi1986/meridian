@@ -18,6 +18,7 @@ SIGNALS = (
     "motion.X",
     "motion.Y",
     "motion.valid",
+    "motion.visible",
 )
 
 
@@ -92,6 +93,9 @@ def unpack(beauty, array, names, samples):
     metric, selection = array[:2]
     coverage = array[2, :, :, 3]
     valid = metric[:, :, 3]
+    visible = array[3, :, :, 3]
+    if np.any((visible < 0) | (visible > valid)):
+        raise ValueError("invalid forward visibility")
     matte = selection[:, :, 3]
     if ((valid < 0) | (matte < 0) | (coverage < valid) | (coverage < matte) | (coverage > samples)).any():
         raise ValueError("invalid shutter coverage")
@@ -106,6 +110,7 @@ def unpack(beauty, array, names, samples):
         *np.moveaxis(normals, 2, 0),
         *np.moveaxis(velocity, 2, 0),
         valid / samples,
+        visible / samples,
     )
     fields = dict(zip(SIGNALS, parts, strict=True))
     for k, data in light.items():
@@ -135,6 +140,9 @@ class FilmChannels:
         self.metric = keep(c.texture(self.size, 4, dtype="f4"))
         self.normal = keep(c.texture(self.size, 4, dtype="f4"))
         self.pre = keep(c.framebuffer([self.metric, self.normal], renderer.depth))
+        self.next_z = keep(c.texture(self.size, 1, dtype="f4"))
+        self.lookahead = keep(c.framebuffer([self.next_z], keep(c.depth_renderbuffer(self.size))))
+        self.skins = renderer.future_skins
         self.illum = [keep(c.texture(self.size, 4, dtype="f2")) for _ in range(3)]
         self.reset = keep(c.framebuffer(self.illum))
         other = [renderer.scatter] if renderer.diffusion else []
@@ -167,6 +175,10 @@ class FilmChannels:
 
         other = t + self.step
         self.poses = self.p.rig.matrices(other)
+        if self.valid:
+            for name, (scratch, buffer) in self.skins.items():
+                self.p.rig.actors[name].vertices(other, scratch)
+                buffer.write(scratch)
         cam = self.p.rig.camera(other, self.options.portrait, shot, self.poses)
         _, projection, _ = optics(cam, *self.size, jitter, lens)
         env = self.p.scene.environment
@@ -181,8 +193,27 @@ class FilmChannels:
             staticDraw=fixed,
             nextModel=self.zero if fixed else self.poses[name],
             selectedObject=source in self.chosen,
-            validMotion=self.valid and source not in self.p.rig.actors,
+            validMotion=self.valid,
         )
+
+    def visibility(self, renderer):
+        """Draw future opaque depth only. Do not advance the beauty or its ray scene."""
+        if self.valid:
+            import moderngl as gl
+
+            self.lookahead.use()
+            self.lookahead.clear(0, 0, 0, 0, depth=1.0)
+            self.ctx.enable_only(gl.DEPTH_TEST)
+            self.ctx.depth_func = "<"
+            # Temporarily point the sampler at the existing mask to prevent
+            # any framebuffer feedback, even on a speculative texture fetch.
+            uniforms(self.depth, futureOnly=True, futureInv=16)
+            for _, name, pre, _ in renderer.draws:
+                self.bind(name)
+                uniforms(self.depth, model=self.zero)
+                renderer.draw_mesh(self.depth, name, pre)
+        self.next_z.use(19)
+        uniforms(self.depth, futureOnly=False, futureInv=19)
 
     def surface(self):
         self.reset.use()

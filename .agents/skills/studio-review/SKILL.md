@@ -43,7 +43,7 @@ Für Regen in einem starren Set kontrolliere mit `kind: rain` die Wege gegen die
 
 Berichte Befunde mit Projekt, Shot, Frame, sichtbarem Symptom, Ursache, Korrektur und erneuter Prüfung. Trenne technische Prüfung von der kreativen Beurteilung. Bestätige eine HDR-Sichtabnahme nur nach Prüfung auf einem geeigneten Display.
 
-Bei [Mehrkanal-EXRs](../../../docs/Filmkanaele.md) kontrolliere die RGB-Summe und `peak_error` sowie die Maske an feinen Kanten. Prüfe `motion.valid` an jedem Schnitt und `coverage.Y` vor jeder Tiefenmessung. Glas, Effekte, Wasserlauf und Videoebenen verwenden eigene Farbanteile. Sie liefern keine deckende Z-Maske. Kontrolliere den Look zuerst am selben Originalbild. Starke Abweichungen können negative Werte erzeugen oder Wechselwirkungen sichtbar lassen.
+Bei [Mehrkanal-EXRs](../../../docs/Filmkanaele.md) kontrolliere die RGB-Summe und `peak_error` sowie die Maske an feinen Kanten. Prüfe `motion.valid` an jedem Schnitt und `coverage.Y` vor jeder Tiefenmessung. An Verdeckungen vergleiche `motion.valid` mit `motion.visible`. Ein geometrisch gültiger Vektor kann unter der neuen Vordergrundfläche enden. Glas, Effekte, Wasserlauf und Videoebenen verwenden eigene Farbanteile. Sie liefern keine deckende Z-Maske. Kontrolliere den Look zuerst am selben Originalbild. Starke Abweichungen können negative Werte erzeugen oder Wechselwirkungen sichtbar lassen.
 
 ## Bilder, Modellreferenzen und Ton abgleichen
 

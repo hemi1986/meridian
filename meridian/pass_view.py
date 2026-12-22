@@ -93,6 +93,7 @@ def payload(file, spec, frame):
         coverage=png(coverage),
         motion=png(motion),
         valid=png(valid),
+        visible=png(layers["motion.visible"]) if "motion.visible" in layers else None,
     )
     return dict(
         version=VERSION,

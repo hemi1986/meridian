@@ -19,8 +19,10 @@ const tooltips={
     depth:"Kameratiefe in Metern  ·  Weiß bei "+spec.depth[0].toFixed(2)+" m, Schwarz ab "+spec.depth[1].toFixed(2)+" m oder im Hintergrund.",
     normal:"Flächennormalen in Weltkoordinaten, dargestellt als Rot für X, Grün für Y und Blau für Z.",
     motion:"Bewegung zum nächsten Bild in Pixeln. Rot nach rechts, Grün nach unten. Mittelgrau ist Ruhe. Skala ±"+spec.level.toFixed(2)+" px.",
-    valid:"Weiße Stellen besitzen einen Vorwärtsvektor. Eine spätere Verdeckung wird nicht geprüft."
+    valid:"Weiße Stellen besitzen einen Vorwärtsvektor, auch wenn sie im nächsten Bild verdeckt werden.",
+    visible:"Weiß zeigt Übereinstimmung mit der Tiefe im nächsten Bild. Grau zeigt teilweise Deckung. An einem Schnitt bleibt die Karte schwarz."
 };
+if(!spec.maps.visible)document.querySelector('[data-view="visible"]').remove();
 let mix=Object.fromEntries(components.map(k=>[k,1]));
 let mode="mix",paired=false,ready=false,queued=false;
 const planes={},controls={},memory={};

@@ -38,6 +38,8 @@ out vec4 gi;
 out vec2 uv, aoUV;
 #ifdef FILM_SIGNALS
 uniform mat4 nextProjection,nextModel;
+in vec3 nextPosition;
+uniform bool futureOnly;
 uniform sampler2D pickMask;
 uniform bool staticDraw,selectedObject;
 uniform float futureTime;
@@ -80,7 +82,7 @@ void main(){
     }
 #endif
 #ifdef FILM_SIGNALS
-    vec3 future=staticDraw?p:(nextModel*vec4(position,1.)).xyz;
+    vec3 future=staticDraw?p:(nextModel*vec4(nextPosition,1.)).xyz;
     futureClip=nextProjection*vec4(windPoint(future,futureTime),1.);
     matte=staticDraw?texelFetch(pickMask,ivec2(original&1023,original>>10),0).r:float(selectedObject);
 #endif
@@ -119,5 +121,8 @@ void main(){
     gi.rgb+=band3.rgb*powerLevels.w;
 #endif
     }
+#ifdef FILM_SIGNALS
+    if(futureOnly)gl_Position=futureClip;
+#endif
     if(kind==6 || kind==16)gl_Position.z-=.00000031*gl_Position.w;
 }

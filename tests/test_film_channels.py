@@ -54,6 +54,7 @@ class PassFiles(Sandbox):
         packed[0, 0, 0] = [12.0, 4.0, -3.0, 1.0]
         packed[1, 0, 0] = [0.0, 0.0, 3.0, 1.0]
         packed[2, 0, 0, 3] = 3.0
+        packed[3, 0, 0, 3] = 0.75
         shot = unpack(rgb, packed, LIGHT, 4)
         self.assertEqual(shot.peak_error, 0)
         expected = dict(
@@ -66,6 +67,11 @@ class PassFiles(Sandbox):
         for k, v in expected.items():
             self.assertEqual(shot.fields[k][0, 0], v)
             self.assertEqual(shot.fields[k][1, 0], 0)
+        self.assertEqual(shot.fields["motion.visible"][0, 0], 0.1875)
+        packed[3, 0, 0, 3] = 1.1
+        with self.assertRaisesRegex(ValueError, "invalid forward visibility"):
+            unpack(rgb, packed, LIGHT, 4)
+        packed[3, 0, 0, 3] = 0.75
         packed[4, 0, 0, :3] += 0.11
         with self.assertRaisesRegex(ValueError, "incomplete light"):
             unpack(rgb, packed, LIGHT, 4)
@@ -182,6 +188,7 @@ class FilmCapture(Sandbox):
         self.assertEqual(data["mask.Y"][y, x], 1.0)
         self.assertAlmostEqual(data["normal.Z"][y, x], 1.0, places=5)
         self.assertEqual(data["mask.Y"][0, 0], 0.0)
+        self.assertAlmostEqual(data["motion.visible"][y, x], 1.0, places=5)
         command = (
             "passes",
             self.root,
@@ -207,6 +214,7 @@ class FilmCapture(Sandbox):
         last = self.root / "expo/000011.exr"
         for _, fields in scan_blocks(last, size, info["channels"]):
             self.assertTrue(np.all(fields["motion.valid"] == 0))
+            self.assertTrue(np.all(fields["motion.visible"] == 0))
         last.write_bytes(b"partial")
         self.assertEqual(self.cli(0, *command)["rendered"], 1)
         self.assertEqual(
@@ -232,12 +240,72 @@ class FilmCapture(Sandbox):
         p = self.project()
         a = self.pair(p, 11, "bolt2")
         b = self.pair(p, 11, "bolt2", instances=True)
-        for k in ("mask.Y", "coverage.Y", "depth.Z", "motion.valid"):
+        for k in ("mask.Y", "coverage.Y", "depth.Z", "motion.valid", "motion.visible"):
             np.testing.assert_array_equal(a.fields[k], b.fields[k])
         self.assertGreater(a.fields["mask.Y"].sum(), 2)
         self.assertLess(a.fields["mask.Y"].sum(), 0.1 * a.fields["coverage.Y"].sum())
         for component in ("particles", "rain", "panes", "emission", "bounce", "reflection"):
             self.assertGreater(np.abs(a.fields[component + ".R"]).max(), 1.0e-6, component)
+
+    def test_future_occluder_preserves_flow_and_removes_support(self):
+        self.story = plane(self.story)
+        for key in self.story["shots"][0]["camera"]["keys"]:
+            key.update(eye=[0, 0, 2.1], aim=[0, 0, 0])
+        self.story["objects"].append(
+            dict(
+                id="door",
+                asset="kit.solid@1",
+                params=dict(shape="box", size=[0.22, 0.7, 0.05]),
+                motion=dict(
+                    type="path", keys=[dict(frame=5, pos=[-0.8, 0, 0.68]), dict(frame=6, pos=[0, 0, 0.68])]
+                ),
+            )
+        )
+        p = self.project()
+        shot = self.pair(p, 5, "card", shutter=0).fields
+        inside = np.s_[65:79, 122:134]
+        for k in ("mask.Y", "motion.valid"):
+            np.testing.assert_array_equal(shot[k][inside], 1)
+        np.testing.assert_array_equal(shot["motion.visible"][inside], 0)
+        np.testing.assert_allclose(shot["motion.visible"][65:79, 150:160], 1, atol=1e-6)
+        np.testing.assert_allclose(shot["motion.X"][inside], 0, atol=0.00005)
+        np.testing.assert_allclose(shot["motion.Y"][inside], 0, atol=0.00005)
+        self.assertLessEqual(np.max(shot["motion.visible"] - shot["motion.valid"]), 0)
+
+    def test_skin_and_morph_follow_barycentric_point(self):
+        from test_plate import make_scene
+        from test_skin import actor, create_model, with_shapes
+
+        model = self.root / "assets/references/hinge.glb"
+        model.parent.mkdir(parents=True, exist_ok=True)
+        create_model(model, with_shapes)
+        self.story = make_scene(self.root, model, [actor()], 25, role="mesh")
+        p = self.project()
+        result = self.pair(p, 6, "hinge", shutter=0).fields
+        mesh = p.draws["hinge"]
+
+        def project(frame):
+            points = np.empty((len(mesh.v), 6), np.float32)
+            p.rig.actors["hinge"].vertices(frame, points)
+            cam = p.rig.camera(frame)
+            return np.array([cam.project(x[:3], 16 / 9)[:2] for x in points]) * [256, 144]
+
+        a, b = project(6), project(7)
+        speeds = []
+        for tri in mesh.f:
+            x, y = np.floor(a[tri].mean(axis=0)).astype(int)
+            # All three vertices have the same camera depth. The actual
+            # subpixel sampling grid can displace the pixel centre slightly.
+            weights = np.linalg.solve(np.vstack((a[tri].T, np.ones(3))), [x + 0.5, y + 0.5, 1.0])
+            expected = weights @ (b[tri] - a[tri])
+            measured = np.array([result["motion.X"][y, x], result["motion.Y"][y, x]])
+            self.assertEqual(result["mask.Y"][y, x], 1)
+            self.assertEqual(result["motion.valid"][y, x], 1)
+            self.assertAlmostEqual(result["motion.visible"][y, x], 1, places=5)
+            np.testing.assert_allclose(measured, expected, atol=0.055)
+            speeds.append(float(np.linalg.norm(measured)))
+        self.assertGreater(max(speeds), 0.5)
+        self.assertGreater(np.ptp(speeds), 0.25)
 
     def test_runoff_haze_and_diffuse_are_separate(self):
         from test_runoff import SetEffects

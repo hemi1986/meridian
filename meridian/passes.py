@@ -55,9 +55,10 @@ def plan(p, profile, frames=None, shots=None, mask=None, children=True):
         channels=channels,
         frame_bytes_raw=per_frame,
         total_bytes_raw=per_frame * len(ids),
-        extra_texture_bytes=(16 * (len(lights) + 2) + 64) * w * h,
+        extra_texture_bytes=(16 * (len(lights) + 2) + 72) * w * h,
+        extra_skin_bytes=sum(len(p.rig.actors[name].skin.bind) * 24 for name in p.rig.actors),
         encoding="OpenEXR single-part ZIP FLOAT, linear Rec.709 after exposure",
-        motion="forward to next shutter, pixels right and down, no occlusion test",
+        motion="forward to matching shutter and lens sample, pixels right and down, visible tests next opaque depth",
         geometry="first opaque or cutout hit, positive camera depth in metres, world normals",
         effects="signed changes in draw order, interaction lighting stays in the scene",
     )
@@ -192,7 +193,8 @@ def selection(source, frame=None):
         or not all(isinstance(s, str) for s in lights)
         or len(lights) != len(set(lights))
         or set(lights) - set(LIGHT + EFFECTS)
-        or inputs.get("channels") != names(lights)
+        or inputs.get("channels")
+        not in (names(lights), [c for c in names(lights) if c != "motion.visible"])
     ):
         raise ValueError("invalid film pass names")
     ids = inputs.get("frames")

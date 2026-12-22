@@ -31,10 +31,14 @@ void main(){
         vec3 reflection=imageLoad(reflectionPart,at).rgb;
         vec3 emission=imageLoad(emissionPart,at).rgb;
         vec3 sky=metric.x==0.?rgb:vec3(0.);
+        // W holds a valid projection flag plus its fractional support in
+        // the next opaque hit buffer. Preserve both across the shutter.
+        float visible=max(metric.w-1.,0.);
+        metric.w=min(metric.w,1.);
         add(at,0,metric);
         add(at,1,imageLoad(normalPart,at));
         add(at,2,vec4(sky*gain,float(metric.x>0.)));
-        add(at,3,vec4((rgb-sky-bounce-reflection-emission)*gain,0.));
+        add(at,3,vec4((rgb-sky-bounce-reflection-emission)*gain,visible));
         add(at,4,vec4(bounce*gain,0.));
         add(at,5,vec4(reflection*gain,0.));
         add(at,6,vec4(emission*gain,0.));

@@ -67,6 +67,15 @@ Diese Kanäle kommen aus dem Tiefendurchgang der Filmkamera inklusive des tatsä
 | `depth.Z` | Mittlere positive Entfernung entlang der Kameraachse in Metern über alle Treffer. Bei leerem Hintergrund 0. An Kanten können mehrere Tiefen beteiligt sein. |
 | `normal.X/Y/Z` | Gemittelte, normalisierte Geometrienormale im Weltkoordinatensystem. Materialdetails aus Normalmaps sind ausgenommen. |
 | `motion.X/Y` | Mittlere Verschiebung in Pixeln zur entsprechenden Kameraprobe des Folgebilds. Rechts und unten sind positiv. |
-| `motion.valid` | Anteil mit Vorwärtsvektor. Kein Vektor am Schnitt, für verformte Körper oder für Punkte außerhalb des nächsten Bildfeldes. Eine spätere Verdeckung wird nicht geprüft. |
+| `motion.valid` | Anteil mit Vorwärtsvektor innerhalb der folgenden Kamera. Bei späterer Verdeckung bleibt der eigentliche Vektor erhalten. |
+| `motion.visible` | Anteil mit passender Tiefe an der vorausberechneten Stelle im Folgebild. Der Wert beträgt höchstens `motion.valid`. Bei einem Schnitt sind beide Werte null. |
 
-Die Vorschau verkleinert die Daten vor der Anzeige. Verwende für numerische Messungen die EXRs. Für große Projekte beachte `frame_bytes_raw`, `total_bytes_raw` und `extra_texture_bytes` aus der Planung. Letzteres ist die Größe der zusätzlichen Vollbildpuffer. Texturen der Szene, Auswahltabelle, vorberechnetes Licht, Treiber und CPU-Arbeitsspeicher kommen dazu.
+### Bewegte Geometrie und Verdeckung
+
+Zu jeder Kameraprobe wird dieselbe Position auf der Blende und innerhalb des nächsten Verschlussintervalls verwendet. Das funktioniert auch bei einzeln aus einer Sequenz herausgegriffenen Bildern. Starre Körper folgen ihrer Objektbewegung, Blätter derselben Windfunktion, Glieder und Morph-Ziele den künftigen Positionen der entsprechenden Eckpunkte. Eine zweite, reine Tiefenaufnahme prüft die deckende Szene inklusive ausgeschnittener Transparenz an diesem Zeitpunkt. Diese Arbeit fällt ausschließlich bei `passes` an.
+
+Die Ansicht **Bewegung** zeigt den Vektor. **Gültigkeit** zeigt, wo man ihn überhaupt berechnen kann. **Folgebild** zeigt, wie viel der gewichteten Nachbarschaft am Ziel dazu passt. Bei einer vorbeifahrenden Tür kann sich eine stehende Wand dahinter also mit gültigem Nullvektor im nächsten Bild vollständig verdeckt finden. Für eine konservative Wiederverwendung von Bilddaten verlange ein hohes `motion.visible` und prüfe zusätzlich den tatsächlichen Farbwechsel.
+
+Der Test vergleicht den Kehrwert der Tiefe mit der lokalen Neigung des vorausberechneten Dreiecks an den vier benachbarten Pixelzentren. Zwischen eng beieinanderliegenden Flächen, an Silhouetten und an stark gekrümmten Stellen kann er sich irren. Die Vektoren mitteln gültige Beiträge aller Proben. Zwei gegensätzlich bewegte Objekte in einem Pixel brauchen getrennte Einstellungen oder zusätzliche Masken. Spiegelbilder, Lichtblitze, transparente Schichten und Nebel können sich unabhängig von der Geometrie ändern.
+
+Die Vorschau verkleinert die Daten vor der Anzeige. Verwende für numerische Messungen die EXRs. Für große Projekte beachte `frame_bytes_raw` und `total_bytes_raw` aus der Planung. `extra_texture_bytes` schätzt die Größe der zusätzlichen Vollbildpuffer. `extra_skin_bytes` erfasst den zusätzlichen Vertexpuffer für künftige Posen. Texturen der Szene, Auswahltabelle, vorberechnetes Licht, Treiber und CPU-Arbeitsspeicher kommen dazu.

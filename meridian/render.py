@@ -354,6 +354,7 @@ class Renderer:
         self.mesh = {}
         self.depth_mesh = {}
         self.deforming_buffers = {}
+        self.future_skins = {}
         for key, (owner, mesh) in transport.meshes.items():
             shared = owner == "@world" and self.layout is not None
             attributes = []
@@ -397,9 +398,20 @@ class Renderer:
                 if film_mask is not None
                 else (vbo, "3f 12x 2f 12x 1f", "position", "coords", "material")
             )
+            future = []
+            if film_mask is not None:
+                if owner in project.rig.actors:
+                    # Keep normals as scratch for the same skinning implementation.
+                    vertices = np.zeros((len(verts), 6), dtype=np.float32)
+                    next_vbo = c.buffer(vertices, dynamic=True)
+                    self.future_skins[owner] = (vertices, next_vbo)
+                    self.items.append(next_vbo)
+                    future.append((next_vbo, "3f 12x", "nextPosition"))
+                else:
+                    future.append((vbo, "3f 36x", "nextPosition"))
             pre = c.vertex_array(
                 self.passes["depth"],
-                [coords, aux_binding, *attributes],
+                [coords, aux_binding, *attributes, *future],
                 ibo,
                 index_element_size=4,
             )
@@ -592,6 +604,8 @@ class Renderer:
         # secondary rays. Vertex projection is invariant across both programs.
         if self.rain:
             self.rain.update(poses, elapsed)
+        if signals:
+            signals.visibility(self)
         prepass = signals.pre if signals else self.pre
         prepass.use()
         prepass.clear(0, 0, 0, 0, depth=1.0)
