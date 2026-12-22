@@ -46,6 +46,7 @@ CODE = (
     "meridian/viewer/tour.*",
     "meridian/viewer/indexer.*",
     "meridian/viewer/design.*",
+    "meridian/viewer/light.*",
     "meridian/shaders/*",
     "schemas/coreslopper/*",
     "docs/*.md",

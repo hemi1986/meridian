@@ -1,5 +1,7 @@
 # Meridian Studio
 
+**Entwicklungsstand 0.6.1.dev1** · Die letzte veröffentlichte Fassung ist [0.6.0](https://github.com/hemi1986/meridian/releases/tag/v0.6.0). Das lokale Studio enthält zusätzlich den [Modellfundus](docs/Modellfundus.md), den Vergleich [identischer Kamerafahrten](docs/Weltenbau.md), [Instanzen](docs/Instanzen.md) und die [Lichtprobe](docs/Lichtprobe.md).
+
 Meridian rendert lokal aus einer 3D-Szene und einem Kameraplan einen Film. Die Szenen stehen in YAML, die Geometrie entsteht in Code. Über dieselbe Kommandozeile können Menschen, Codex, andere Agenten und Schnittprogramme Aufnahmen planen, prüfen und rendern.
 
 [![Ein Frachter im Anflug auf das Ringhabitat über der Erde](docs/orbital.jpg)](projects/orbital/studio/scene.yaml)

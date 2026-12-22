@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meridian · Lichtprobe</title>
+<style>/*STYLES*/</style>
+</head>
+<body>
+<main>
+<header><span>MERIDIAN <i></i> STUDIO</span><span id="format"></span></header>
+<div id="bar"><h1>Lichtprobe</h1><nav aria-label="Lichtlage">
+<button data-light="sun">Sonne</button><button data-light="soft">Softbox</button><button data-light="edge">Streiflicht</button>
+</nav></div>
+<div class="pair">
+<figure><figcaption><b>A</b> <span id="aName"></span></figcaption><canvas width="512" height="288" id="a" aria-label="Aufnahme A"></canvas></figure>
+<figure><figcaption><b>B</b> <span id="bName"></span></figcaption><canvas width="512" height="288" id="b" aria-label="Aufnahme B"></canvas></figure>
+</div>
+<section class="transport" aria-label="Wiedergabe"><button id="play">Abspielen</button><input id="frame" aria-label="Bildnummer" type="range" min="0" value="12" step="1"><output id="time" for="frame"></output><button id="ref">Referenzbereich</button></section>
+<div class="sub"><h2>Im Detail</h2><nav aria-label="Messfläche">
+<button data-patch="satin">Seidenmatt</button><button data-patch="gray">Graukarte</button><button data-patch="polish">Poliert</button>
+</nav></div>
+<div class="detail">
+<figure><figcaption><b>A</b><span id="aS"></span></figcaption><canvas id="ac" width="384" height="188" aria-label="Detail A"></canvas></figure>
+<figure><figcaption><b>B</b><span id="bS"></span></figcaption><canvas id="bc" width="384" height="188" aria-label="Detail B"></canvas></figure>
+<figure id="fine"><figcaption><b>R</b><span id="rS"></span></figcaption><canvas id="rc" width="384" height="188" aria-label="Hoch abgetastete Referenz"></canvas><div id="gap" hidden>Referenz fehlt</div></figure>
+</div>
+<section class="measure">
+ <article><h2 id="heading">Messwerte</h2><p id="method"></p><p id="caption"></p></article>
+ <table><thead><tr><th>Messgröße</th><th>A</th><th>B</th></tr></thead><tbody>
+ <tr><th>Bildabweichung</th><td id="eA"></td><td id="eB"></td></tr>
+ <tr><th>Unruhe in Bewegung</th><td id="tA"></td><td id="tB"></td></tr>
+ <tr><th>Unruhe in HDR</th><td id="pA"></td><td id="pB"></td></tr>
+ <tr><th>Graukarte im Bild</th><td id="gA"></td><td id="gB"></td></tr>
+ </tbody></table>
+</section>
+<details><summary>Wie wird gemessen?</summary><p>Beide Varianten verwenden dieselben Kameras, Leuchten und Materialien. Links liegt ein seidenmatter, rechts ein polierter Metallkörper. Die drei Felder dazwischen haben 80, 18 und 2,5 Prozent lineare Grundfarbe. Hier siehst du die SDR-Ausgabe. Die Zahlen stammen aus dem linearen Bild und aus dem PQ-Signal vor der Videokodierung.</p>
+<p>Die Bildabweichung ist die Wurzel aus dem mittleren quadratischen Fehler in log₂(Y + 0,01). Die Unruhe misst die Änderung dieses Fehlers von Bild zu Bild an denselben Punkten des Objekts. Kleine Werte liegen näher an der Vergleichsaufnahme R. Für die HDR-Messung gilt das gleiche Prinzip in cd/m². Die Graukarte zeigt den Median der linearen Helligkeit des mittleren Felds im gewählten Bild.</p>
+<p>Die aufwendigere Referenz verwendet Verfahren B. Auch darin können Fehler stecken. Die Messung kann einen gemeinsamen systematischen Fehler übersehen. Der Film läuft zur Sichtung vor und zurück. Mit den Pfeiltasten gehst du ein Bild weiter oder zurück. Die Leertaste startet und pausiert die Wiedergabe.</p>
+</details>
+<footer id="identity"></footer>
+</main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>/*APP*/</script>
+</body></html>

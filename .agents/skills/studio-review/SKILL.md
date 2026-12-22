@@ -32,6 +32,8 @@ Prüfe für einen Schärfewechsel mit [`focus`](../../../docs/Abnahme.md#schärf
 
 ## Bildprüfung
 
+Bei einer Änderung der Lichtberechnung vergleiche zuerst die [Lichtprobe](../../../docs/Lichtprobe.md). Die Planung mit `python -m tools.light_study AUSGABE` braucht keine GPU. Wähle für den Vergleich der beiden Versionen dieselbe Kamera, Auflösung, Abtastung und GI. Gleiche die Fehler in Bewegung mit der tatsächlichen Bildfolge ab. Berichte die verwendete Referenz und die getrennten Befunde für matte und polierte Flächen. Ein positives `valid` allein ist keine visuelle Abnahme.
+
 1. Kontrolliere Projekt, Auflösung, Bildrate, Bildzahl, Anzahl der Clips und Zeitbereiche gegen den Auftrag. Vergleiche SHA-256 der Dateien mit `manifest.json`. Prüfe insbesondere den letzten Frame und den ersten Frame nach jedem Schnitt. Prüfe die Hochformatkamera separat.
 2. Prüfe bei `qa.json` die Warnungen, das Ergebnis je Shot, die Bewegungsstrecke, die Anzahl der Bilder außerhalb des Bildrands und bei Andockvorgängen Kontakt, Verriegelung, Drift und mechanische Freigängigkeit. Fehlende, beschädigte und flache Bilder erfordern eine Korrektur. Ein Helligkeitssprung kann eine beabsichtigte Spiegelung sein. Sieh die Nachbarbilder an.
 3. Vergleiche mit der jeweiligen Referenz. Achte auf Verhältnis von Objekt und Umgebung, Maßstab der Oberflächen, Lichtrichtung, Verdeckung, lesbare Kennzeichen, Detailrauschen, Schattenkontakt, Schärfe und plausibles Gewicht der Bewegung. Spiele auch die Bewegung selbst ab. Bei verfügbarer Videoanalyse sieh mehrere zusammenhängende Intervalle an.
