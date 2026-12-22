@@ -4,15 +4,15 @@ The front porch is outside (+Z), the raised floor extends toward -Z. A
 shortened wall board never changes the structural or camera coordinates.
 """
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from ..geo import *
 from ..spec import Color, Pose, Record
 from .atelier import Level, scar
-from .finishes import BRASS, CEDAR, LIME, REED, SLATE, STEELWORK, TILE_ROOF, WASHI, ZINC
-from .landscape import foliage, rock
+from .finishes import BRASS, CANOPY, CEDAR, LIME, REED, SLATE, STEELWORK, TILE_ROOF, WASHI, ZINC
+from .landscape import Ground, rock, surface_height
 
 BAY = 1.82
 LIFT = 0.53
@@ -34,6 +34,33 @@ class House(Record):
     detailed: bool = True
     dressed: bool = True
     shutters: Literal["paper", "patched", "closed"] = "paper"
+    footings: list[Annotated[float, Field(ge=0, le=18)]] = Field(default_factory=list, max_length=25)
+
+    @model_validator(mode="after")
+    def check_footings(self):
+        if self.footings and len(self.footings) != 3 * (self.bays + 1) + 1:
+            raise ValueError("supply three footing drops per post line and one for the door stone")
+        return self
+
+
+def foot_points(bays, depth):
+    """Sole centres in house space. Front, sill and rear, then the entry stone."""
+    return np.array(
+        [((k - bays / 2) * BAY, -LIFT, z) for k in range(bays + 1) for z in (1.176, 0, -depth * BAY)]
+        + [(0, -LIFT, 1.646)]
+    )
+
+
+def foundation(land: Ground, building: House, pos, yaw):
+    points = foot_points(building.bays, building.depth) @ RY(radians(yaw)).T + pos
+    x, y, z = points.T
+    drop = y - surface_height(land, x, z)
+    if np.min(drop) < -0.29:
+        raise ValueError("terrain intersects the deck. Separate the terraces or change the brook course")
+    if np.max(drop) > 18:
+        raise ValueError("a footing would need more than 18 m. Move the house onto a terrace")
+    # The stone's lower half already beds in paths and small surface ripples.
+    return np.where(drop > 0.045, np.round(drop, 4), 0.0).tolist()
 
 
 class Shrine(Record):
@@ -89,29 +116,210 @@ def house_marks(p):
 
 
 def board(p, size, c, axis=1):
-    """Align the longitudinal fibre in the +v direction on every long face."""
-    box(p, size, CEDAR, c, axis=axis, step=100)
+    """Align the longitudinal fibre in the +v direction on every long face.
+
+    Long spars, posts and veranda boards need lighting probes clear of
+    their joints. An octagonal profile removes the razor-sharp arrises.
+    """
+    s = np.asarray(size)
+    if s[axis] < 1.16 or min(s) < 0.053 or s[axis] < 3 * max(np.delete(s, axis)):
+        box(p, size, CEDAR, c, axis=axis, step=100)
+        return
+    a, b = (axis + 1) % 3, (axis + 2) % 3
+    x, y, r = 0.5 * s[a], 0.5 * s[b], min(0.0042, min(s) * 0.065)
+    # Duplicated along the sides for gradual roll-off along the worn edges.
+    curve = np.array(
+        [
+            [x - r, y],
+            [-x + r, y],
+            [-x, y - r],
+            [-x, -y + r],
+            [-x + r, -y],
+            [x - r, -y],
+            [x, -y + r],
+            [x, y - r],
+        ]
+    )
+    dirs = np.array([[0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1]])
+    E = np.eye(3)
+    w = curve @ E[[a, b]]
+    tangent = E[axis]
+    length = s[axis]
+    ring = w[[0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 0]]
+    width = np.linalg.norm(ring[1::2] - ring[::2], axis=1)
+    slope = unit(dirs @ E[[a, b]])
+    m = np.arange(8)
+    normals = unit(0.84 * slope[:, None] + 0.16 * slope[np.stack([(m - 1) % 8, (m + 1) % 8], axis=1)])
+    n = min(15, 2 + ceil(length / 0.588))
+    z = np.linspace(-length / 2, length / 2, n)
+    # Keep one shared grain origin per board, exactly like the uncut stock.
+    origin = np.array([rr(0, 1), rr(0, 1)])
+    u = np.column_stack([np.cumsum(width) - width, np.cumsum(width)]).ravel()
+    uv = np.stack(np.meshgrid(u, z + length / 2), axis=-1) + origin
+    verts = np.array(p) + ring[None] + tangent * z[:, None, None]
+    faces = np.array([[0, 1, 17], [0, 17, 16]])[None] + 2 * np.arange(8 * (n - 1))[:, None, None]
+    emit(verts, faces, np.broadcast_to(normals.reshape(16, 3), verts.shape), CEDAR, c, uv)
+    for sign in (-1, 1):
+        cap = p + w + sign * tangent * (length / 2)
+        f = np.column_stack([np.zeros(6), np.arange(1, 7), np.arange(2, 8)])
+        emit(cap, f[:, ::sign], tangent * sign, CEDAR, tint(c, 0.798), curve + origin)
+
+
+def mulberry(p, dx, h, c, hem=None):
+    """Gather GI on the paper itself. The corners sit inside the lattice.
+
+    Torn edges curl out of the picture plane and show a darker tide line.
+    All edge nodes touching a slat stay pinned.
+    """
+    damaged = hem is not None
+    u = np.linspace(0, 1, 23) if damaged else np.array([0, 0.063, 0.365, 0.65, 0.933, 1.0])
+    v = np.array([0, 0.071, 0.326, 0.666, 0.92, 1.0])[:, None]
+    phase = (p[0] + p[1] * 0.883 + c[1]) * 83
+    x = (u - 0.5) * dx
+    if damaged:
+        q = np.array(hem)
+        torn = np.interp(x, q[:, 0], q[:, 1])
+        torn += h * 0.035 * np.sin(np.arange(len(u)) * 7.7 + phase)
+        y = torn * (1 - v) + v * h
+        offset = (0.017 + 0.011 * np.sin(phase + u * 17)) * np.sin(u * pi) * (1 - v) ** 3
+        start = np.zeros(2)
+        fade = 0.99 - 0.29 * np.exp(-v * 18)
+    else:
+        start = np.array([rr(0, 1), rr(0, 1)])
+        y = h * v
+        offset = 0.0015 * np.sin(phase + 2.312 * u + v * 3.18) * np.sin(u * pi) * np.sin(v * pi)
+        fade = 0.994 - 0.071 * (1 - v) ** 2
+    pts = p + coord(x, y, offset)
+    uv = coord(x + dx / 2, y, 0)[..., :2] + start
+    colors = c * (fade * (0.994 + 0.019 * np.sin(phase + u * 17 + v * 6)))[..., None]
+    grid(pts, WASHI, colors.reshape(-1, 3), uv)
+
+
+def ivy(starts, axes, widths, rolls, colors):
+    """Lobed leaves with a folded centre, curling sides and a short petiole."""
+    k = len(starts)
+    if not k:
+        return
+    f = unit(axes)
+    side = unit(np.cross(f, Y))
+    side = side * np.cos(rolls)[:, None] + np.cross(side, f) * np.sin(rolls)[:, None]
+    up = unit(np.cross(side, f))
+    # In-plane distance from the midrib, distance from the node and camber.
+    shape = np.array(
+        [
+            [0, 0.222, 0.056],
+            [-0.227, 0.129, 0.033],
+            [-0.377, 0.168, -0.009],
+            [-0.371, 0.332, -0.011],
+            [-0.54, 0.497, 0.034],
+            [-0.263, 0.491, 0.024],
+            [-0.312, 0.739, 0.018],
+            [-0.159, 0.681, 0.046],
+            [-0.084, 0.858, -0.002],
+            [0, 1.076, -0.104],
+            [0.135, 0.743, 0.03],
+            [0.281, 0.703, 0.023],
+            [0.221, 0.566, 0.069],
+            [0.443, 0.517, 0.01],
+            [0.318, 0.334, 0.036],
+            [0.348, 0.191, -0.017],
+            [0.196, 0.107, 0.016],
+            [0, 0.512, 0.133],
+        ]
+    )
+    x, t, y = shape.T[:, :, None]
+    length = widths[:, None, None]
+    cross = side[:, None]
+    top = up[:, None]
+    axial = f[:, None]
+    p = starts[:, None] + length * (x * cross + t * axial + y * top)
+    n = unit(top + 0.531 * x * cross + 0.32 * t * axial)
+    col = colors[:, None] * (1 - 0.29 * np.abs(x) + 0.13 * t)
+    uv = np.broadcast_to(
+        np.column_stack([0.5 + shape[:, 0] * 0.91, shape[:, 1] * 0.77]), (k, len(shape), 2)
+    )
+    edge = len(shape) - 1
+    idx = np.arange(edge)
+    tri = np.stack([idx, (idx + 1) % edge, idx * 0 + edge], axis=-1)[:, ::-1]
+    faces = tri[None] + np.arange(k)[:, None, None] * len(shape)
+    emit(p, faces, n, CANOPY, col.reshape(-1, 3), uv)
+    arm = np.stack([starts, p[:, 0]], axis=1)
+    petiole = arm[:, :, None] + 0.00115 * cross[:, :, None] * np.array([-1, 1])[None, None, :, None]
+    emit(
+        petiole,
+        quads(2, 2)[None] + 4 * np.arange(k)[:, None, None],
+        np.broadcast_to(top[:, :, None], petiole.shape),
+        CEDAR,
+        np.repeat(colors * 0.77, 4, axis=0),
+        np.broadcast_to(griduv(2, 2), (k, 2, 2, 2)),
+    )
 
 
 def tendril(top, reach, moss, count=21):
     t = np.linspace(0, 1, count)[:, None]
+    phase = abs(top[0]) * 13.24 + top[1] * 3.48 + 1.6 * reach
+    bend = min(0.186, reach * 0.21)
     stem = (
         top
-        + X * (0.092 * np.sin(t * 11 + top[0]) * t)
+        + X * (bend * np.sin(t * (6.34 + 0.87 * sin(phase)) + phase) * t)
         - Y * t * reach
-        + Z * (np.sin(t * 7) * 0.074 + 0.030)
+        + Z * (np.sin(t * 7) * 0.042 + 0.067 * (1 - np.exp(-6.19 * t)) - 0.014)
     )
-    tube(stem, np.linspace(0.006, 0.0016, count), CEDAR, "56452b", 4)
-    yaw = 2.39996323 * np.arange(count)
-    sizes = np.random.uniform(0.066, 0.16, count) * (1.2 - t[:, 0] * 0.55)
-    foliage(
-        stem,
-        coord(np.cos(yaw), -0.54, np.sin(yaw)),
-        sizes,
-        sizes * 0.86,
-        np.random.uniform(-0.74, 0.72, count),
-        rgb(moss) * np.random.uniform(0.77, 1.35, (count, 1)),
-    )
+    tube(stem, np.linspace(0.0044, 0.00092, count), CEDAR, "4c422a", 4)
+    yaw = phase + 2.39996323 * np.arange(count)
+    sizes = np.random.uniform(0.046, 0.125, count) * (1.21 - t[:, 0] * 0.62)
+    rolls = np.random.uniform(-0.863, 0.863, count)
+    colors = rgb(moss) * np.random.uniform(0.81, 1.49, (count, 1))
+    colors[:, 0] *= 0.83
+    axes = coord(np.cos(yaw), -0.47 - 0.34 * np.sin(yaw * 2.7), 0.48 + np.sin(yaw))
+    ivy(stem, axes, sizes, rolls, colors)
+
+
+def climbers(foot, head, side, moss, growth):
+    """Climbing runners take root near a post. The central opening stays clear."""
+    half = foot[0]
+    for j in range(round(4 * growth)):
+        phase = j * 4.83 + side * half * 0.56
+        t = np.linspace(0, 1, 37)[:, None]
+        height = (0.464 + 0.412 * cos(phase * 1.467)) * t
+        if not j:
+            height = t * 0.975
+        theta = 0.968 + 0.776 * np.sin(phase + 8.112 * height) + 0.21 * np.cos(phase + 25 * height)
+        normal = coord(side * np.sin(theta), 0, np.cos(theta))[:, 0]
+        r = 0.167 - 0.029 * height
+        stem = foot + (head - foot) * height + r * normal - 0.045 * Y
+        tube(stem, np.linspace(0.0075, 0.0029, len(t)), CEDAR, "53432f", 4)
+        mask = np.cos(13.517 * t[:, 0] + phase) + 0.721 * np.sin(t[:, 0] * 32.37 + phase * 2.09) > -0.61
+        starts = stem[mask]
+        q = np.arange(len(starts))
+        direction = normal[mask] * 0.946 + coord(
+            np.sin(q * 2.39 + phase), 0.62 * np.cos(q * 2.15) - 0.61, 0.64
+        )
+        sizes = (0.054 + 0.069 * (0.5 + 0.5 * np.cos(q * 2.7 + phase))) * min(1.0, 7.37 * height.max())
+        shades = rgb(moss) * V(0.834, 1.166, 1.188) * (0.92 + 0.241 * np.sin(q * 2.13 + phase))[:, None]
+        ivy(starts, direction, sizes, 0.92 * np.cos(q * 1.383), shades)
+
+
+def bindings(post, side, radius, wood):
+    """Coils and short whiskers where the shimenawa is hitched."""
+    u = np.linspace(0, 1, 92)
+    a = side * u * tau * 3.468
+    path = post + coord(np.sin(a) * radius, 0.073 * (u - 0.5), np.cos(a) * radius)
+    tube(path, 0.0119, REED, "958561", 6)
+    for i in range(13):
+        p = path[11 + i * 5]
+        start = p + (p - post) * 0.035
+        delta = V(sin(17 * i + side) * 0.04, -0.033 - 0.041 * cos(i * 4.9) ** 2, 0.027 * cos(i * 5.7))
+        tube(
+            [start, start + delta * 0.37 + X * 0.017, start + delta],
+            [0.003, 0.0022, 0.0007],
+            REED,
+            tint(wood, 1.27),
+            4,
+        )
+    for k in (-1, 1):
+        p = post + X * side * (0.21 + k * 0.028) + 0.069 * Z
+        rod(p, p + Z * 0.009, 0.0081, STEELWORK, "5a4232", 7, caps=True)
 
 
 def split_board(width, height, c, wear):
@@ -150,10 +358,9 @@ def paper_screen(width, wood, paper, wear, detailed):
             if rr(0, 1) < wear * 0.124:
                 if detailed:
                     hem = [(-dx / 2 + dx * k / 8, h * rr(0.089, 0.74)) for k in range(9)]
-                    with tr(p):
-                        poly([*hem, (dx / 2, h), (-dx / 2, h)], 0, 0.0008, WASHI, c)
+                    mulberry(p, dx, h, c, hem)
                 continue
-            sheet(p + Y * h / 2, dx, h, WASHI, c)
+            mulberry(p, dx, h, c)
     if detailed:
         box((w - 0.023, 0.927, 0.024), (0.018, 0.121, 0.004), STEELWORK, "4a392b")
         for y in (0.879, 0.975):
@@ -400,6 +607,7 @@ def house(
     detailed,
     dressed,
     shutters,
+    footings=(),
 ):
     w, d = bays * BAY / 2, depth * BAY
     eave = 2.37
@@ -502,10 +710,13 @@ def house(
                         CEDAR,
                         tint(wood, 0.57),
                     )
+    feet = foot_points(bays, depth)
+    if footings:
+        feet[:, 1] -= footings
     for k in range(bays + 1):
         x = (k - bays / 2) * BAY
-        for z in (1.176, 0, -d):
-            foot = V(x, -LIFT, z)
+        for foot in feet[k * 3 : k * 3 + 3]:
+            z = foot[2]
             rock(foot, (0.227, 0.38, 0.23), colorvar("79746b"), moss, growth * 0.62, 8)
             board((x, 1.051, z), (0.128, 2.947, 0.128), colorvar(wood))
             box((x, -0.319, z), (0.14, 0.137, 0.14), CEDAR, tint(wood, 0.54))
@@ -565,10 +776,62 @@ def house(
         "4c5049",
         10,
     )
-    rock(V(0, -LIFT + 0.067, 1.646), (0.739, 0.341, 0.431), "847f71", moss, growth * 0.34)
+    rock(feet[-1] + Y * 0.067, (0.739, 0.341, 0.431), "847f71", moss, growth * 0.34)
     for _ in range(round(growth * (28 if detailed else 9))):
         x = pick((-1, 1)) * rr(1.44, w + 0.41)
-        tendril(V(x, 2.397, 1.724), rr(0.23, 2.17), colorvar(moss), 17 if detailed else 9)
+        tendril(V(x, 2.376, 1.684), rr(0.23, 2.17), colorvar(moss), 17 if detailed else 9)
+    if footings:
+        trestle(feet[:-1].reshape(-1, 3, 3), wood)
+
+
+def trestle(feet, wood):
+    """Wet sill posts and transverse ties, fitted after all wear draws."""
+    for k, row in enumerate(feet):
+        for j, p in enumerate(row):
+            x, base, z = p
+            if base >= -LIFT:
+                continue
+            low, high = base + 0.057, -0.205
+            girth = 0.164 if base > -1.78 else 0.214
+            board((x, (low + high) / 2, z), (girth, high - low, girth), tint(wood, 0.674))
+            for y in (low + 0.122, high - 0.058):
+                box((x, y, z), (girth + 0.014, 0.047, girth + 0.014), STEELWORK, "43372a")
+            if base > -1.15:
+                continue
+            # A knee brace meets the load-bearing sill, including at a corner
+            # where the next footing is already on dry ground.
+            for sign in (-1, 1):
+                if 0 <= k + sign < len(feet):
+                    arm = min(0.813, (-base - 0.47) * 0.59)
+                    beam(
+                        V(x, -0.18 - arm, z),
+                        V(x + sign * arm, -0.157, z),
+                        0.111,
+                        0.134,
+                        CEDAR,
+                        tint(wood, 0.74),
+                    )
+            for neighbor in (feet[k - 1, j] if k else None, row[j - 1] if j else None):
+                if neighbor is None:
+                    continue
+                bottom = max(base, neighbor[1]) + 0.28
+                if bottom > -1.38:
+                    continue
+                a = V(x, bottom, z)
+                b = V(neighbor[0], bottom, neighbor[2])
+                beam(a, b, 0.145, 0.152, CEDAR, tint(wood, 0.48))
+                sections = max(1, ceil((-0.57 - bottom) / 2.04))
+                for i in range(sections):
+                    left, right = (a, b) if (k + i + j) % 2 else (b, a)
+                    span = (-0.57 - bottom) / sections
+                    beam(
+                        left + Y * (i * span),
+                        right + Y * ((i + 1) * span),
+                        0.11,
+                        0.124,
+                        CEDAR,
+                        tint(wood, 0.66),
+                    )
 
 
 def gate(wood, cap, wear, moss, growth, opening, height, rope):
@@ -584,6 +847,10 @@ def gate(wood, cap, wear, moss, growth, opening, height, rope):
         rod(foot, head, (0.153, 0.124), CEDAR, colorvar(wood, 0.077), 18, step=0.25, caps=True)
         rod(p, p + Y * 0.32, 0.165, STEELWORK, "4d4438", 18, caps=True)
         rod(head - Y * 0.139, head - Y * 0.089, 0.174, CEDAR, tint(wood, 0.73), 16, caps=True)
+        climbers(foot, head, side, moss, growth)
+        if rope:
+            station = (cross - 0.045 - foot[1]) / (h - foot[1])
+            bindings(foot + (head - foot) * station, side, 0.164 - 0.029 * station, wood)
         for _ in range(round(54 * wear)):
             u, a = rr(0.133, 0.934), rr(-pi, pi)
             radius = 0.153 - u * 0.029
@@ -616,7 +883,8 @@ def gate(wood, cap, wear, moss, growth, opening, height, rope):
                 colorvar("9c8356"),
                 5,
             )
-        for i in (6, 14, 23, 33, 42):
+        # Leave the sightline to the bell clear between the inner tassels.
+        for i in (6, 14, 28, 35, 42):
             p = pts[i]
             with tr(p, RZ(rr(-0.15, 0.15))):
                 for j in range(3):
@@ -629,7 +897,20 @@ def gate(wood, cap, wear, moss, growth, opening, height, rope):
                             "c4b998",
                         )
     for _ in range(round(growth * 9)):
-        tendril(V(rr(-arm, arm), h + 0.063, 0.204), rr(0.14, 0.94), colorvar(moss), 11)
+        x = rr(-arm + 0.04, arm - 0.04)
+        tendril(V(x, h + 0.063 + 0.193 * (x / arm) ** 4, 0.196), rr(0.14, 0.94), colorvar(moss), 11)
+    for i in range(round(growth * 86)):
+        locus = (0.61 + 0.162 * cos(i * 2.7)) * pick((-1, 1))
+        x = arm * min(0.944, max(-0.944, locus + rr(-0.242, 0.242)))
+        y = h + 0.073 + 0.193 * (x / arm) ** 4
+        rock(
+            V(x, y, rr(-0.173, 0.169)),
+            (rr(0.044, 0.124), rr(0.012, 0.06), rr(0.024, 0.081)),
+            tint(moss, 0.58),
+            colorvar(moss, 0.45),
+            0.86,
+            6,
+        )
 
 
 def lantern(color, moss, growth, height):
@@ -749,7 +1030,7 @@ def sanctuary(wood, roof, moss, wear, growth):
         )
     for _ in range(round(growth * 19)):
         u = rr(-1.54, 1.54)
-        tendril(V(u, 3.565 - abs(u) * 0.639, 1.333), rr(0.11, 0.91), colorvar(moss), 13)
+        tendril(V(u, 3.565 - abs(u) * 0.639, 1.308), rr(0.11, 0.91), colorvar(moss), 13)
 
 
 def bridge(wood, width, length, wear, rails):

@@ -227,6 +227,44 @@ def unpack_channels(parts):
     return {entry.partition(":")[0]: entry.split(":")[-1] for entry in parts}
 
 
+def reserve_terrace(plot, occupied, extent):
+    """Minimum horizontal shift of an automatic building lot.
+
+    A lot is the axis-aligned envelope of its rotated posts. Each reserved
+    rectangle excludes a corresponding rectangle of possible new centres.
+    A nearest feasible point is the original centre or lies on these edges,
+    including an intersection of edges from two separate obstacles.
+    """
+    x, z, h, w, d = plot
+    xmax, zmax = extent - w, extent - d
+    if xmax < 0 or zmax < 0:
+        raise ValueError("the building lot is larger than ground.params.extent")
+    limits = []
+    xs, zs = {x, -xmax, xmax}, {z, -zmax, zmax}
+    for index, (u, v, y, a, b) in occupied:
+        # The terrain pass grades the plates in order. A later *higher*
+        # terrace must keep the entire grading shoulder off the lower deck.
+        rise = (h - y) * (1 if index < 0 else -1)
+        gap = landscape.SHOULDER if rise > 0.21 else 1.0
+        left, right = u - a - w - gap, u + a + w + gap
+        back, front = v - b - d - gap, v + b + d + gap
+        xs.update((left, right))
+        zs.update((back, front))
+        limits.append((left, right, back, front))
+    candidates = (
+        ((p - x) ** 2 + (q - z) ** 2, p, q)
+        for p in xs
+        if abs(p) <= xmax
+        for q in zs
+        if abs(q) <= zmax
+        if not any(l < p < r and b < q < f for l, r, b, f in limits)
+    )
+    choice = min(candidates, default=None)
+    if choice is None:
+        raise ValueError("no open terrace. Use fewer houses or increase ground.params.extent")
+    return (*choice[1:], h, w, d)
+
+
 class Arrangement:
     def __init__(self, doc, analysis, guide, palette, subjects, observations=()):
         self.doc, self.guide, self.analysis = doc, guide, analysis
@@ -354,9 +392,32 @@ class Arrangement:
             "count", fallback
         )
 
+    def space_houses(self, pads, movable):
+        """Keep authored sites and the primary doorway fixed during layout."""
+        options = self.guide.objects.get("ground", Request()).params
+        if not movable or "pads" in options:
+            return
+        extent = landscape.Ground.model_validate(options).extent
+        fixed = {obj["id"]: obj for obj in self.fixed}
+        reserved = {i: p for i, p in enumerate(pads) if i not in movable}
+        for index, key in movable.items():
+            previous = pads[index]
+            occupied = [(i - index, other) for i, other in reserved.items()]
+            try:
+                current = reserve_terrace(previous, occupied, extent)
+            except ValueError as exc:
+                raise ValueError(f"{key}: {exc}") from exc
+            reserved[index] = pads[index] = current
+            if current == previous:
+                continue
+            x, y, z = self.audit[key]["pos"]
+            dx, dz = current[0] - previous[0], current[1] - previous[1]
+            fixed[key]["pos"] = [x + dx, y, z + dz]
+            self.audit[key].update(pos=list(fixed[key]["pos"]), plot_shift=[dx, dz])
+
     def valley(self):
         plan = self.stream("valley")
-        pads, paths = [], []
+        pads, paths, movable = [], [], {}
         self.site = dict(pads=pads, paths=paths)
         valley = self.site
         n = ["bare", "sparse", "normal", "rich"].index(self.guide.density)
@@ -418,6 +479,7 @@ class Arrangement:
                 t = data.depth * rural.BAY / 2 - 0.77
                 half_w = data.bays * rural.BAY / 2 + 0.3
                 half_d = t + 2.17
+                movable[len(pads)] = f"house-{i}"
                 pads.append(
                     (
                         x - t * math.sin(a),
@@ -483,6 +545,7 @@ class Arrangement:
                             ),
                         )
                     )
+        self.space_houses(pads, movable)
         land = self.put("ground", defaults=dict(**valley, detail=(1, 1, 2, 3)[n]))
         if (
             any(self.audit["ground"]["pos"])
@@ -490,6 +553,29 @@ class Arrangement:
             or land.course != (self.specs["brook"].course if "brook" in self.specs else None)
         ):
             raise ValueError("ground, trees and water share one coordinate system and course")
+        # A channel can cut through a graded pad, especially at the outer
+        # corner of a rotated house. Resolve supports after all cuts and paths.
+        for obj in self.fixed:
+            key = obj["id"]
+            spec = self.specs.get(key)
+            if not isinstance(spec, rural.House):
+                continue
+            if spec.footings:
+                raise ValueError(
+                    f"{key}: design derives footings from ground. Edit the site or the position"
+                )
+            site = self.audit[key]
+            try:
+                drops = rural.foundation(land, spec, site["pos"], site["yaw"])
+            except ValueError as e:
+                raise ValueError(f"{key}: {e}") from e
+            site["foundation"] = dict(
+                contacts=len(drops), extended=sum(d > 0 for d in drops), deepest=max(drops)
+            )
+            if any(drops):
+                obj["params"]["footings"] = drops
+                self.items[key]["params"]["footings"] = drops
+                self.specs[key] = spec.model_copy(update={"footings": drops})
         if "forest" in self.reason:
             site = land.model_dump(include=set(landscape.Site.model_fields))
             trees = self.put(

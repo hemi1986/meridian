@@ -16,6 +16,7 @@ from .grove import BARK, blades
 Level = Annotated[float, Field(ge=0, le=1)]
 Extent = Annotated[float, Field(ge=0.1, le=90)]
 Coordinate = Annotated[float, Field(ge=-160, le=160)]
+SHOULDER = 2.45
 Pad = tuple[Coordinate, Coordinate, Coordinate, Extent, Extent]
 Trail = tuple[Coordinate, Coordinate, Coordinate, Coordinate, Extent]
 
@@ -139,7 +140,7 @@ def elevation(site, x, z):
     y += 0.036 * np.sin(x * 5.15 + z * 1.7) * np.cos(z * 3.59) + 0.021 * np.sin(z * 7.7 - x * 2.7)
     for u, v, h, w, d in site["pads"]:
         dist = np.maximum(np.abs(x - u) - w, np.abs(z - v) - d)
-        y = h + (y - h) * smooth(0, 2.45, dist)
+        y = h + (y - h) * smooth(0, SHOULDER, dist)
     if c := site["course"]:
         center, water, radius = channel(c, z)
         d = np.abs(x - center) - radius
@@ -155,17 +156,52 @@ def elevation(site, x, z):
     return y
 
 
-def ground(soil, moss, trail, detail, **site):
-    outer = site["extent"]
+def terrain_axis(outer, detail):
     inner = min(17, outer * 0.76)
     edge = np.geomspace(inner, outer, 23 + detail * 9)[1:]
-    line = np.concatenate((-edge[::-1], np.linspace(-inner, inner, 75 * detail + 25), edge))
-    x, z = np.meshgrid(line, line[::-1])
-    y = elevation(site, x, z)
+    return np.concatenate((-edge[::-1], np.linspace(-inner, inner, 75 * detail + 25), edge))
+
+
+def terrain_samples(site, x, z):
     _, path, bank = clearances(site, x, z)
+    y = elevation(site, x, z) - 0.017 * (1 - smooth(-0.15, 0.15, path))
+    return y, path, bank
+
+
+def surface_height(land: Ground, x, z):
+    """Sample the two triangles of each rendered cell, including path erosion.
+
+    X increases along columns, Z decreases along rows. The diagonal from
+    the first to the last corner must match geo.quads, even on the coarser,
+    nonuniform outer slopes. Only the local cell corners need evaluating.
+    """
+    line = terrain_axis(land.extent, land.detail)
+    x, z = np.broadcast_arrays(np.asarray(x, dtype=float), np.asarray(z, dtype=float))
+    if not np.all((np.abs(x) <= line[-1]) & (np.abs(z) <= line[-1])):
+        raise ValueError("the support lies outside the ground. Increase ground.params.extent")
+    i = np.clip(np.searchsorted(line, x), 1, len(line) - 1)
+    j = np.clip(np.searchsorted(line, z), 1, len(line) - 1)
+    left, right = line[i - 1], line[i]
+    near, far = line[j], line[j - 1]
+    u, v = (x - left) / (right - left), (near - z) / (near - far)
+    xs = np.stack((left, right, right, left))
+    zs = np.stack((near, near, far, far))
+    heights, _, _ = terrain_samples(land.model_dump(), xs, zs)
+    a, b, c, d = heights
+    return (
+        a * (1 - np.maximum(u, v))
+        + b * np.maximum(u - v, 0)
+        + c * np.minimum(u, v)
+        + d * np.maximum(v - u, 0)
+    )
+
+
+def ground(soil, moss, trail, detail, **site):
+    line = terrain_axis(site["extent"], detail)
+    x, z = np.meshgrid(line, line[::-1])
+    y, path, bank = terrain_samples(site, x, z)
     grit = np.random.uniform(0.85, 1.07, y.shape)
     damp = 1 - smooth(-0.13, 1.12, bank)
-    y -= 0.017 * (1 - smooth(-0.15, 0.15, path))
     mossy = 0.56 + 0.23 * np.sin(2.4 * x + 1.3 * z) + 0.15 * np.cos(z * 3.3 - x * 1.57) - damp * 0.44
     c = rgb(soil) + (rgb(moss) - rgb(soil)) * np.clip(mossy, 0, 1)[..., None]
     c = rgb(trail) + (c - rgb(trail)) * smooth(-0.24, 0.27, path)[..., None]
@@ -173,6 +209,7 @@ def ground(soil, moss, trail, detail, **site):
         coord(x, y, z), LOAM, (c * (grit - 0.34 * damp)[..., None]).reshape(-1, 3), np.stack((x, z), axis=2)
     )
     retaining(site, trail, moss, detail)
+    bank_shingle(site, detail, trail)
 
 
 def retaining(site, stone, moss, detail):
@@ -189,6 +226,13 @@ def retaining(site, stone, moss, detail):
                 y = h - 0.132 - j * 0.21
                 anchor = V(x + start + 0.5 * width, y, row + 0.104 * j)
                 start += width
+                # The stream carves through otherwise level platforms. At an
+                # eroded bank, terminate a wall inside the hillside rather
+                # than spanning the ravine with unsupported blocks.
+                if clearances(site, anchor[0], anchor[2])[2] < width * 0.74 + 0.28:
+                    continue
+                if y > elevation(site, anchor[0], anchor[2] - 0.166) + 0.086:
+                    continue
                 if y < elevation(site, anchor[0], anchor[2] + 0.35) - 0.31:
                     continue
                 rock(
@@ -220,14 +264,47 @@ def retaining(site, stone, moss, detail):
         rock(p - Y * 0.011, (radius, height, radius * rr(0.68, 1.28)), colorvar(stone, 0.271), moss, 0, 6)
 
 
+def washed_ring(samples):
+    """Periodic cubic sampling rounds eroded banks while preserving the original bedding."""
+    a = np.roll(samples, 1, axis=-1)
+    b = samples
+    c = np.roll(b, -1, axis=-1)
+    d = np.roll(b, -2, axis=-1)
+    t = np.arange(3)[:, None] / 3
+    curve = b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+    return curve.T.reshape(1, -1)
+
+
+def bedding(p, material, color):
+    normals = gridsurface(p)
+    seam = unit(normals[:, 0] + normals[:, -1])
+    normals[:, 0] = seam
+    normals[:, -1] = seam
+    grid(p, material, color, n=normals)
+
+
 def rock(at, size, color, moss, growth, n=11):
     """Angular, bedded stone. Split the cap and put moss on upper faces only."""
-    t = np.linspace(0, tau, n + 1)[None, :]
     broken = np.random.uniform(0.71, 1.14, (1, n))
+    stream = n == 8
+    if stream:
+        broken = washed_ring(broken)
+    t = np.linspace(0, tau, broken.shape[1] + 1)[None, :]
     twist, skew = rr(0, tau), rr(0.14, 0.43)
     ridges = np.hstack((broken, broken[:, :1])) * (1.0 + skew * np.sin(2 * t + twist))
-    radius = ridges * np.array([0.49, 0.93, 1, rr(0.69, 0.97), rr(0.29, 0.62), 0])[:, None]
-    levels = np.array([-0.60, -0.38, 0.038, 0.32, 0.49, 0.53])[:, None]
+    a, b = rr(0.69, 0.97), rr(0.29, 0.62)
+    if stream:
+        profile = [0.48, 0.82, 0.96, 1, 0.997, 0.419 + 0.59 * a, a, 0.65 * a + 0.371 * b, b, b * 0.56, 0]
+        elevations = [-0.61, -0.49, -0.29, -0.117, 0.038, 0.197, 0.32, 0.427, 0.49, 0.524, 0.539]
+    else:
+        profile = [0.49, 0.93, 1, a, b, 0]
+        elevations = [-0.60, -0.38, 0.038, 0.32, 0.49, 0.53]
+    radius = ridges * np.asarray(profile)[:, None]
+    levels = np.asarray(elevations)[:, None]
+    if stream:
+        radius *= (
+            1 + 0.014 * np.sin(9 * t + 1.37 * twist + levels * 11) + 0.019 * np.cos(t * 6 - 4 * levels)
+        )
     tilt = np.sin(t + rr(0, tau)) * rr(0.056, 0.19)
     x = radius * np.sin(t) + levels * rr(-0.34, 0.32)
     z = radius * np.cos(t) + levels * rr(-0.23, 0.25)
@@ -235,15 +312,19 @@ def rock(at, size, color, moss, growth, n=11):
     p = at + coord(x, y, z) * np.asarray(size)
     mask = np.clip((y - 0.4 * tilt + 0.04) * 1.46, 0, 1)
     c = rgb(color) * (1.0 - mask[..., None] * 0.21)
-    grid(p, SLATE, c.reshape(-1, 3))
+    bedding(p, SLATE, c.reshape(-1, 3))
     if growth > 0.02:
-        start = 2 if growth > 0.56 else 3
+        start = (5 if growth > 0.56 else 6) if stream else (2 if growth > 0.56 else 3)
         base = p[start:].copy()
         wiggle = (np.sin(5 * t + twist) + np.cos(3 * t)) * 0.27
         base[0] += (p[start + 1] - base[0]) * np.clip(1 - growth + wiggle[0, :, None], 0, 0.95)
-        base += (base - at) * 0.028 + Y * min(size[1] * 0.046, 0.029)
-        base[0] -= Y * min(size[1] * 0.119, 0.067)
-        grid(base, MOSS, tint(moss, 0.65 + 0.46 * growth))
+        # A thin, torn selvedge meets the parent stone. Keep the centre
+        # of the moss only a few millimetres above the mineral surface.
+        fold = np.sin(17 * t + twist) * 0.0031 + np.cos(11 * t - 3 * twist) * 0.0028
+        base += (base - at) * (0.018 + 0.014 * wiggle)[..., None] + Y * min(size[1] * 0.023, 0.013)
+        base[0] = at + (base[0] - at) * (0.97 + fold.T)
+        base[0] -= Y * min(size[1] * 0.051, 0.012)
+        bedding(base, MOSS, tint(moss, 0.56 + 0.497 * growth))
 
 
 def stone(radius, height, color, moss, growth):
@@ -326,7 +407,7 @@ def brook(course, color, stone, moss, speed, boulders):
             np.repeat(roots, 12, axis=0),
             axis,
             length,
-            np.random.uniform(0.018, 0.051, count),
+            np.random.uniform(0.0065, 0.022, count),
             np.random.uniform(-0.43, 0.43, count),
             rgb(moss) * np.random.uniform(0.89, 1.51, (count, 1)),
         )
@@ -431,6 +512,7 @@ def needle_sprays(starts, axes, lengths, leaf, near):
     k = len(starts)
     if not k:
         return
+    lengths = lengths * (0.804 if near else 0.936)
     f = unit(axes)
     across = unit(np.cross(f, Y))
     slope = np.random.uniform(-0.63, 0.69, (k, 1))
@@ -440,7 +522,7 @@ def needle_sprays(starts, axes, lengths, leaf, near):
     a = np.linspace(0, 1, n)[None, :, None]
     spine = starts[:, None] + lengths[:, None, None] * (f[:, None] * a - Y * 0.205 * a * a)
     side = across[:, None] * lengths[:, None, None]
-    r = (0.021 if near else 0.053) * (1 - 0.91 * a)
+    r = (0.011 if near else 0.037) * (1 - 0.91 * a)
     rail = np.stack([spine - r * side, spine + r * side], axis=2)
     normals = unit(top[:, None] + f[:, None] * a * 0.31)
     light = np.random.uniform(0.61, 1.235, (k, 1, 1)) * rgb(leaf)
@@ -459,7 +541,7 @@ def needle_sprays(starts, axes, lengths, leaf, near):
     for sign in (-1, 1):
         reach = (
             np.random.uniform(0.59, 1.33, (k, n - 1, 1))
-            * (0.196 if near else 0.247)
+            * (0.148 if near else 0.209)
             * (1 - 0.549 * a[:, :-1])
         )
         edge = spine[:, :-1]
@@ -467,7 +549,7 @@ def needle_sprays(starts, axes, lengths, leaf, near):
             sign * across[:, None] + 1.274 * f[:, None] - Y * 0.53
         )
         q = (edge + point) * 0.5
-        width = lengths[:, None, None] * (0.037 if near else 0.076) * f[:, None]
+        width = lengths[:, None, None] * (0.018 if near else 0.047) * f[:, None]
         shape = np.stack((edge, q - width, point, q + width), axis=2)
         triangles = np.array([[0, 1, 3], [3, 1, 2]])
         indices = triangles[None] + 4 * np.arange(k * (n - 1))[:, None, None]
@@ -493,7 +575,7 @@ def conifer(p, h, radius, count, bark, leaf, near):
     axis = Y * h + lean
     heights = np.array([-0.069, 0.007, 0.033, 0.148, 0.61, 0.96, 1])[:, None]
     stem = p + axis * heights + np.sin(heights * 5.49) * 0.011 * h * X
-    tube(stem, r * np.array([2.31, 1.73, 1.18, 1, 0.73, 0.21, 0.034]), BARK, bark, 9 if near else 6)
+    tube(stem, r * np.array([2.11, 1.64, 1.16, 1, 0.73, 0.21, 0.034]), BARK, bark, 13 if near else 7)
     if near:
         for i in range(6):
             ray = rad(phase + i * 1.03)
@@ -505,6 +587,31 @@ def conifer(p, h, radius, count, bark, leaf, near):
                 6,
             )
     low = rr(0.23, 0.49)
+    if near:
+        # Attach broken-off branches below the old canopy to the actual
+        # polyline of the trunk. Use the existing phase for this secondary
+        # detail so all subsequent trees keep their original positions.
+        for j in range(13):
+            yaw = phase + 2.4 * j + 0.33 * sin(1.34 * h + j)
+            f = 0.052 + (low - 0.063) * (j + 0.55 + 0.424 * sin(j * 1.873 + phase)) / 13
+            center = np.array([np.interp(f, heights[:, 0], c) for c in stem.T])
+            size = r * (1.39 + 1.07 * (0.5 + 0.5 * cos(j * 3.07 + h)) ** 1.59)
+            if j in (5, 10):
+                size *= 2.13
+            shoot = rad(yaw) + Y * (0.01 + 0.46 * cos(phase + j * 3.877))
+            elbow = center + shoot * 0.76 * size
+            point = center + shoot * size + (0.09 * Y + 0.07 * tanx(yaw)) * size
+            tube(
+                [center, elbow, point],
+                [r * 0.31, r * 0.128, r * 0.066],
+                BARK,
+                tint(bark, 0.684),
+                5,
+                caps=True,
+            )
+            if j in (5, 10):
+                end = elbow + (tanx(yaw) - 0.83 * Y + rad(yaw)) * 0.23 * size
+                rod(elbow, end, (r * 0.078, r * 0.019), BARK, tint(bark, 0.69), 4)
     k = 26 if near else 15
     sprigs = []
     for j in range(k):
@@ -516,7 +623,7 @@ def conifer(p, h, radius, count, bark, leaf, near):
         length = radius * rr(0.76, 1.37) * (1 - f * 0.86)
         end = base + (out + Y * rr(-0.15, 0.44)) * length
         elbow = base * 0.43 + end * 0.57 - Y * 0.13 * length
-        tube([base, elbow, end], [0.26 * r, 0.119 * r, 0.018 * r], BARK, bark, 4)
+        tube([base, elbow, end], [0.178 * r, 0.085 * r, 0.014 * r], BARK, bark, 5)
         for side in (-1, 1):
             # Real lateral twigs, all leaf roots touching the branch.
             delta = tanx(yaw) * length * 0.227 * side
@@ -648,36 +755,228 @@ def tree_line(site, reach, total, leaf, bark):
     points = coord(x, elevation(site, x, z), z)
     if not len(points):
         return
-    # Sparse trunks, each under a stack of downward-pointing whorls.
+    # The shaded side of the valley is visible through and above the roofs.
+    # Give each radial shoot a broken outline in three dimensions. There are
+    # no solid crown shells, so the same gaps work in reflection, shadow and GI.
     k = len(points)
-    heights = np.random.uniform(7.5, 16.3, (k, 1))
+    heights = np.random.uniform(8.7, 18.3, (k, 1))
     axes = Y + np.random.normal(0, 0.039, (k, 3)) * V(1, 0, 1)
-    for p, ax, h in zip(points, axes, heights[:, 0], strict=True):
-        rod(p - Y * 0.83, p + ax * h * 0.86, (0.136, 0.041), BARK, colorvar(bark, 0.25), 4)
-    for j in range(5):
-        phase = np.random.uniform(0, tau, (k, 1))
-        a = np.linspace(0, tau, 13)[None, :] + phase
-        radius = heights * (0.194 - 0.034 * j) * np.random.uniform(0.773, 1.374, (k, 1))
-        delta = np.random.uniform(0.55, 1.11, (k, 12))
-        radius = radius * np.concatenate((delta, delta[:, :1]), axis=1)
-        ring = coord(np.sin(a), np.zeros_like(a), np.cos(a))
-        level = heights * (0.16 + 0.144 * j) + np.sin(a * 7) * 0.493
-        rim = points[:, None] + axes[:, None] * level[..., None] + ring * radius[..., None]
-        tip = points + axes * heights * (0.484 + 0.13 * j)
-        taper = tip[:, None] + 0.012 * ring
-        pts = np.stack([rim, taper], axis=1)
-        normal = np.broadcast_to(unit(ring + 0.49 * Y)[:, None], pts.shape)
-        tone = np.random.uniform(0.53, 1.094, (k, 1, 1, 1)) * rgb(leaf)
-        colors = tone * np.random.uniform(0.762, 1.14, (k, 2, 13, 1)) * (0.778 + j * 0.063)
-        uv = np.broadcast_to(griduv(13, 2), (k, 2, 13, 2))
-        emit(
-            pts,
-            quads(13, 2)[None] + 26 * np.arange(k)[:, None, None],
-            normal,
-            CANOPY,
-            colors.reshape(-1, 3),
-            uv,
+    diameters = np.random.uniform(0.137, 0.379, k)
+    for p, ax, h, d0 in zip(points, axes, heights[:, 0], diameters, strict=True):
+        rod(p - Y * 1.53, p + ax * h, (d0 * 0.62, 0.018), BARK, colorvar(bark, 0.36), 5)
+    close = np.hypot(x, z) < min(28.0, reach * 0.94)
+    # One common phase per trunk. Sparse knots below the first live limbs
+    # preserve the long exposed shafts of the older plantation.
+    counts = np.where(close, 63, 41)
+    trees = np.repeat(np.arange(k), counts)
+    index = np.arange(len(trees)) - np.repeat(np.cumsum(counts) - counts, counts)
+    length = len(trees)
+    fraction = (index + np.random.uniform(0, 0.82, length)) / counts[trees]
+    low = np.random.uniform(0.23, 0.57, k)[trees]
+    h = heights[trees, 0]
+    distance = h * (low + (1 - low) * fraction)
+    yaw = 2.399963 * index + np.random.uniform(0, tau, k)[trees] + np.random.uniform(-0.42, 0.42, length)
+    origin = points[trees] + axes[trees] * distance[:, None]
+    radial = coord(np.sin(yaw), 0, np.cos(yaw))
+    radius = h * np.random.uniform(0.115, 0.193, k)[trees] * np.random.uniform(0.65, 1.17, length)
+    radius *= (1 - 0.974 * fraction) ** 0.68
+    fall = (-0.36 + 0.77 * fraction**2.5) + np.random.uniform(-0.16, 0.21, length)
+    direction = radial + Y * fall[:, None]
+    shade = rgb(leaf) * np.random.uniform(0.56, 0.945, (k, 1))[trees]
+    shade *= np.random.uniform(0.76, 1.19, (length, 1))
+    for detailed in (False, True):
+        sample = close[trees] == detailed
+        if sample.any():
+            fans(origin[sample], direction[sample], radius[sample], shade[sample], 6 if detailed else 4)
+
+
+def fans(origin, direction, radius, pigment, teeth):
+    """Thin curved axis with individual, rolled sprays on alternating sides.
+
+    Each spray shares an attachment vertex with the spine. Wind weight also
+    agrees there, so no loose pieces open up against bright sky or fog.
+    """
+    k = len(origin)
+    f = unit(direction)
+    side = unit(np.cross(f, Y))
+    twist = np.random.uniform(-0.58, 0.58, (k, 1))
+    side = unit(side + twist * np.cross(side, f))
+    up = unit(np.cross(side, f))
+    q = np.linspace(0, 1, teeth + 1)[None, :, None]
+    length = radius[:, None, None]
+    curvature = np.random.uniform(0.059, 0.202, (k, 1, 1))
+    rib = origin[:, None] + length * (q * f[:, None] - Y * (4 * q * (1 - q)) * curvature)
+    u = q[:, :-1]
+    tap = np.sin((u + 0.106) * 2.965) ** 0.64
+    half = side[:, None] * length * (0.008 - 0.0065 * q)
+    arc = unit(up[:, None] - f[:, None] * (q - 0.5) * 1.2)
+    vertices, normals, coords, colors, faces = [], [], [], [], []
+
+    def section(xyz, n, color, s, t):
+        vertices.append(xyz)
+        normals.append(n)
+        colors.append(color)
+        coords.append(np.broadcast_to(coord(s, t[..., 0], 0)[..., :2], (*xyz.shape[:2], 2)))
+
+    for sign in (-1, 1):
+        section(
+            rib + sign * half,
+            unit(arc + 0.38 * sign * side[:, None]),
+            pigment[:, None] * (0.51 + 0.35 * q),
+            0.5 + 0.015 * sign,
+            q,
         )
+    n = teeth + 1
+    for j in range(teeth):
+        faces.extend(((j, j + n, j + n + 1), (j, j + n + 1, j + 1)))
+    for index, sign in enumerate((-1, 1)):
+        width = tap * np.random.uniform(0.107, 0.293, (k, teeth, 1))
+        lift = np.random.uniform(-0.183, 0.042, (k, teeth, 1))
+        reach = np.random.uniform(0.141, 0.341, (k, teeth, 1)) * (1 - u * 0.53)
+        level = np.random.uniform(0.81, 1.32, (k, teeth, 1))
+        anchor = rib[:, :-1] + sign * half[:, :-1]
+        shoot = sign * side[:, None] * width + Y * lift + reach * f[:, None]
+        tip = anchor + length * shoot
+        roll = np.sin(level * 22 + reach * 27)
+        axis = unit(arc[:, :-1] + side[:, None] * roll * 0.86 + f[:, None] * (reach - lift) * 1.64)
+        fan = sign * unit(np.cross(axis, shoot))
+        size = length * (0.011 + 0.108 * width) * (1 + 0.3 * roll)
+        mid = anchor + 0.414 * length * shoot - length * Y * (0.021 - 0.013 * roll)
+        blade = pigment[:, None] * level
+        section(mid - fan * size, unit(axis - fan * 0.52), blade * 0.867, 0.5 + sign * 0.18, u + 0.051)
+        section(mid + fan * size, unit(axis + fan * 0.52), blade * 0.931, 0.5 + sign * 0.31, u + 0.051)
+        section(tip, unit(axis + unit(shoot) * 0.79), blade * 1.121, 0.5 + sign * 0.5, u + 0.15)
+        start = 2 * n + 3 * index * teeth
+        for j in range(teeth):
+            a = start + j
+            roots = (n * index + j, a + teeth, a)
+            tips = (a, a + teeth, a + 2 * teeth)
+            faces.extend((roots, tips) if sign < 0 else (roots[::-1], tips[::-1]))
+    v = np.concatenate(vertices, axis=1)
+    tri = np.asarray(faces)[None] + np.arange(k)[:, None, None] * v.shape[1]
+    emit(
+        v,
+        tri,
+        np.concatenate(normals, axis=1),
+        CANOPY,
+        np.concatenate(colors, axis=1).reshape(-1, 3),
+        np.concatenate(coords, axis=1),
+    )
+
+
+def understory(site, reach, total, density, leaf, grass):
+    """Curved rushes at the edge of clearings, close to the earth and at the stream.
+
+    The first two stations share a basal sheath. A single tapered point is
+    enough for the distal half, where the leaf flops over in the rain.
+    """
+    if not total:
+        return
+    limit = min(reach, 19.0)
+    roots = planting(site, limit, min(1120, round(total * 0.55)), 0.111, 0.185, 0.54)
+    border = [roots[:, (0, 2)]]
+    if c := site["course"]:
+        a = max(-limit, c["z"] - c["length"] * 0.49)
+        b = min(limit, c["z"] + c["length"] * 0.49)
+        if b > a:
+            z = np.random.uniform(a, b, min(round(total * 0.19), 435))
+            x, _, w = channel(c, z)
+            side = np.random.choice([-1, 1], len(z))
+            bank = x + side * (w + 0.067 + 0.809 * np.random.random(len(z)) ** 1.74)
+            border.append(np.column_stack((bank, z)))
+    x, z = np.concatenate(border, axis=0).T
+    pads, track, bank = clearances(site, x, z)
+    clear = (pads > 0.061) & (track > 0.117) & (bank > 0.072) & (np.abs(x) < limit)
+    x, z = x[clear], z[clear]
+    if not len(x):
+        return
+    # Roll and size change coherently within a tussock. The lower old
+    # leaves in the rosette are shorter and turn to a dull russet.
+    n = len(x)
+    blade_count = np.random.randint(max(4, round(12 * density)), max(10, round(23 * density)), n)
+    index = np.repeat(np.arange(n), blade_count)
+    k = len(index)
+    yaw = np.random.uniform(0, tau, k)
+    radial = coord(np.sin(yaw), 0, np.cos(yaw))
+    angle = yaw + np.random.uniform(-0.84, 0.84, k)
+    left = coord(np.cos(angle), 0, -np.sin(angle))
+    size = (0.17 + np.random.uniform(0.04, 0.278, n) * (0.79 + 0.21 * np.sin(x * 0.96 + z * 0.55)))[
+        index, None
+    ]
+    age = np.random.random((k, 1))
+    arch = (0.76 + 0.31 * np.random.random((k, 1))) * size
+    arch *= 1 - 0.41 * age
+    offset = radial * age * size * 0.26
+    bx = x[index] + offset[:, 0]
+    bz = z[index] + offset[:, 2]
+    base = coord(bx, elevation(site, bx, bz) - 0.037, bz)
+    bow = (0.11 + age * 0.93 + 0.231 * np.random.random((k, 1))) * size
+    drift = left * np.random.uniform(-0.243, 0.243, (k, 1)) * size
+    a = base + 0.434 * arch * Y + 0.093 * bow * radial
+    b = base + 0.832 * arch * Y + 0.48 * bow * radial + 0.32 * drift
+    point = base + (1.091 - 0.83 * age**1.94) * arch * Y + bow * radial + drift
+    edge = left * np.random.uniform(0.0028, 0.0097, (k, 1))
+    curl = edge * 0.56 + 0.0013 * np.cross(radial, left)
+    verts = np.stack((base - edge, base + edge, a - edge, a + edge, b - curl, b + curl, point), axis=1)
+    tris = (
+        np.array([[0, 1, 3], [0, 3, 2], [2, 3, 5], [2, 5, 4], [4, 5, 6]])[None]
+        + np.arange(k)[:, None, None] * 7
+    )
+    normal = unit(np.cross(left[:, None], np.stack([a - base, b - base, point - a, point - b], axis=1)))
+    normals = normal[:, [0, 0, 1, 1, 2, 2, 3]]
+    live = np.random.random((n, 1))
+    hues = (rgb(leaf) * live + rgb(grass) * (1 - live)) * np.random.uniform(0.62, 1.26, (n, 1))
+    color = hues[index] * np.random.uniform(0.77, 1.21, (k, 1))
+    brown = smooth(0.68, 1, age) * np.random.uniform(0.02, 1, (k, 1))
+    color = color + (rgb("a67c4f") - color) * brown
+    tinting = color[:, None] * np.array([0.32, 0.37, 0.681, 0.84, 1.02, 1.135, 1.315])[None, :, None]
+    uv = np.array([[0, 0], [1, 0], [0, 0.32], [1, 0.32], [0, 0.64], [1, 0.64], [0.5, 0.9]])
+    emit(verts, tris, normals, CANOPY, tinting.reshape(-1, 3), np.broadcast_to(uv, (k, 7, 2)))
+
+
+def bank_shingle(site, detail, mineral):
+    """Tiny wet chips in gullies beside the waterline, embedded along the bed slope."""
+    c = site["course"]
+    if not c:
+        return
+    k = min(367, round(c["length"] * 2.67 * detail))
+    z0 = c["z"] + c["length"] * np.random.uniform(-0.489, 0.489, k)
+    center, water, half = channel(c, z0)
+    x0 = center + np.random.choice([-1, 1], k) * (half + np.random.uniform(-0.163, 0.464, k))
+    x, z = np.repeat([x0, z0], 7, axis=1) + np.random.normal(0, 0.098, (2, k * 7))
+    pad, _, bank = clearances(site, x, z)
+    keep = (
+        (pad > 0)
+        & (np.abs(x) < site["extent"] - 0.21)
+        & (np.abs(z) < site["extent"] - 0.21)
+        & (bank > -0.234)
+    )
+    x, z = x[keep], z[keep]
+    if not len(x):
+        return
+    k = len(x)
+    y = elevation(site, x, z)
+    grad_x = (elevation(site, x + 0.04, z) - elevation(site, x - 0.04, z)) / 0.08
+    grad_z = (elevation(site, x, z + 0.04) - elevation(site, x, z - 0.04)) / 0.08
+    up = unit(coord(-grad_x, 1, -grad_z))
+    right = unit(np.cross(up, Z))
+    back = unit(np.cross(right, up))
+    radius = 0.019 + 0.079 * np.random.random((k, 1)) ** 2.39
+    angles = np.arange(6)[None] * tau / 6 + np.random.uniform(0, tau, (k, 1))
+    side = np.sin(angles) * np.random.uniform(0.71, 1.35, (k, 6))
+    run = np.cos(angles) * np.random.uniform(0.41, 1.04, (k, 6))
+    rim = right[:, None] * side[..., None] + back[:, None] * run[..., None]
+    origin = coord(x, y, z) - Y * 0.01
+    edges = origin[:, None] + radius[:, None] * (rim - up[:, None] * 0.16)
+    top = origin + radius * (up * np.random.uniform(0.39, 1.08, (k, 1)) + 0.23 * right)
+    bottom = origin - radius * 1.14 * up
+    verts = np.concatenate((edges, top[:, None], bottom[:, None]), axis=1)
+    normals = np.concatenate((unit(rim + 0.16 * up[:, None]), up[:, None], -up[:, None]), axis=1)
+    faces = np.array([[i, (i + 1) % 6, 6] for i in range(6)] + [[(i + 1) % 6, i, 7] for i in range(6)])
+    tris = faces[None] + np.arange(k)[:, None, None] * 8
+    shades = rgb(mineral) * np.random.uniform(0.39, 1.22, (k, 1))
+    shades[:, 0] *= np.random.uniform(0.84, 1.14, k)
+    emit(verts, tris, normals, SLATE, np.repeat(shades, 8, axis=0), verts[..., (0, 2)])
 
 
 def flora(leaf, bark, grass, trees, tufts, ferns, shrubs, density, reach, **site):
@@ -725,3 +1024,4 @@ def flora(leaf, bark, grass, trees, tufts, ferns, shrubs, density, reach, **site
         )
         ground_cover(site, reach, tufts, leaf, bark, grass)
     tree_line(site, reach, trees, leaf, bark)
+    understory(site, reach, tufts, density, leaf, grass)
