@@ -28,6 +28,7 @@ class Profile:
     reflect: bool = True
     gi: str = "hybrid"
     hdr: bool = False
+    instances: bool = False
 
     def __post_init__(self):
         if self.gi not in ("baked", "hybrid", "path"):
@@ -69,6 +70,8 @@ class Profile:
             "textures.py",
         ]
         files.extend(("placards.py", "generators/finishes.py"))
+        if self.instances:
+            files.append("instances.py")
         if p.materials:
             files.append("glb.py")
         if p.rig.actors or p.rig.plates:
@@ -251,13 +254,47 @@ class HazePass:
         self.c.blend_func = gl.ONE, gl.ONE
 
 
+@dataclass(frozen=True)
+class RasterDraw:
+    """One draw path for camera depth, rain shelter and colour."""
+
+    commands: gl.Buffer | None = None
+    count: int = 0
+
+    def __call__(self, program, name, vao):
+        if self.commands is None:
+            vao.render()
+        elif name == "@world":
+            program["useCopies"].value = True
+            vao.render_indirect(self.commands, count=self.count)
+        else:
+            program["useCopies"].value = False
+            vao.render()
+
+
 class Renderer:
     def __init__(self, project, profile=Profile(), ctx=None):
         self.p = project
         self.options = profile
         self.scene = project.scene
         self.own = ctx is None
+        self.layout = None
+        self.instance_report = None
+        if profile.instances:
+            from .instances import plan
+
+            layout = plan(project)
+            self.instance_report = layout.stats
+            if layout.stats["enabled"]:
+                self.layout = layout
         self.ctx = c = ctx or context()
+        if self.layout:
+            try:
+                self.layout.check_limits(c.info)
+            except ValueError:
+                if self.own:
+                    c.release()
+                raise
         self.gpu = c.info["GL_RENDERER"]
         self.grid = samples(profile.samples)
         self.items = []
@@ -268,11 +305,14 @@ class Renderer:
         )
         channels = len(self.scene.environment.circuits)
         for name in ["sky", "surface", "depth", "combine", "film"]:
+            vertex = shader(
+                "surface.vert" if name in ("surface", "depth") else "quad.vert",
+                channels=channels if name == "surface" else 0,
+            )
+            if self.layout and name in ("surface", "depth"):
+                vertex = vertex.replace("\n", "\n#define STATIC_COPIES\n", 1)
             sh = c.program(
-                vertex_shader=shader(
-                    "surface.vert" if name in ("surface", "depth") else "quad.vert",
-                    channels=channels if name == "surface" else 0,
-                ),
+                vertex_shader=vertex,
                 fragment_shader=shader(
                     name + ".frag",
                     medium_shadows=self.medium_shadows and name == "surface",
@@ -307,10 +347,22 @@ class Renderer:
         self.depth_mesh = {}
         self.deforming_buffers = {}
         for key, (owner, mesh) in transport.meshes.items():
-            vbo = c.buffer(mesh.v, dynamic=owner in transport.dynamic)
+            shared = owner == "@world" and self.layout is not None
+            attributes = []
+            if shared:
+                placement = c.buffer(self.layout.placements)
+                self.commands = c.buffer(self.layout.commands())
+                indices = c.buffer(np.arange(len(self.layout.placements), dtype=np.uint32))
+                self.items.extend([placement, self.commands, indices])
+                attributes.append((indices, "1u /i", "placementIndex"))
+                placement.bind_to_storage_buffer(8)
+                verts, faces, secondary = self.layout.arrays(project)
+            else:
+                verts, faces, secondary = mesh.v, mesh.f, mesh.auxiliary
+            vbo = c.buffer(verts, dynamic=owner in transport.dynamic)
             if owner in transport.dynamic:
                 self.deforming_buffers[owner] = vbo
-            ibo = c.buffer(mesh.f)
+            ibo = c.buffer(faces)
             if owner in project.rig.plates:
                 skin = transport.dynamic[owner]
                 skin.texture = c.texture(skin.player.source.size, 4, dtype="f2")
@@ -326,15 +378,15 @@ class Renderer:
                 self.items.extend([vbo, ibo, skin.texture, vao])
                 self.plate_draws[owner] = vao
                 continue
-            if mesh.auxiliary is not None:
-                aux = c.buffer(np.ascontiguousarray(mesh.auxiliary, dtype=np.float32))
+            if secondary is not None:
+                aux = c.buffer(np.ascontiguousarray(secondary, dtype=np.float32))
                 self.items.append(aux)
                 aux_binding = (aux, "3f", "secondaryCoords")
             else:
                 aux_binding = (vbo, "24x 3f 12x", "secondaryCoords")
             pre = c.vertex_array(
                 self.passes["depth"],
-                [(vbo, "3f 12x 2f 12x 1f", "position", "coords", "material"), aux_binding],
+                [(vbo, "3f 12x 2f 12x 1f", "position", "coords", "material"), aux_binding, *attributes],
                 ibo,
                 index_element_size=4,
             )
@@ -342,6 +394,8 @@ class Renderer:
             self.items.extend([vbo, ibo, pre])
             for artifact in sorted({transport.bakes[n] for n, m in project.draws.items() if m.key == key}):
                 lights = c.buffer(transport.lightmaps[artifact])
+                if shared:
+                    lights.bind_to_storage_buffer(9)
                 vao = c.vertex_array(
                     self.passes["surface"],
                     [
@@ -353,6 +407,7 @@ class Renderer:
                             *(f"band{i}" for i in range(channels)),
                         ),
                         aux_binding,
+                        *attributes,
                     ],
                     ibo,
                     index_element_size=4,
@@ -454,6 +509,7 @@ class Renderer:
             if n not in self.plate_draws
         ]
         self.indices = {n: i for i, n in enumerate(self.p.draws)}
+        self.draw_mesh = RasterDraw(self.commands, len(self.layout.runs)) if self.layout else RasterDraw()
         self.particles = None
         self.water = None
         if env.runoff:
@@ -519,7 +575,7 @@ class Renderer:
         world = np.eye(4)
         for _, name, pre, _ in self.draws:
             uniforms(depth, model=poses[name] if name != "@world" else world)
-            pre.render()
+            self.draw_mesh(depth, name, pre)
         self.target.use()
         c.enable_only(0)
         mip = math.log2(self.options.atlas * math.radians(cam.fov) / (h * math.tau))
@@ -557,7 +613,7 @@ class Renderer:
                 selfIndex=index,
                 capture=drive.state(t)["capture"] if drive else 0.0,
             )
-            vao.render()
+            self.draw_mesh(sh, name, vao)
         if self.diffusion:
             self.target.use()
             c.enable_only(gl.BLEND)

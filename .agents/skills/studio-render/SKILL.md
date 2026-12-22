@@ -55,6 +55,10 @@ Nutze zuerst `proxy PROJEKT --height 360 --out PROBE --json` oder `proxy product
 
 Für eine Modellreferenz ergänze `--guides` und wähle zwei feste Entfernungen in Metern mit `--near` und `--far`. Prüfe zuerst einen kurzen Ausschnitt, die Dateigröße und die spätere Verwendung der Tiefenrichtung. `guides` prüft die gesamte Ausgabe auf der CPU. `anchors` verwendet dieselbe Quelle, Ausrichtung, Cache und Profilparameter wie der beauftragte Film. `--cached-only` verhindert zusätzliche Renderarbeit. Alle Aufrufe und Datenformate stehen in `docs/Referenzpaket.md`.
 
+## Wiederholte Bauteile
+
+Bei vielen gleichen starren Modellen, etwa Bänken oder Schwellen, miss mit `compile PROJEKT --instances --json` zuerst die mögliche Ersparnis in `instances.saved_bytes`. Diese Zahl betrifft die statische Rastergeometrie. Falls `enabled` wahr ist, vergleiche ein Bild mit und ohne `--instances`. Kontrolliere Schatten, Gebrauchsspuren, Emission und feine Kanten. Verwende die gewählte Variante durchgehend von `anchors` bis `resume` und `review`. Weiteres in `docs/Instanzen.md`.
+
 ## Einzelbilder vor einem teuren Film
 
 Falls ein Abnahmeplan vorliegt, nutze `studio-review` und `docs/Abnahme.md`. `anchors --proof REGELN` zieht zusätzlich zu den Schnittgrenzen Bilder vor und bei jedem geforderten Wechsel sowie Proben aus den Messfenstern. Für `response` werden alle drei Bilder angefordert. Ergänze mit `--extra` die künstlerisch wichtigsten Zwischenbilder. Bei identischem Profil, Projekt, Rendercode und Cache kann `produce` die fertigen Quellbilder weiterverwenden. Ist HDR beauftragt, aktiviere `--hdr` bereits für die wiederzuverwendenden Bilder. Die Prüfkopien aus `anchors` sind SDR-PNGs. Ein reiner Kontrolllauf mit abweichender Auflösung oder Abtastung hat einen eigenen Cache-Schlüssel.

@@ -1,5 +1,16 @@
 #version 430
 invariant gl_Position;
+#ifdef STATIC_COPIES
+#ifndef CIRCUITS
+#define CIRCUITS 0
+#endif
+// GI stays in the expanded world's vertex order. Preserve a different
+// irradiance (and switchable emission) for every occurrence of the mesh.
+layout(std430,binding=8) readonly buffer Placements { dmat4 placement[]; };
+layout(std430,binding=9) readonly buffer Baked { vec4 worldLight[]; };
+in uint placementIndex;
+uniform bool useCopies;
+#endif
 uniform mat4 viewProjection, model;
 uniform float fieldTime;
 uniform vec3 airFlow;
@@ -29,6 +40,20 @@ out float opacity;
 flat out int kind;
 void main(){
     p=(model*vec4(position,1)).xyz;
+    n=mat3(model)*normal;
+    vec3 surfacePoint=position;
+#ifdef STATIC_COPIES
+    int base=-1;
+    if(useCopies){
+        dmat4 m=placement[placementIndex];
+        // Match the CPU's double-precision transform before casting to the
+        // float mesh. The packed offset in m[3][3] affects only w.
+        p=vec3((m*dvec4(position,1.)).xyz);
+        n=vec3(dmat3(m)*dvec3(normal));
+        surfacePoint=p;
+        base=(int(m[3][3])+gl_VertexID)*(CIRCUITS+1);
+    }
+#endif
     // The depth and colour passes share this vertex path. Root vertices
     // (v=0) are exactly fixed. Gusts travel across the site in world space.
     if(int(material+.5)==201 && dot(airFlow.xy,airFlow.xy)>.0001){
@@ -43,15 +68,25 @@ void main(){
         p.y-=abs(x)*(.21+.11*gust);
     }
     gl_Position=viewProjection*vec4(p,1.);
-    n=mat3(model)*normal;
-    localPoint=material>=160.?secondaryCoords:position;
+    localPoint=material>=160.?secondaryCoords:surfacePoint;
     tint=color;
     uv=coords;
     aoUV=secondaryCoords.xy;
     opacity=secondaryCoords.z;
     kind=int(material+.5);
-    gi=irradiance;
     luminosity=1.;
+#ifdef STATIC_COPIES
+    if(base>=0){
+        gi=worldLight[base];
+#if CIRCUITS > 0
+        float circuit=worldLight[base+1].w;
+        if(circuit>.5)luminosity=powerLevels[int(circuit)-1];
+        for(int i=0;i<CIRCUITS;i++)gi.rgb+=worldLight[base+1+i].rgb*powerLevels[i];
+#endif
+    }else
+#endif
+    {
+    gi=irradiance;
 #if CIRCUITS > 0
     if(band0.w>.5)luminosity=powerLevels[int(band0.w)-1];
     gi.rgb+=band0.rgb*powerLevels.x;
@@ -65,5 +100,6 @@ void main(){
 #if CIRCUITS > 3
     gi.rgb+=band3.rgb*powerLevels.w;
 #endif
+    }
     if(kind==6 || kind==16)gl_Position.z-=.00000031*gl_Position.w;
 }

@@ -154,6 +154,7 @@ Das ursprüngliche Projekt unter `projects/orbital` ist absichtlich auch ein gew
 | Aufnahme, Tiefenrelief, Gelenke und Gesichtsausdruck | [Figuren und Eingabedaten](docs/Figuren.md) |
 | Szene, Kamera, Zeit, Anker, GLB und JSON | [Datenverträge](docs/Vertraege.md) |
 | Aufnahme, GI, HDR, Renderprofile und Caches | [Renderer](docs/Renderer.md) |
+| Speicher für wiederkehrende Bauteile messen und im Film teilen | [Instanzen](docs/Instanzen.md) |
 | CoreSlopper, lokale Komponenten, Timing, QA | [CoreSlopper](docs/CoreSlopper.md) |
 | Architektur, Tests, Ausbaustufen und Charaktere | [Entwicklung](docs/Entwicklung.md) |
 | Bildquellen, Bearbeitungen und Nachweise | [Quellen](docs/Quellen.md) |

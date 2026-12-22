@@ -145,6 +145,7 @@ class RainPass:
             uniforms(self.program, contactHz=float(self.spray.hz))
         r.items.extend([self.roof, self.map, self.program, self.vao])
         self.draws = [(n, v) for _, n, v, _ in r.draws]
+        self.draw_mesh = r.draw_mesh
         self.target = r.target
         self.surface = r.passes["surface"]
         self.depth = r.passes["depth"]
@@ -207,9 +208,9 @@ class RainPass:
             self.ctx.enable_only(gl.DEPTH_TEST)
             self.ctx.depth_func = "<"
             uniforms(self.depth, viewProjection=self.proj)
-            for (_, v), matrix in zip(self.draws, parts):
+            for (name, v), matrix in zip(self.draws, parts):
                 uniforms(self.depth, model=matrix)
-                v.render()
+                self.draw_mesh(self.depth, name, v)
             for (pane, _), matrix in zip(self.panes, parts[len(self.draws) :], strict=True):
                 uniforms(
                     self.glass, model=matrix, extent=tuple(a * 0.5 for a in pane.size), corner=pane.corner

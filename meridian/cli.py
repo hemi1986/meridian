@@ -411,6 +411,12 @@ def parser():
             )
         if k == "bake":
             c.add_argument("--rays", type=int, default=128)
+        if k in RENDER or k in ("compile", "produce", "anchors"):
+            c.add_argument(
+                "--instances",
+                action="store_true",
+                help="Share repeated static raster meshes. With compile, report buffer sizes on CPU.",
+            )
         if k in RENDER or k in ("produce", "anchors"):
             c.add_argument("--profile", choices=PRESETS.keys(), default="preview")
             c.add_argument("--height", type=int, help="even short edge in pixels")
@@ -471,6 +477,7 @@ def profile(args):
         reflect=not args.no_reflections,
         gi=args.gi,
         hdr=getattr(args, "hdr", False),
+        instances=args.instances,
     )
 
 
@@ -526,7 +533,10 @@ def visual(p, a):
             else:
                 with publish(out) as tmp:
                     pic.save(tmp)
-        return dict(file=out, size=opts.size, frame=a.frame, linear=ext == ".exr")
+        result = dict(file=out, size=opts.size, frame=a.frame, linear=ext == ".exr")
+        if opts.instances:
+            result["instances"] = engine.instance_report
+        return result
     job = RenderJob(p, opts)
     ids = frame_list(p, getattr(a, "frames", None), getattr(a, "shots", None))
     if k in ("preview", "sheet") and not a.frames:
@@ -845,6 +855,10 @@ def execute(a):
         result = p.describe()
     elif k == "compile":
         result = p.manifest()
+        if a.instances:
+            from .instances import plan
+
+            result["instances"] = plan(p).stats
         scene = p.cache / "compiled" / (p.identity + ".scene.json")
         write_json(scene, p.scene)
         result["expanded"] = scene
