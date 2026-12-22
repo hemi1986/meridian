@@ -145,6 +145,7 @@ Das ursprüngliche Projekt unter `projects/orbital` ist absichtlich auch ein gew
 | --- | --- |
 | Ein neues Motiv, eine zweite Fassung, ein kompletter Durchlauf | [Ablauf](docs/Ablauf.md) |
 | Storyboard, Bodenvermessung, Farbproben, wiederkehrende Sets und Anschlüsse | [Szenenbau](docs/Szenenbau.md) |
+| Eigene Modelle über Begriffe im Storyboard auswählen und aufstellen | [Modellfundus](docs/Modellfundus.md) |
 | Dampf, Rauch, Staub, Funken und ihre Sichtprüfung | [Partikeleffekte](docs/Partikel.md) |
 | Wasserlauf, Ablaufkante, Trittspuren und Dunst | [Wasserwerk](docs/Wasserwerk.md) |
 | Mehrere Sets, automatischer Schnitt und beide Bildrichtungen in einem Auftrag | [Produktion](docs/Produktion.md) |

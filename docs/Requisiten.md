@@ -2,6 +2,8 @@
 
 Eine fertige Kanne bekommt zwei Anschlüsse. Die Kamera kann das Etikett anvisieren, ein Deckel sitzt am Hals. Bei der Aufnahme reichen die Dreiecke und die Namen der Anschlüsse. Der Agent kann sein Modell in einem getrennten Arbeitsordner entwickeln.
 
+Mit einem getakteten Storyboard kann die Entwicklungsversion die passende Requisite aus einem [lokalen Modellfundus](Modellfundus.md) auswählen und platzieren. Die folgenden Beispiele zeigen dir auch die manuelle Einrichtung.
+
 ### Die richtige Übergabe wählen
 
 | Ausgangsmaterial | Übergabe |

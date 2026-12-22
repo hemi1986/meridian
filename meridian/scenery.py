@@ -9,7 +9,7 @@ import math
 import random
 import re
 
-from .artdirection import STOCK, Request, Stock, matches, plain, seen
+from .artdirection import STOCK, Request, Stock, matches, plain, prop_targets, seen
 from .catalog import recipe
 from .generators import landscape, rural
 from .io import digest
@@ -172,6 +172,23 @@ def choose(analysis, guide):
         suggest(k, "storyboard")
     for k in analysis["observations"]:
         suggest(k, "observation")
+    for k in prop_targets(guide):
+        suggest(k, "camera")
+    for k in list(items):
+        if k not in guide.props:
+            continue
+        placement = guide.objects.get(k, Request())
+        if placement.pos is not None:
+            continue
+        host = placement.on or guide.props[k].on
+        if host in ("table", "drawers"):
+            if host in disabled:
+                raise ValueError(f"{k}: the {host} was excluded. Supply on or pos")
+            suggest(host, "support")
+        if setting == "valley" and host in ("floor", "table", "drawers", "room"):
+            if "house" in disabled:
+                raise ValueError(f"{k}: the house was excluded. Supply a position")
+            suggest("house", "support")
     if setting != "valley":
         for k in list(items):
             if k in STOCK and STOCK[k].support == "site" and k not in ("leaves", "houseglass"):
@@ -275,6 +292,7 @@ class Arrangement:
         self.palette, self.subjects = palette, subjects
         self.condition = analysis["condition"]
         self.reason = choose(analysis, guide)
+        self.props = {}
         self.dimensions = {}
         for record in observations:
             for m in record["measurements"]:
@@ -302,6 +320,12 @@ class Arrangement:
     def item(self, key):
         opt = self.guide.objects.get(key, Request())
         kind = opt.kind or key
+        if key in self.props:
+            data = self.props[key]
+            stock = Stock(
+                "", data["asset"], support=self.guide.props[key].on, preset=tuple(data["params"].items())
+            )
+            return opt, kind, stock
         if opt.asset:
             stock = Stock("", opt.asset)
         else:
@@ -322,6 +346,8 @@ class Arrangement:
         channels = unpack_channels(stock.colors)
         hints = mentioned_modifiers(kind, self.analysis["modifiers"].get(kind, []))
         refs = set(self.subjects.get(kind, [])) | set(self.subjects.get(key, []))
+        if key in self.props:
+            refs.add(self.props[key]["id"])
         for field, role in channels.items():
             color = self.palette[role]
             params[field] = color["color"]
@@ -347,7 +373,9 @@ class Arrangement:
             params[color_field] = opt.color
         if opt.wear is not None:
             params["wear"] = opt.wear
-        for name, value in self.dimensions.get(key, {}).items():
+        # A supplied GLB is uniformly scaled when it is measured and bound.
+        measured = {} if key in self.props else self.dimensions.get(key, {})
+        for name, value in measured.items():
             if name not in fields or fields[name].annotation is not float:
                 raise ValueError(f"{key}.{name}: expected a metric float parameter on {stock.asset}")
             params[name] = value
@@ -358,6 +386,8 @@ class Arrangement:
         validated = q.schema.model_validate(params)
         self.specs[key] = validated
         self.items[key] = dict(id=key, asset=stock.asset, params=params, refs=sorted(refs))
+        if key in self.props and self.guide.props[key].finish_map:
+            self.items[key]["finish_map"] = self.guide.props[key].finish_map
         self.audit[key] = dict(
             kind=kind,
             asset=stock.asset,
@@ -369,6 +399,8 @@ class Arrangement:
             dimensions=self.dimensions.get(key, {}),
             params=params,
         )
+        if key in self.props:
+            self.audit[key].update(mesh=self.props[key]["id"], finish_map=self.guide.props[key].finish_map)
         return opt, validated
 
     def put(self, key, pos=(0, 0, 0), *, yaw=0, defaults=None, source=None):
@@ -708,7 +740,13 @@ class Arrangement:
             if kind == "fern" and self.setting == "glasshouse":
                 how_many = {"bare": 1, "sparse": 4, "normal": 9, "rich": 17}[self.guide.density]
             if kind == "drawers" and self.setting == "archive" and self.guide.density != "bare":
-                how_many = 2
+                # A surface with a prop needs an unambiguous owner.
+                hosts_prop = any(
+                    (self.guide.objects.get(name, Request()).on or self.guide.props[name].on) == key
+                    and self.guide.objects.get(name, Request()).pos is None
+                    for name in self.props
+                )
+                how_many = 1 if hosts_prop else 2
             count = self.observed_count(key, how_many)
             if opt.kind and opt.count is None:
                 count = 1

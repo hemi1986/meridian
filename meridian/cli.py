@@ -114,7 +114,10 @@ def parser():
         help="CPU prints of up to 20 staged shots, 96–720 px high. Set 0 to skip",
     )
     c.add_argument("--cache", type=Path, help="Reusable local mesh and acceleration cache for staging")
-    cmd("design-library", "List the design vocabulary, stock recipes and suggested supports.")
+    c = cmd("design-library", "List the design vocabulary, stock recipes and suggested supports.")
+    c.add_argument(
+        "--guide", type=Path, help="Inspect every declared local prop on CPU, without copying files"
+    )
     c = cmd(
         "blockout",
         "Measure a first 3D set from the edges and one vertical scale in a registered photograph.",
@@ -639,7 +642,7 @@ def execute(a):
     if k == "design-library":
         from .artdirection import library
 
-        return library()
+        return library(a.guide)
     if k == "design":
         from .design import design
 

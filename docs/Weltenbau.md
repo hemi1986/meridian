@@ -22,6 +22,10 @@ Starte im Studio-Ordner nach [der Einrichtung](../README.md). Der [Beispieltext]
 3. Verwende pro Versuch einen neuen Ausgabeordner. `--draft-only` stoppt beim Entwurf. `--preview-height 0` überspringt die CPU-Bilder. Im vollständigen Lauf entstehen `venue.yaml` für den Ort, `board.yaml` für den Dreh, `guide.yaml` für die Vorgaben und `design.json` für die Entscheidungen. `shoot/production.yaml` steuert die Ausgabe.
 4. Prüfe den Rückgabecode, `ok`, alle Hinweise in `review` und jede Kamerafahrt. Prüfe auch das Verhältnis von Gegenständen zur Umgebung. Wenn der Katalog ein Motiv oder eine Handlung nicht abdeckt, ergänze den Bauplan mit [Baugruppen](Baugruppen.md) oder [eigenen Requisiten](Requisiten.md). Nutze den gleichen Ort für spätere Aufnahmen und prüfe die Identität mit `stage --match`.
 
+## Eigene Objekte auswählen
+
+Gib mit `props` in der Regie die Namen der Gegenstände, lokale Dateien, zulässige Nutzung und geeignete Auflagen an. `design-library --guide Regie.yaml --json` prüft den vollständigen [Modellfundus](Modellfundus.md). `design` wählt aus den positiven Hinweisen und den Vorgaben der Regie. Ein Objekt mit einem bestimmten Etikett lässt sich über einen Anker der gelieferten Datei anvisieren. Eine Bildmessung kann die Größe eines starren GLB-Modells bestimmen. Für die spätere Wiederholung enthält das erzeugte Set die verwendeten Modelle und deren Prüfsummen.
+
 ## Was ein Agent aus den Fotos übernehmen kann
 
 ```powershell

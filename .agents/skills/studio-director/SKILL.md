@@ -13,6 +13,8 @@ Arbeite im Studio-Stamm mit `studio.cmd` und `studio.py`. In PowerShell gelten d
 
 ## Von einer Geschichte zum neuen Schauplatz
 
+Gibt es bereits lokale starre Modelle, prüfe die passende Regie mit `design-library --guide Regie.yaml --json`. Lege für wiederkehrende Gegenstände unter `props` die Begriffe, den Pfad zur fertigen Datei, den Aufstellort und die Herkunft fest. Beachte [Modellfundus](../../../docs/Modellfundus.md). Für ein unbekanntes Objekt braucht der Agent einen Lieferanten oder eine Modellierung. Prüfe vor dem Dreh die tatsächlich gewählten IDs und Modellprüfsummen.
+
 Bei getaktetem Markdown und einem Bilderordner beginne mit `brief` nach `studio-references`. Öffne `Brief.html`, ordne jede Aufnahme einem konkreten Problem zu und fülle die Gerüste aus. Ein Agent entscheidet über Architektur, Bauweise und Kamera. Die wiederholbare Umsetzung von Maßen, Platzierung, Zeit und Tests gehört in die Dateien und den Code.
 
 Bei einer Architekturstudie mit passenden Fluchtlinien und einem bekannten oder schätzbaren Höhenmaß lohnt sich ein [begehbarer Rohbau](../../../docs/Rohbau.md) vor den Detailmodellen. `studio-references` erklärt die Markierungen.

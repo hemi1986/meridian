@@ -26,6 +26,10 @@ Verwende `brief`, wenn die Schnittzeiten feststehen. Überführe frei formuliert
 
 `--credits` ist optional und ordnet jedem Dateinamen eine Studienrolle, Herkunft, Nutzung und Quellenangabe zu. Prüfe `Brief.html` und die Fotos in Originalgröße. Die Farbstatistik beschreibt das sichtbare Bild einschließlich seiner Belichtung. Nutze eine geeignete Fläche für Materialfarbe und vermesse nur bekannte Ebenen. Weise den Inhalts-IDs in `brief.json` konkrete `refs` zu. Begründe unpassende Bilder in `board.yaml` unter `omit_studies`. Bearbeite `board.yaml` und `venue.yaml`, halte die Originale und `brief.json` unverändert. Bei einem neuen Timing oder Ersatzfoto erzeuge einen neuen Eingang. Beispiele für die Zuordnung stehen in `docs/LastStop.md`.
 
+## Lokale starre Modelle und Größen aus Fotos
+
+Verwende [Modellfundus](../../../docs/Modellfundus.md) für eigene starre GLB- oder MProp-Dateien in `design`. Trenne `observations[].subjects` einer Bildstudie von `props.<id>.mesh` mit eigenen Angaben zu Herkunft und Nutzungsrechten. Belege die Zuordnung zwischen Bild und Modell. Wenn du eine GLB-Größe aus dem Foto ableitest, wähle genau eine Achse und eine Referenzstrecke in vergleichbarer Tiefe. Lass `scale` weg und prüfe `measured_m`, `unscaled_m` und `size_m`. Native MProp-Dateien haben feste metrische Maße.
+
 ## Formuliere den Zweck vor der Suche
 
 1. Schreibe pro ungelöster Frage einen erkennbaren Bildtest. Beispielhaft kann eine Halterung in der Seitenansicht frei über den Flansch laufen, das Metall im Gegenlicht feine Kratzer zeigen oder der Planet über zwei Schnitte dieselbe Lichtrichtung halten.

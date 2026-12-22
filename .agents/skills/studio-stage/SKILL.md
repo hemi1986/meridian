@@ -7,6 +7,10 @@ description: "Build new reusable Meridian sets and a portable multi-shot product
 
 <!--STUDIO_ROOT-->
 
+Für einen gelieferten [Modellfundus](../../../docs/Modellfundus.md) gib je Gegenstand die Begriffe als kurze wörtliche Phrasen, `on`, optional `anchor` und `mesh` unter `props` an. Verwende für die Dateipfade den Ordner der Regie als Bezug. Prüfe mit `design-library --guide Regie.yaml --json` die Maße, Anschlüsse und Herkunft. Wenn der Katalog unbenutzte private Dateien enthält, wähle vor dem vollständigen Prüflauf eine projektbezogene Auswahl. `design` liest nur ausgewählte Modelle.
+
+Überprüfe nach `design` die erkannten Wörter unter `analysis.beats`, die IDs und Maße in `props` sowie Auflage und Anzahl unter `objects`. Kontrolliere die Bildausschnitte der Druckflächen und die tatsächlichen Ziele je Einstellung. Mehrere Kopien haben dreistellige Endnummern. Übernimm für eine identische Wiederholung `brief.json` und die erzeugte `guide.yaml` mit den gepinnten Modellen. Prüfe die Kameras in beiden Formaten.
+
 Für die automatische Erstausstattung verwende `design` nach [Weltenbau](../../../docs/Weltenbau.md). Arbeite mit dem gelieferten `brief.json` oder dem zeitlich gegliederten Markdown. Nutze `--guide` für Aufstellorte, Materialproben und Messstrecken. Behalte das erzeugte `venue.yaml` für Folgeszenen und prüfe die Identität mit `stage --match`.
 
 Lies `docs/Szenenbau.md` und ein Beispiel aus `fixtures/pump-story.yaml`. Verwende im Studio-Stamm `.\studio.cmd` oder in der Python-3.12-Umgebung `python studio.py`. Arbeite bei einer Planungsaufgabe ausschließlich mit den Schritten ohne Bildausgabe.

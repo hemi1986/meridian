@@ -6,7 +6,7 @@ const slots={wood:"Holz",plaster:"Putz",paper:"Papier",roof:"Dach",moss:"Moos",l
 const methods={region:"Ausschnitt",nearest:"Farbannäherung",guide:"Regievorgabe",default:"Grundton"};
 const modes={orbit:"Bogen",hold:"Stativ",approach:"Annäherung",depart:"Rückfahrt",cross:"Querfahrt",crane:"Hub"};
 const issues={no_subject_word:"Kein bekanntes Motiv erkannt. Ziel kontrollieren.",confirm_action:"Ablauf und Zeitpunkt der Bewegung prüfen.",performance_requires_asset:"Für eine Figur wird eine eigene Aufnahme oder ein Modell benötigt.",outside_setting:"Das Motiv passt nicht zum gewählten Ort.",unsupported_count:"Menge außerhalb des unterstützten Bereichs.",implicit_fallback:"Vorgeschlagenes Ziel prüfen."};
-const sourceLabels={storyboard:"Storyboard",context:"Ausstattung",guide:"Regie",setting:"Ort",observation:"Bildstudie",support:"Unterbau"};
+const sourceLabels={storyboard:"Storyboard",context:"Ausstattung",guide:"Regie",setting:"Ort",observation:"Bildstudie",support:"Unterbau",camera:"Kameraziel"};
 function add(tag, box, text, cls){
     const node=document.createElement(tag);
     if(text!=null)node.textContent=String(text);
@@ -186,6 +186,16 @@ for(const [name,rec] of Object.entries(plan.objects)){
     const row=add("summary",detail);
     for(const s of [name+(rec.count>1?" × "+rec.count:""),rec.asset,(sourceLabels[rec.source]||rec.source)+(rec.cues?" · "+rec.cues:""),rec.support]){
         add("span",row,s);
+    }
+    if(rec.mesh&&plan.props?.[name]){
+        const item=plan.props[name], role=roles[rec.mesh];
+        const dimensions=item.size_m.map(x=>fmt(x*100,2)).join(" × ");
+        add("p",detail,dimensions+" cm · "+fmt(item.triangles,0)+" Dreiecke");
+        if(item.anchors.length)add("p",detail,"Anker · "+item.anchors.join(" · "));
+        add("p",detail,role.credit+" · "+role.rights+" · "+role.use);
+        const link=add("a",detail,"Lokales Modell · "+rec.mesh+" ↗");
+        link.href=item.file;
+        link.download=item.file.split("/").pop();
     }
     if(rec.foundation){
         const {contacts,extended,deepest}=rec.foundation;

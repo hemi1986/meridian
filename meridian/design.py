@@ -10,6 +10,7 @@ from .catalog import recipe
 from .generators.landscape import channel
 from .io import PACKAGE, checksum, dumps, read, write, write_json, write_yaml
 from .palette import import_studies, palette
+from .prop_library import bind_props
 from .scenery import Arrangement
 from .staging import Storyboard, stage
 
@@ -113,6 +114,9 @@ def crossing(text):
 
 def subject(a, beat, text):
     order = [k for k in beat["words"] if k in a.items]
+    for prop in (k for k in order if k in a.props):
+        if all(o in (prop, a.audit[prop]["support"]) for o in order):
+            return prop
     if "shrine" in order and "gate" in order:
         return "shrine"
     if "house" in order and seen(text, "schiebetuer* tuer* doorway* inside* shoji* veranda*"):
@@ -158,7 +162,13 @@ def frame(a, beat, text, i):
         pitch_arc=12,
         iris_mm=5.8 if close else 7.3,
     )
-    if key == "house":
+    if key in a.props:
+        anchor = a.guide.props[key].anchor
+        if anchor:
+            lens.update(target=f"{who}:{anchor}")
+        if a.audit[key]["support"] in a.shelves:
+            lens.update(pitch=27, yaw=166 if "house" in a.rooms else 17, arc=38, pitch_arc=11)
+    elif key == "house":
         door = seen(text, "schiebetuer* tuer* schwelle* shoji* doorway* door* veranda*")
         if door and crossing(text):
             if a.specs[key].opening < 0.57:
@@ -241,14 +251,16 @@ def frame(a, beat, text, i):
             lens.update(radius=0.142, pitch=22.5, arc=19, pitch_arc=6, iris_mm=7.6, yaw=152)
     if override:
         edits = override.model_dump(exclude_none=True)
-        if "target" in edits and ":" not in edits["target"]:
-            edits["target"] = who
+        if "target" in edits:
+            _, sep, socket = edits["target"].partition(":")
+            edits["target"] = who + sep + socket
         if edits and "portrait" in lens and set(edits) & {"radius", "fill", "fov"}:
             del lens["portrait"]
         lens.update(edits)
     asset = recipe(a.items[key]["asset"])
     _, _, socket = lens["target"].partition(":")
-    if socket and socket not in asset.anchors(a.specs[key]):
+    available = a.props[key]["anchors"] if key in a.props else asset.anchors(a.specs[key])
+    if socket and socket not in available:
         raise ValueError(f"{beat['shot']}: missing anchor {lens['target']} on {a.items[key]['asset']}")
     return lens
 
@@ -260,6 +272,12 @@ def storyboard(a):
     for i, (beat, shot) in enumerate(zip(a.analysis["beats"], a.doc.shots, strict=True)):
         setup = frame(a, beat, shot.text, i)
         ids = {setup["target"].partition(":")[0], *beat["words"]}
+        for name in [*ids, *(v.partition(":")[0] for v in setup.get("must_see", []))]:
+            group, _, index = name.rpartition("-")
+            if name in a.props:
+                ids.add(name)
+            elif group in a.props and index.isdigit():
+                ids.add(group)
         refs = {r for k in ids if k in a.items for r in a.items[k]["refs"]}
         if not i:
             refs.update(unused)
@@ -284,16 +302,19 @@ def storyboard(a):
     )
 
 
-def compile_set(root, doc, roles, guide):
+def compile_set(root, doc, roles, guide, folder=None):
     analysis = describe(doc, source_file(root / "Storyboard.md"), guide)
     colors, observations, subjects = palette(root, doc, roles, guide)
     arrangement = Arrangement(doc, analysis, guide, colors, subjects, observations)
+    arrangement.props, portable = bind_props(
+        guide, arrangement.reason, analysis, folder, root, roles, arrangement.dimensions
+    )
     venue = arrangement.build()
     board = storyboard(arrangement)
     write_yaml(root / "venue.yaml", venue.model_dump(exclude_none=True, exclude_unset=True))
     write_yaml(root / "board.yaml", board.model_dump(exclude_none=True, exclude_unset=True))
     write_yaml(
-        root / "guide.yaml", dict(version=1, **guide.model_dump(exclude_unset=True, exclude={"version"}))
+        root / "guide.yaml", dict(version=1, **portable.model_dump(exclude_unset=True, exclude={"version"}))
     )
     return dict(
         version=1,
@@ -304,6 +325,7 @@ def compile_set(root, doc, roles, guide):
         palette=colors,
         observations=observations,
         objects=arrangement.audit,
+        **({"props": arrangement.props} if arrangement.props else {}),
         files={k: checksum(root / k) for k in ("venue.yaml", "board.yaml", "guide.yaml")},
         frames=doc.shots[-1].frames[1],
         fps=doc.fps,
@@ -346,12 +368,13 @@ def design(
         raise ValueError("use a preview height of 96–720 px or 0 to skip")
     if out.exists() or (cache and Path(cache).resolve().is_relative_to(out)):
         raise ValueError("use a new design folder separate from the cache")
-    guide = Guide.model_validate(read(Path(guide))) if guide else Guide()
+    guide_path = Path(guide).resolve() if guide else None
+    guide = Guide.model_validate(read(guide_path)) if guide_path else Guide()
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent, prefix=".design-") as tmp:
         root = Path(tmp) / "design"
         doc, roles = import_studies(path, root, images, credits, name, fps)
-        report = compile_set(root, doc, roles, guide)
+        report = compile_set(root, doc, roles, guide, guide_path.parent if guide_path else None)
         result = dict(
             ok=True,
             rendered=False,

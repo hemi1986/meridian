@@ -7,12 +7,15 @@ No input ever selects an executable, template, Python module or remote service.
 
 import re
 import unicodedata
+from collections import deque
 from dataclasses import dataclass
+from itertools import islice
 from typing import Annotated, Literal, get_args
 
 from pydantic import Field, model_validator
 
 from .layout import Pair, Zone
+from .prop_library import PropEntry
 from .spec import Anchor, Color, Name, Point, Record, Weather
 
 Unit = Annotated[float, Field(ge=0, le=1)]
@@ -132,7 +135,10 @@ STOCK = {
         "floor",
     ),
     "leaves": Stock(
-        "laub* blaett* blatt* ranks* ranke* leaf leaves vine*", "ground.leaves@1", ("leaf:moss",), "site"
+        "laub* blaetter blaettern blaetterhauf* blaetterdach* blaetterdeck* blatt* ranke* leaf leaves vine*",
+        "ground.leaves@1",
+        ("leaf:moss",),
+        "site",
     ),
     "houseglass": Stock(
         "gewaechsh* glash* treibha* orangerie* greenhouse* glasshouse* conservatory glass-roof glaskuppel* eisenbogen* eisenboegen*",
@@ -330,6 +336,7 @@ class Guide(Record):
     observations: list[Observation] = Field(default_factory=list, max_length=128)
     exclude: list[Name] = Field(default_factory=list, max_length=100)
     objects: dict[Name, Request] = Field(default_factory=dict, max_length=128)
+    props: dict[Name, PropEntry] = Field(default_factory=dict, max_length=128)
     shots: dict[Name, Framing] = Field(default_factory=dict, max_length=999)
     room: tuple[float, float, float] | None = None
     # Distinct locations may use the same setting. This string only salts the stable seed.
@@ -341,13 +348,20 @@ class Guide(Record):
             raise ValueError("room expects [width 6–36, depth 6–40, height 3.4–12] metres")
         if self.room and self.setting == "valley":
             raise ValueError("room dimensions apply to interiors")
-        if any(k not in STOCK for k in self.exclude):
-            raise ValueError("exclude accepts stock names. Inspect design-library")
+        if reserved := (STOCK.keys() | {"floor", "room", "hall"}) & self.props.keys():
+            raise ValueError(f"reserved prop names {sorted(reserved)}. Use new IDs")
+        prop_words(self.props)
+        if any(k not in STOCK and k not in self.props for k in self.exclude):
+            raise ValueError("exclude accepts stock names or guide props. Inspect design-library")
         for observation in self.observations:
             for m in observation.measurements:
                 if m.object in self.exclude:
                     raise ValueError(f"{m.object}: measured and excluded")
         for key, entry in self.objects.items():
+            if key in self.props and (
+                entry.asset or entry.kind or entry.params or entry.color or entry.wear is not None
+            ):
+                raise ValueError(f"{key}: set placement in objects and mesh options in props")
             if entry.kind and entry.kind not in STOCK:
                 raise ValueError(f"{key}: unknown kind {entry.kind}. Inspect design-library")
             if key in STOCK and (entry.asset or entry.kind and entry.kind != key):
@@ -359,8 +373,8 @@ class Guide(Record):
         return self
 
 
-def library():
-    return dict(
+def library(guide_path=None):
+    info = dict(
         settings=SETTINGS,
         slots=list(get_args(Slot)),
         objects={
@@ -370,6 +384,16 @@ def library():
             for k, p in STOCK.items()
         },
     )
+    if guide_path is not None:
+        from pathlib import Path
+
+        from .io import read
+        from .prop_library import library_props
+
+        path = Path(guide_path).resolve()
+        guide = Guide.model_validate(read(path))
+        info["props"] = library_props(guide, path.parent)
+    return info
 
 
 def plain(s):
@@ -418,15 +442,91 @@ def clauses(text):
         phrase = [*phrase[-4:], token]
 
 
-def mentions(text):
+def prop_words(props):
+    """Literal, normalized phrases. Clause breaks and negations cannot be aliases."""
+    lookup = {}
+    for key, prop in props.items():
+        for label in prop.words:
+            seq = tuple(words(label))
+            if (
+                not 1 <= len(seq) <= 5
+                or " ".join(seq) != " ".join(plain(label).split())
+                or len(list(clauses(label))) != len(seq)
+            ):
+                raise ValueError(f"{key}: use one to five literal words per alias, got {label!r}")
+            if seq in lookup:
+                raise ValueError(f"{key}: duplicate prop phrase {label!r} used by {lookup[seq]}")
+            lookup[seq] = key
+    return lookup
+
+
+def phrases(text, lookup):
+    """Prefer the longest supplied phrase without double-counting its stock nouns."""
+    if not lookup:
+        for context, word, minus in clauses(text):
+            yield context, word, minus, None
+        return
+    stream = clauses(text)
+    window = deque(islice(stream, 5))
+    while window:
+        context, word, minus = window[0]
+        seq = ()
+        selected, take = None, 1
+        for before, token, _ in window:
+            if seq and not before:  # sentence, conjunction or negation
+                break
+            seq += (token,)
+            if seq in lookup:
+                selected, word, take = lookup[seq], " ".join(seq), len(seq)
+        yield context, word, minus, selected
+        for _ in range(take):
+            window.popleft()
+        window.extend(islice(stream, take))
+
+
+def stock_words(word):
+    # A desk lamp is a lamp. Its shorter desk prefix is a support, not a
+    # second main subject. Equal-length matches keep catalog ordering.
+    best, choices = 0, []
+    for key, entry in STOCK.items():
+        for term in entry.words.split():
+            root = term.removesuffix("*")
+            if len(root) < best or not (word.startswith(root) if term.endswith("*") else word == term):
+                continue
+            if len(root) > best:
+                best = len(root)
+                choices.clear()
+            if key not in choices:
+                choices.append(key)
+    return choices
+
+
+def mentions(text, lookup=None):
     hits, negative, modifiers = {}, {}, {}
-    for context, word, minus in clauses(text):
-        options = [k for k, item in STOCK.items() if matches(word, item.words)]
+    for context, word, minus, prop in phrases(text, lookup):
+        options = [prop] if prop else stock_words(word)
         for k in options:
             (negative if minus else hits).setdefault(k, word)
             if not minus:
                 modifiers.setdefault(k, []).append(context[-3:])
     return hits, negative, modifiers
+
+
+def prop_targets(guide):
+    requested = {}
+    for shot in guide.shots.values():
+        for anchor in (shot.target, *(shot.must_see or [])):
+            if not anchor:
+                continue
+            key = anchor.partition(":")[0]
+            group, _, idx = key.rpartition("-")
+            if key not in guide.props and idx.isdigit():
+                key = group
+            if key in guide.props:
+                if key in guide.exclude:
+                    raise ValueError(f"{key}: targeted and excluded")
+                requested[key] = "camera"
+    return requested
 
 
 def location(text, explicit, hits):
@@ -523,21 +623,25 @@ def describe(doc, text, guide):
     # Exclude table header and time column. The parsed, verified beats carry the shot text.
     prose = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("|"))
     story = "\n".join([prose, *(b.text for b in doc.shots)])
-    found, negative, hints = mentions(story)
+    lookup = prop_words(guide.props)
+    found, negative, hints = mentions(story, lookup)
+    camera_props = prop_targets(guide)
     subjects = {}
     for obs in guide.observations:
         for subject in dict.fromkeys([*obs.subjects, *(m.object for m in obs.measurements)]):
-            if subject not in STOCK and subject not in guide.objects:
+            if subject not in STOCK and subject not in guide.objects and subject not in guide.props:
                 raise ValueError(f"{subject}: unknown observed subject. Define it in objects")
             subjects.setdefault(subject, []).append(obs.source)
-    cues = {**found, **subjects, **guide.objects}
+    cues = {**found, **subjects, **guide.objects, **camera_props}
     setting = location(story, guide.setting, cues)
     if guide.room and setting == "valley":
         raise ValueError("room dimensions apply to interiors")
     names = {f"shot-{i:03}" for i in range(1, len(doc.shots) + 1)}
     if extra := guide.shots.keys() - names:
         raise ValueError(f"unknown shots in guide {sorted(extra)}")
-    suppress = set(guide.exclude) | (negative.keys() - found.keys() - guide.objects.keys())
+    suppress = set(guide.exclude) | (
+        negative.keys() - found.keys() - guide.objects.keys() - camera_props.keys()
+    )
     for obs in guide.observations:
         for m in obs.measurements:
             if m.object in suppress:
@@ -545,7 +649,7 @@ def describe(doc, text, guide):
     rows, review = [], []
     for i, b in enumerate(doc.shots, 1):
         key = f"shot-{i:03}"
-        signals, omitted, _ = mentions(b.text)
+        signals, omitted, _ = mentions(b.text, lookup)
         if not signals and key not in guide.shots:
             review.append(dict(shot=key, issue="no_subject_word", text=b.text))
         if seen(b.text, "figur* mensch* person* woman man frau mann kind character*"):

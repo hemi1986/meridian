@@ -1,6 +1,6 @@
 """CPU contact prints of a staged rigid design, using its actual lenses and BVH.
 
-Single bounce, sampled sky, opaque surfaces. This is a scouting tool. It
+Single bounce, sampled sky, rigid surfaces. This is a scouting tool. It
 intentionally does not pretend to match the final optical or HDR passes.
 """
 
@@ -16,6 +16,7 @@ from .io import checksum
 from .light import accel, card_data
 from .project import Project
 from .scout import intersect
+from .studyprint import Imported, Markings
 from .weather import state
 
 FIELD = np.random.default_rng(952).uniform(-1, 1, (47, 47, 47))
@@ -73,6 +74,8 @@ class View:
         self.v = mesh.v
         keep = ~np.isin(self.v[mesh.f[:, 0], 11], [6, 16])
         self.faces = mesh.f[keep][order]
+        self.marks = Markings(mesh, mesh.f[~keep]) if not keep.all() else None
+        self.imported = Imported(mesh, self.faces, p.materials) if p.materials else None
         self.sun = unit(np.array(self.env.sun))
         self.light(0)
 
@@ -84,7 +87,25 @@ class View:
         self.sky = clock["skyColor"] * 1.12 + self.fill * 0.45
 
     def trace(self, origin, rays, info=None):
-        return intersect(origin, np.ascontiguousarray(rays), self.nodes, self.tris, info)
+        rays = np.ascontiguousarray(rays)
+        if self.imported is None or self.imported.cutouts is None:
+            return intersect(origin, rays, self.nodes, self.tris, info)
+        if info is None:
+            info = np.full((len(rays), 3), -1.0)
+        depth, normal = intersect(origin, rays, self.nodes, self.tris, info)
+        # A hole reveals the next actual surface. Accumulate distance from the
+        # original eye so fog, shadow ranges and depth comparisons still agree.
+        pending = self.imported.holes(info)
+        while len(pending):
+            eye = origin if len(origin) == 1 else origin[pending]
+            start = eye + rays[pending] * depth[pending, None]
+            extra = np.full((len(pending), 3), -1.0)
+            step, n = intersect(start, rays[pending], self.nodes, self.tris, extra)
+            depth[pending] += step
+            normal[pending] = n
+            info[pending] = extra
+            pending = pending[self.imported.holes(extra)]
+        return depth, normal
 
     def skylight(self, rays):
         return (0.77 + rays[:, 1:2] * 0.26) * self.sky + np.maximum(0, dot(rays, self.sun))[
@@ -125,7 +146,12 @@ class View:
         n[smooth < 0.19] = face[smooth < 0.19]
         kind = np.rint(attrs[:, 8]).astype(int)
         uv = attrs[:, 3:5]
-        base = grain(kind, p, uv, np.clip(attrs[:, 5:8], 0, 1) ** 2.2, pixel * t)
+        base = np.clip(attrs[:, 5:8], 0, 1) ** 2.2
+        if self.imported is not None:
+            self.imported.apply(kind, uv, base)
+        if self.marks is not None:
+            self.marks.paint(origins, rays, t, base)
+        base = grain(kind, p, uv, base, pixel * t)
         roots = p + face * 0.00057
         direct = np.zeros_like(roots)
         spec = np.zeros_like(roots)
@@ -239,6 +265,9 @@ def previews(root, cache, height, limit=20):
         first, stop = p.rig.spans[shot.id]
         f = (first + stop - 1) // 2
         path = folder / f"{shot.id}.jpg"
-        scene.picture(f, height, scale=2 if height <= 240 else 1).save(path, quality=94, subsampling=0)
+        # Sample fine lettering above display resolution in the small previews.
+        detailed = scene.marks is not None or scene.imported is not None
+        scale = 2 if height <= (360 if detailed else 240) else 1
+        scene.picture(f, height, scale=scale).save(path, quality=94, subsampling=0)
         captured.append(dict(shot=shot.id, frame=f, file=f"views/{path.name}", sha256=checksum(path)))
     return captured

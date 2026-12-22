@@ -65,6 +65,8 @@ CODE = (
     "fixtures/laststop/*.md",
     "fixtures/valley/*.yaml",
     "fixtures/valley/*.md",
+    "fixtures/fundus/Regie.yaml",
+    "fixtures/fundus/Storyboard.md",
     "fixtures/nordkai/studio/prefabs/*.yaml",
     "fixtures/studio/prefabs/*.yaml",
 )

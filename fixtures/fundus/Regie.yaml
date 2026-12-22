@@ -1,0 +1,28 @@
+version: 1
+setting: workshop
+seed: 8219
+density: sparse
+props:
+  north:
+    words: [North Öldose, North oil tin]
+    on: table
+    anchor: label
+    mesh:
+      file: Modelle/North.mprop
+      origin: authored
+      credit: "Meridian · tools.make_oiler · MIT"
+      rights: licensed
+      use: Die Dose auf der Werkbank mit dem Etikett zur Kamera.
+  magnet:
+    words: [Tonbandschachtel, tape box]
+    on: table
+    mesh:
+      file: Modelle/M26.glb
+      origin: authored
+      credit: "Meridian · tools.make_carton · MIT"
+      rights: licensed
+      use: Das Motiv der Schachtel in der dritten Einstellung lesbar halten.
+shots:
+  shot-001: {target: table, yaw: 5, pitch: 27}
+  shot-002: {mode: approach, yaw: 3, pitch: 10, radius: 0.09, travel: 0.19, iris_mm: 3}
+  shot-003: {mode: cross, pitch: 61, yaw: 8, radius: 0.148, travel: 0.146, iris_mm: 3.4}
