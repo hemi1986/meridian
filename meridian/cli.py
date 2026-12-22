@@ -89,16 +89,30 @@ def parser():
     c.add_argument("--credits", type=Path, help="Optional filename-to-study YAML")
     c.add_argument("--fps", type=int, default=24)
     c.add_argument("--id", default="production")
-    c = cmd("design", "Build an editable local set and camera plan from a timed storyboard and study photos.")
+    c = cmd(
+        "design", "Build an editable local set and camera plan from a timed storyboard and study photos."
+    )
+    c.add_argument(
+        "--cameras-from", type=Path, help="Reuse both cameras from stage.json and verify every frame"
+    )
     c.add_argument("source", type=Path, help="Timed Markdown table or verified brief.json")
     c.add_argument("--out", required=True, type=Path, help="New folder for the design and shoot")
-    c.add_argument("--images", type=Path, help="Directory of studies for Markdown (defaults to the same folder)")
+    c.add_argument(
+        "--images", type=Path, help="Directory of studies for Markdown (defaults to the same folder)"
+    )
     c.add_argument("--credits", type=Path, help="Study credits by original filename for Markdown")
     c.add_argument("--id", help="Production id for Markdown")
     c.add_argument("--fps", type=int, help="Frame rate for Markdown, defaults to 24")
     c.add_argument("--guide", type=Path, help="Optional observations and decisions, see schema design")
-    c.add_argument("--draft-only", action="store_true", help="Defer geometry packing and camera verification")
-    c.add_argument("--preview-height", type=int, default=216, help="CPU prints of up to 20 staged shots, 96–720 px high. Set 0 to skip")
+    c.add_argument(
+        "--draft-only", action="store_true", help="Defer geometry packing and camera verification"
+    )
+    c.add_argument(
+        "--preview-height",
+        type=int,
+        default=216,
+        help="CPU prints of up to 20 staged shots, 96–720 px high. Set 0 to skip",
+    )
     c.add_argument("--cache", type=Path, help="Reusable local mesh and acceleration cache for staging")
     cmd("design-library", "List the design vocabulary, stock recipes and suggested supports.")
     c = cmd(
@@ -128,6 +142,9 @@ def parser():
         "--plan-only", action="store_true", help="return the plan without writing a production"
     )
     c.add_argument("--match", type=Path, help="require recurring sets to match a prior stage.json")
+    c.add_argument(
+        "--cameras-from", type=Path, help="Reuse both cameras from stage.json and verify every frame"
+    )
     c.add_argument("--carry", action="store_true", help="start at the last storyboard poses in --match")
     c.add_argument("--cache", type=Path, help="optional shared CPU geometry cache")
     c = cmd("proof", "Measure story actions, object masks and final SDR image regions against a test plan.")
@@ -616,8 +633,19 @@ def execute(a):
     if k == "design":
         from .design import design
 
-        return design(a.source, a.out, images=a.images, credits=a.credits, name=a.id, fps=a.fps,
-                      guide=a.guide, draft_only=a.draft_only, cache=a.cache, preview_height=a.preview_height)
+        return design(
+            a.source,
+            a.out,
+            images=a.images,
+            credits=a.credits,
+            name=a.id,
+            fps=a.fps,
+            guide=a.guide,
+            draft_only=a.draft_only,
+            cache=a.cache,
+            preview_height=a.preview_height,
+            cameras_from=a.cameras_from,
+        )
     if k == "brief":
         from .briefing import prepare
 
@@ -626,7 +654,13 @@ def execute(a):
         from .staging import stage
 
         return stage(
-            a.storyboard, a.out, plan_only=a.plan_only, cache=a.cache, match=a.match, carry=a.carry
+            a.storyboard,
+            a.out,
+            plan_only=a.plan_only,
+            cache=a.cache,
+            match=a.match,
+            carry=a.carry,
+            cameras_from=a.cameras_from,
         )
     if k == "screen":
         from .screen import screen

@@ -158,6 +158,25 @@ class Scout:
             self.accels[mesh.key] = (nodes, tris[:, :, :3].astype(np.float64))
         return self.accels[mesh.key]
 
+    def occluder(self, name, frame, eye, ray, distance):
+        """Recover the source object for a failed landmark ray, only on demand."""
+        if name != "@world":
+            return name
+        poses = self.pose[frame]
+        point = eye + ray * distance
+        for key, mesh in self.p.nodes.items():
+            if key in self.p.draws:
+                continue
+            transform = poses[key]
+            local = (point - transform[:3, 3]) @ transform[:3, :3]
+            coords = mesh.v[:, :3]
+            if np.any(local < coords.min(axis=0) - 0.001) or np.any(local > coords.max(axis=0) + 0.001):
+                continue
+            hit = trace(self.tree(mesh), transform, eye, ray[None])[0]
+            if abs(hit - distance) < 0.001:
+                return key
+        return name
+
     def camera(self, lens, i):
         if i not in self.pose:
             self.pose[i] = self.p.rig.matrices(i)

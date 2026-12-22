@@ -337,8 +337,11 @@ def design(
     draft_only=False,
     cache=None,
     preview_height=216,
+    cameras_from=None,
 ):
     out = Path(out).resolve()
+    if draft_only and cameras_from is not None:
+        raise ValueError("--cameras-from needs geometry and camera checks. Remove --draft-only")
     if preview_height != 0 and not 96 <= preview_height <= 720:
         raise ValueError("use a preview height of 96–720 px or 0 to skip")
     if out.exists() or (cache and Path(cache).resolve().is_relative_to(out)):
@@ -367,7 +370,7 @@ def design(
         if not draft_only:
             work = cache or Path(tmp) / "cache"
             try:
-                trial = stage(root / "board.yaml", root / "shoot", cache=work)
+                trial = stage(root / "board.yaml", root / "shoot", cache=work, cameras_from=cameras_from)
             except ValueError as exc:
                 trial = dict(ok=False, message=str(exc))
             if trial["ok"]:
@@ -379,6 +382,10 @@ def design(
                     plan=out / "shoot" / "Plan.html",
                     **report["stage"],
                 )
+                if "cameras_from_sha256" in trial:
+                    result["cameras_from_sha256"] = report["cameras_from_sha256"] = trial[
+                        "cameras_from_sha256"
+                    ]
                 if preview_height:
                     from .studyview import previews
 

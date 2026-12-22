@@ -38,6 +38,16 @@ Gib unter `auto` einen existierenden Zielanker, einen einschließenden Radius in
 
 Bei `auto` berechnet der Compiler eine eigene Hochformatlinse. Überschreibe sie bei Bedarf mit einem separaten `portrait`-Move. Ein rotierender Anker dreht die Kamera mit. Nutze für einen festen Blick auf eine rotierende Spule den unbewegten Anschluss der Maschine.
 
+## Vergleich nach einer Änderung am Set
+
+Bei gleicher Fahrt und geändertem Material oder Modell verwende `design` oder `stage` mit `--cameras-from` und dem vorherigen `stage.json`. Behalte Bildrate, Ziele und Zeitplan bei. Für Berichte aus Meridian 0.6.0 muss der frühere Ordner `sets` neben dem Bericht liegen.
+
+```powershell
+.\studio.cmd stage board.yaml --cameras-from .work\vorher\stage.json --out .work\nachher --json
+```
+
+Prüfe `ok`, `cameras_from_sha256` und die `camera_sha256` beider Formate je Einstellung. Bei Verdeckung stehen im Kamerabericht unter `landscape.failure` oder `portrait.failure` das erste betroffene Setbild, der Pflichtpunkt, das Hindernis und die Trefferposition in Metern. Behebe die Ursache oder plane eine eigenständige Variante mit neuer Kamera. Vergleiche gerenderte Proben bei identischer Zeit, Qualität und Beleuchtung. Die Prüfung gilt für die ganzzahligen Bilder. [Weltenbau](../../../docs/Weltenbau.md) beschreibt den Ablauf.
+
 ## Manuelle Kamera
 
 Gib unter `camera.keys` mindestens Anfang und Ende mit `t` von 0 bis 1, `eye`, `aim` und vertikalem `fov` an. Über `eye_on` und `aim_on` können Auge und Ziel verschiedene Bezugssysteme verwenden. Standardfokus ist die Entfernung zum Ziel. Gib bei einer Schärfeverlagerung `focus_m` an jedem Key an. `iris_mm` ist der Eintrittspupillendurchmesser. Reduziere ihn bei zu starker Unschärfe. Setze `subject` für die Prüfung des projizierten Motivankers. Für Hochformat ist ein eigener Satz `portrait.keys` erforderlich.

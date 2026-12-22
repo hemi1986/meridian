@@ -13,6 +13,7 @@ from typing import Literal
 from pydantic import Field, TypeAdapter, model_validator
 
 from . import coverage, floorplan
+from .camera_match import compare_tracks, load_cameras
 from .detail import detail_objects, detail_report
 from .director import compose
 from .dressing import dress
@@ -456,7 +457,9 @@ def preflight(name, folder, board, venue, takes, schedule, tmp, cache, opening, 
     return p, plan, coverage.Brief(version=1, source="brief", takes=intents)
 
 
-def build_world(name, board, schedule, root, tmp, dest, cache, match, opening, inherited, rain_start=None):
+def build_world(
+    name, board, schedule, root, tmp, dest, cache, match, opening, inherited, rain_start=None, *, fixed=None
+):
     path = local(root, board.sets[name])
     venue = Venue.model_validate(read(path))
     takes = [t for t in board.shots if t.world == name]
@@ -468,13 +471,15 @@ def build_world(name, board, schedule, root, tmp, dest, cache, match, opening, i
         raise ValueError(
             f"{name}: physical set differs from --match. Check placement, assets, light and seed"
         )
-    selection = coverage.solve(p, brief, bounds=venue.camera_bounds())
+    selection = coverage.solve(p, brief, bounds=venue.camera_bounds(), fixed=fixed)
     if not selection["ok"]:
         return dict(ok=False, world=name, **{k: v for k, v in selection.items() if k != "ok"})
     checks = {key: spatial(p, tall) for key, tall in (("16x9", False), ("9x16", True))}
     for key, check in checks.items():
         if not check["ok"] or check["warnings"]:
             return dict(ok=False, world=name, format=key, check=check, message="Spatial check failed")
+    if fixed is not None:
+        compare_tracks(name, checks, fixed)
     diagram = dict(objects=floorplan.outlines(p), paths={}, geometry={}) if dest else {}
     for row, take, decision in zip(rows, selection["takes"], selection["report"], strict=True):
         row["lenses"] = {}
@@ -508,7 +513,7 @@ def build_world(name, board, schedule, root, tmp, dest, cache, match, opening, i
     return dict(ok=True, plan=plan, diagram=diagram)
 
 
-def stage(path, out=None, *, plan_only=False, cache=None, match=None, carry=False):
+def stage(path, out=None, *, plan_only=False, cache=None, match=None, carry=False, cameras_from=None):
     if (out is None) != plan_only:
         raise ValueError("choose either --plan-only or --out with a new directory")
     path = Path(path).resolve()
@@ -521,6 +526,9 @@ def stage(path, out=None, *, plan_only=False, cache=None, match=None, carry=Fals
     else:
         board = Storyboard.model_validate(document)
         timeline = board.timeline()
+    fixed, camera_source = {}, None
+    if cameras_from is not None:
+        fixed, camera_source = load_cameras(cameras_from, board, timeline)
     audio_hash = music.get("audio_sha256") if music else None
     if board.audio:
         track = local(path.parent, board.audio)
@@ -614,6 +622,8 @@ def stage(path, out=None, *, plan_only=False, cache=None, match=None, carry=Fals
         shots=timeline,
         matched=sorted(previous),
     )
+    if camera_source:
+        report["cameras_from_sha256"] = camera_source
     if music:
         report["music"] = music
     if track:
@@ -635,6 +645,7 @@ def stage(path, out=None, *, plan_only=False, cache=None, match=None, carry=Fals
                 openings.get(name, {}),
                 lights.get(name),
                 weather.get(name),
+                fixed=fixed.get(name),
             )
             if not result["ok"]:
                 return result
@@ -675,4 +686,5 @@ def stage(path, out=None, *, plan_only=False, cache=None, match=None, carry=Fals
         shots=len(timeline),
         sets=list(board.sets),
         matched=report["matched"],
+        **({"cameras_from_sha256": camera_source} if camera_source else {}),
     )

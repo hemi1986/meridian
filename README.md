@@ -29,6 +29,8 @@ Der neue Befehl `design` ist eine Vorschau für den [automatischen Szenenbau](do
 .\studio.cmd design fixtures/valley/Storyboard.md --id ame --out .work/bergdorf --json
 ```
 
+In der Entwicklungsversion prüft `design` die Hausfüße am Bachbett. Für [Vergleiche bei gleicher Kamera](docs/Weltenbau.md#varianten-mit-derselben-kamera-drehen) unterstützen `design` und `stage` den Schalter `--cameras-from` mit einem vorherigen `stage.json`.
+
 ## Nachtfahrt im Regen
 
 [LAST STOP](docs/LastStop.md) führt von einem [Storyboard](fixtures/laststop/Storyboard.md) und sieben Bildstudien zu einem zwölfsekündigen Film. Ein alter Pickup fährt im Regen an eine Tankstelle. Beim Ausfall der Reklame verschwindet das Rot aus der Pfütze. Der letzte Blick führt durch die Werkstatt nach draußen. Eine weitere Kamera besucht später denselben Ort.

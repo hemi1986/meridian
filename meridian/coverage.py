@@ -153,7 +153,7 @@ class Choice:
     stop: np.ndarray
 
 
-def survey(search, intent, portrait, bounds=None):
+def survey(search, intent, portrait, bounds=None, *, fixed=None):
     intent = intent.framing(portrait)
     aspect = 9 / 16 if portrait else 16 / 9
     haze = search.p.scene.environment.haze
@@ -171,23 +171,30 @@ def survey(search, intent, portrait, bounds=None):
             if key not in search.pose[search.start]:
                 raise ValueError(f"{intent.shot}: unknown screen-order anchor {key}")
 
+    failure = {}
+
+    def reject(frame, reason, **details):
+        if fixed is not None:
+            failure.update(frame=frame, reason=reason, **details)
+        return False
+
     def obeys(lens):
         for frame in range(search.start, search.stop):
             c = search.camera(lens, frame)
             if bounds is not None and (np.any(c.eye < bounds[0]) or np.any(c.eye > bounds[1])):
-                return False
+                return reject(frame, "bounds")
             poses = search.pose[frame]
             if limit is not None:
                 target = poses[intent.target]
                 offset = c.eye - target[:3, 3]
                 if offset @ target[:3, 2] < limit * np.linalg.norm(offset):
-                    return False
+                    return reject(frame, "front_deg", target=intent.target)
             if intent.must_see:
                 points = [poses[k][:3, 3] for k in intent.must_see]
-                for point in points:
+                for key, point in zip(intent.must_see, points, strict=True):
                     u, v, depth = c.project(point, aspect)
                     if depth <= 0.079 or min(u, v, 1 - u, 1 - v) < intent.safe_margin:
-                        return False
+                        return reject(frame, "safe_margin", target=key)
                 # The body can remain visible even as the one moving detail disappears.
                 # Test landmarks against the full geometry, including the subject itself.
                 rays = np.array(points) - c.eye
@@ -195,23 +202,45 @@ def survey(search, intent, portrait, bounds=None):
                 rays /= distances[:, None]
                 search.pose_trees(frame)
                 for name, tree in search.blockers.items():
-                    if np.any(trace(tree, poses.get(name), c.eye, rays) + 0.0003 < distances):
-                        return False
+                    hit = trace(tree, poses.get(name), c.eye, rays)
+                    mask = hit + 0.0003 < distances
+                    if np.any(mask):
+                        if fixed is None:
+                            return False
+                        i = int(np.argmax(mask))
+                        return reject(
+                            frame,
+                            "occluded",
+                            target=intent.must_see[i],
+                            blocker=search.occluder(name, frame, c.eye, rays[i], hit[i]),
+                            point_m=(c.eye + rays[i] * hit[i]).round(6).tolist(),
+                        )
                 if (search.p.rig.fx or haze) and intent.min_transmission:
-                    if min(transmittance(cloud(frame), c.eye, points, haze)) < intent.min_transmission:
-                        return False
+                    transmission = transmittance(cloud(frame), c.eye, points, haze)
+                    if min(transmission) < intent.min_transmission:
+                        return reject(
+                            frame, "min_transmission", target=intent.must_see[int(np.argmin(transmission))]
+                        )
             x, y, z = c.project(poses[intent.target][:3, 3], aspect)
             if z <= 0.079 or min(x, 1 - x, y, 1 - y) < 0.01:
-                return False
+                return reject(frame, "outside", target=intent.target)
             if intent.left_of:
                 u, v = (c.project(poses[k][:3, 3], aspect) for k in intent.left_of)
                 if min(u[2], v[2]) <= 0.079 or u[0] + 0.01 > v[0]:
-                    return False
+                    return reject(frame, "left_of")
         return True
 
-    result = search.search(
-        intent.motion(search), intent.arc, portrait, limit=5, accepts=obeys, pitch_arc=intent.pitch_arc
-    )
+    if fixed is not None:
+        # Keep the old lens, including subject-relative bias and focus.
+        # All new framing constraints and clearance tests still apply.
+        result = search.search(fixed.move, 0, portrait, limit=1, accepts=obeys, pitch_arc=0)
+        result["expected_camera_sha256"] = fixed.track
+        if not result["ranked"]:
+            result["failure"] = failure or dict(reason=next(iter(result["rejected"]), "unavailable"))
+    else:
+        result = search.search(
+            intent.motion(search), intent.arc, portrait, limit=5, accepts=obeys, pitch_arc=intent.pitch_arc
+        )
     items = []
     for quality in result["ranked"]:
         lens = Lens(compose(Move.model_validate(quality["auto"]), portrait), search.p.rig, search.shot)
@@ -268,14 +297,15 @@ def best_path(groups, subjects):
     return list(reversed(chosen))
 
 
-def solve(p, brief, *, bounds=None):
+def solve(p, brief, *, bounds=None, fixed=None):
     groups, subjects, reports = [], [], []
     trees = {}
     for t in brief.takes:
         log(f"{t.shot} · {t.target} · {t.mode}")
         search = Scout(p, t.shot, t.target, t.include, trees=trees)
-        wide, a = survey(search, t, False, bounds)
-        tall, b = survey(search, t, True, bounds)
+        locks = fixed[t.shot] if fixed is not None else (None, None)
+        wide, a = survey(search, t, False, bounds, fixed=locks[0])
+        tall, b = survey(search, t, True, bounds, fixed=locks[1])
         groups.append(list(product(a, b)))
         subjects.append(set(search.targets))
         reports.append(
@@ -287,7 +317,11 @@ def solve(p, brief, *, bounds=None):
             ok=False,
             blocked=blocked,
             report=reports,
-            message="No feasible camera pair. Inspect obstruction, bounds, front_deg, must_see, left_of, radius and arc.",
+            message=(
+                "A camera from --cameras-from is blocked. Inspect the rejected checks or allow a new search."
+                if fixed is not None
+                else "No feasible camera pair. Inspect obstruction, bounds, front_deg, must_see, left_of, radius and arc."
+            ),
         )
     ranks = best_path(groups, subjects)
     shots = p.scene.model_dump()

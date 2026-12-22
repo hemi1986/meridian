@@ -34,7 +34,20 @@ $("preview").textContent=plan.views.length?
 if(plan.failure||plan.analysis.review.length){
     $("review").hidden=false;
     add("b",$("review"),plan.failure?"Überarbeitung erforderlich":"Zur Sichtung");
-    if(plan.failure)add("p",$("review"),plan.failure.message);
+    if(plan.failure){
+        add("p",$("review"),plan.failure.message);
+        const explanations={bounds:"Kamera außerhalb des Sets",safe_margin:"Randabstand zu klein",front_deg:"Blickwinkel zu steil",min_transmission:"Sicht durch Dunst oder Partikel zu gering",outside:"Ziel außerhalb des Bildes",left_of:"Falsche Reihenfolge im Bild",obscured_or_small:"Ziel zu klein oder verdeckt",travel_or_clearance:"Weg oder Abstand problematisch",focus_behind_camera:"Schärfepunkt hinter der Kamera"};
+        for(const entry of plan.failure.report||[]){
+            for(const [field,format] of [["landscape","Querformat"],["portrait","Hochformat"]]){
+                const f=entry[field]?.failure;
+                if(!f)continue;
+                const at=f.frame==null?"":" · Setbild "+f.frame;
+                const detail=f.reason==="occluded"?f.blocker+" verdeckt "+f.target:
+                    [explanations[f.reason]||f.reason,f.target].filter(Boolean).join(" · ");
+                add("p",$("review"),entry.shot+" · "+format+at+" · "+detail);
+            }
+        }
+    }
     for(const entry of plan.analysis.review){
         add("p",$("review"),[entry.shot,entry.subject,issues[entry.issue]||entry.issue,entry.text].filter(Boolean).join(" · "));
     }
@@ -174,6 +187,15 @@ for(const [name,rec] of Object.entries(plan.objects)){
     for(const s of [name+(rec.count>1?" × "+rec.count:""),rec.asset,(sourceLabels[rec.source]||rec.source)+(rec.cues?" · "+rec.cues:""),rec.support]){
         add("span",row,s);
     }
+    if(rec.foundation){
+        const {contacts,extended,deepest}=rec.foundation;
+        const text=contacts+" Auflagepunkte geprüft"+(extended?" · "+extended+" verlängert · bis "+fmt(deepest,3)+" m":"");
+        add("p",detail,text);
+    }
+    if(rec.plot_shift){
+        const [x,z]=rec.plot_shift;
+        add("p",detail,"Terrasse verschoben · X "+fmt(x,3)+" m · Z "+fmt(z,3)+" m");
+    }
     add("pre",detail,JSON.stringify(rec,null,2));
 }
 $("filter").oninput=()=>{
@@ -186,3 +208,8 @@ for(const [path,name] of [["Storyboard.md","Storyboard"],["Brief.html","Auftrag"
     add("a",$("links"),name+" ↗").href=path;
 }
 $("signature").textContent="Seed "+plan.seed+(plan.stage?"   /   "+fmt(plan.stage.triangles,0)+" Dreiecke   /   "+plan.stage.signature:"");
+if(plan.staged&&plan.cameras_from_sha256){
+    $("context").textContent=settings[plan.setting]+"   /   Gleiche Kamerafahrten in beiden Formaten";
+    $("preview").textContent+=" Für alle "+fmt(plan.frames,0)+" Bilder stimmen Kameraposition, Ausrichtung, Bildwinkel, Schärfe und Belichtung mit der Vorlage überein.";
+    add("a",$("links"),"Kameraprüfung ↗").href="shoot/stage.json";
+}

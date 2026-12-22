@@ -46,6 +46,29 @@ Die Koordinaten beziehen sich auf das aufrecht angezeigte Bild. Links oben ist `
 
 Für eine Messung markierst du eine Strecke bekannter Länge (`baseline`, `baseline_m`) und eine zweite Strecke (`span`) möglichst in derselben Bildebene. Beschreibe in `assumption`, wie du den Maßstab bestimmt hast. Starke Perspektive verfälscht das Verhältnis. Für eine genauere Rekonstruktion gibt es [camera-fit](Kameraprobe.md) und [blockout](Rohbau.md).
 
+## Gelände und Auflager
+
+Für `valley` setzt das Studio die Häuser auf Terrassen. Automatisch ergänzte Häuser können seitlich ausweichen, wenn eine andere Terrasse ihren Platz benötigt. Das erste Haus und von dir angegebene Standorte bleiben stehen. Bei eigenen `ground.params.pads` bestimmst du die Terrassen selbst. Kontrolliere die Ränder besonders bei schräg stehenden Gebäuden. Zu kleine Grundstücke und ein durch den Fußboden ragender Hang können den Entwurf sperren.
+
+Nach dem Aushub des Bachbetts misst `design` die Bodenhöhe an jedem Pfosten und am Trittstein. Es verwendet die Dreiecke des fertigen Bodengitters einschließlich der Wege. Ragt eine Veranda über die Böschung, entstehen längere Holzstützen mit Streben. `Design.html` zeigt die Ergebnisse im Inventar. In `design.json` stehen je Haus unter `foundation` die Anzahl der geprüften Punkte, die Zahl der verlängerten Auflager und die größte Verlängerung in Metern. `plot_shift` beschreibt eine automatische Verschiebung in X und Z.
+
+Passe Standort, Hausgröße und Bachlauf im Entwurf an und führe `design` erneut aus. Wenn du das abgeleitete `venue.yaml` direkt änderst, bleiben die dort gespeicherten Werte für `footings` erhalten. Diese Liste enthält für jede Pfostenreihe von links nach rechts die Verlängerung vorne, an der Schwelle und hinten, zum Schluss die des Trittsteins. Die Prüfung deckt diese Punkte ab. Ein freier Weg von der Brücke zur Haustür und die Ränder der Dacheindeckung brauchen weiterhin eine Sichtkontrolle.
+
+## Varianten mit derselben Kamera drehen
+
+Verwende für einen Materialvergleich die Kamera des ersten Aufbaus. Das folgende Beispiel setzt den Versuch aus dem ersten Abschnitt voraus. Speichere eine Kopie von `guide.yaml` unter `.work/holz.yaml` und ergänze dort für eine wärmere Probe `palette: {wood: "956444"}`.
+
+```powershell
+.\studio.cmd design .work/bergdorf/brief.json --guide .work/holz.yaml --cameras-from .work/bergdorf/shoot/stage.json --out .work/holz --json
+.\studio.cmd stage .work/holz/board.yaml --cameras-from .work/bergdorf/shoot/stage.json --plan-only --json
+```
+
+`--cameras-from` übernimmt die Kameraparameter beider Formate aus `stage.json`. Bildrate, Setnamen, Ziele, Reihenfolge und Bildintervalle müssen gleich bleiben. Die übernommenen Fahrten haben Vorrang vor neuen Kameraempfehlungen. Meridian prüft Sichtbedingungen und Freiraum am geänderten Set erneut. Für jede Einstellung vergleicht es die tatsächlich berechneten Kamerapositionen, Blickziele, Ausrichtungen, Bildwinkel, Schärfeabstände, Blenden und Belichtungswerte an jedem ganzen Bild. Zwischenbilder und gerenderte Pixel sind eigene Prüfaufgaben.
+
+Erst bei `ok: true` und passendem `cameras_from_sha256` ist der Vergleich gültig. Die einzelnen Prüfsummen stehen unter `sets.<Ort>.checks.<Format>.shots[].camera_sha256`. Bei einem älteren Bericht aus 0.6.0 muss der unveränderte Ordner `sets` neben `stage.json` liegen. Für neu erzeugte Berichte genügen die Kameraangaben und Prüfsummen in `stage.json`. Verwende für exakte Vergleiche dieselbe Rechenumgebung.
+
+Ein verschobener Zielanker kann bei identischen Einstellungen eine andere Aufnahme ergeben. In diesem Fall stoppt der Vergleich. Verdeckt eine neue Strebe einen Pflichtpunkt, nennt `design.json` unter `failure.report` die betroffene Kamera und bei einem Sichttreffer das erste betroffene Setbild, den Punkt und das Hindernis. Ändere das Objekt oder plane bewusst eine neue Fahrt ohne `--cameras-from`. Für die Identität des gesamten Ortes gibt es weiterhin `stage --match`. Ein Entwurf mit `--draft-only` hat keine Kameraprüfung.
+
 ## Grenzen der Vorschau
 
 Die Vorlagen decken Bergtal, Gewächshaus, Werkstatt, Pumpenraum, Archiv und Innenraum ab. Das Studio kann zusätzliche Motive anhand eines Fotos allein nicht frei modellieren. Die Bachoberfläche, Strömung und Schaumspuren werden prozedural erzeugt. Wasser flutet keine angrenzenden Räume. Das Gewitter verändert das Licht, ein verzweigter Blitz am Himmel ist separat zu inszenieren. Die vorberechnete indirekte Beleuchtung bleibt während der Windbewegung stabil.

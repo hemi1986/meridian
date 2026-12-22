@@ -1,6 +1,8 @@
 """Deterministic spatial and photometric checks. Semantic review remains an explicit step."""
 
+import hashlib
 import math
+import struct
 
 import numpy as np
 from numba import njit
@@ -97,6 +99,11 @@ def actor_clearance(body, points, first, radius=0.129):
             if hit >= 0:
                 return dist, i
     return radius, -1
+
+
+def camera_bytes(c):
+    """Stable frame record, including the resolved target, focus, aperture and exposure."""
+    return struct.pack("<16d", *c.eye, *c.aim, *c.ahead, *c.up, c.fov, c.focus, c.aperture, c.ev)
 
 
 def spatial(project, portrait=False, proximity=True):
@@ -216,9 +223,11 @@ def spatial(project, portrait=False, proximity=True):
         roll = []
         eye = []
         directions = []
+        track = hashlib.sha256()
         for frame in range(first, last):
             matrices = rig.matrices(frame)
             c = rig.camera(frame, portrait, matrices=matrices)
+            track.update(camera_bytes(c))
             for name, pl in rig.plates.items():
                 index = pl.index(frame)
                 if index is not None:
@@ -297,6 +306,7 @@ def spatial(project, portrait=False, proximity=True):
                 outside=outside,
                 plates=footage,
                 camera_m=round(float(distance.sum()), 3),
+                camera_sha256=track.hexdigest(),
                 max_m_per_frame=round(float(distance.max()), 3),
             )
         )
