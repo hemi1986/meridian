@@ -6,6 +6,8 @@ uniform bool hasPlanet;
 uniform float observer, longitude, axial, cloudBias;
 uniform sampler2D continents, weather, randomMap;
 uniform vec3 gradient;
+uniform vec3 airFlow;
+uniform float fieldTime,cloudCover;
 const float pi=3.14159265359;
 const float invPi=.31830988618;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
@@ -13,11 +15,21 @@ vec2 globe(vec3 n){
     n.xy=rot(axial)*n.xy;
     return vec2(.5+atan(n.x,n.z)*(.5*invPi)+longitude,.5-asin(clamp(n.y,-1.,1.))*invPi);
 }
+vec3 cloudSky(vec3 d){
+    if(cloudCover<=0.)return skyColor;
+    vec2 k=d.xz/(.25+max(.0,d.y))-.0019*fieldTime*airFlow.xy;
+    vec4 a=textureLod(randomMap,k*.089+.227,1.);
+    vec4 b=textureLod(randomMap,k*.283+a.xy*.093,1.38);
+    vec4 c=textureLod(randomMap,k*.63+b.xy*.094,1.72);
+    float v=.56*a.x+.27*b.x+.17*c.z;
+    float shade=.59+.71*smoothstep(.22,.74,v);
+    return skyColor*mix(1.,shade,cloudCover);
+}
 vec3 sky(vec3 d){
     float cosS=dot(d,sun);
     float disc=smoothstep(.999987,.999991,cosS);
     float veil=.000043/max(1.000012-cosS,.000012);
-    return skyColor+sunlight*(disc*960.+veil)+gradient*pow(.5+d.y*.5,2.);
+    return cloudSky(d)+sunlight*(disc*960.+veil)*(1.-cloudCover)+gradient*pow(.5+d.y*.5,2.);
 }
 vec3 atmosphere(vec3 rim,float density,float mu,float daylight){
     vec3 b=vec3(.148,.406,1.);
@@ -92,7 +104,7 @@ vec3 earth(vec3 ray,float lod){
     return .895*mix(lit,vec3(dot(lit,vec3(.2126,.7152,.0722))),.090);
 }
 vec3 reflectedSky(vec3 ray,float roughness){
-    if(!hasPlanet)return skyColor+gradient*pow(.5+ray.y*.5,2.)+fill*.45;
+    if(!hasPlanet)return cloudSky(ray)+gradient*pow(.5+ray.y*.5,2.)+fill*.45;
     float c=dot(ray,fillDir);
     float w=.003+.44*roughness*roughness;
     if(c<edge-w)return skyColor;

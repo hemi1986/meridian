@@ -16,6 +16,27 @@ Prüfe zuerst eine große Referenz derselben Oberfläche bei schrägem Lichteinf
 - Baue Fasen, offene Fugen, Anschlüsse, Griffe, Prägungen und alle Details, die die Silhouette oder den Schatten verändern, geometrisch. Halte Verschleiß und Kratzer im lokalen Koordinatensystem. Nutze das kleinste plausible Maß der Vorlage. Prüfe Schriftzeichen aus der finalen Kamera.
 - Nimm Vorlagen für eine Oberflächenstudie als `material` auf. `texture` ist dem equirektangulären Planetenpaar vorbehalten. Importiere eigene Oberflächenkarten in dieser Version eingebettet in ein GLB.
 
+## Vorhandene Flächen ausarbeiten
+
+1. Lies `docs/Formteile.md`. Erzeuge für die relevanten Varianten `catalog --assets "layby.pump@1,layby.pump@2,kit.punch@1" --out .work/teile --json`. Lies `finish_slots` der tatsächlich gebauten Variante aus `compile`. Entscheide die Werkstoffart anhand der Referenzen. Helle Farbe allein sagt wenig über Metall, Kunststoff oder Lack.
+2. Nutze `detail: {geometry: false}` im Set für einen reinen Materialdurchlauf. `detail: {}` wählt zusätzlich Folgemodelle mit eigenen Materialien und rundet geeignete Quader ab. Die möglichen Eingriffe, ihre Kombination und die Ausnahmen stehen in der Anleitung. Die CPU-Ansichten im Katalog zeigen die Ausgangsform.
+3. Für einzelne starre Teile verwende `finish_map: {enamel: porcelain, chrome: brightwork}`, sofern beide Quellen tatsächlich vorkommen. Eine solche Vorgabe schützt das ganze Teil vor dem automatischen Wechsel. Das gilt auch für weitere Flächen an diesem Objekt. Nutze `edge_mm` am Generator für die gewünschte Kante. Bei `.mprop` sind die Kanten bereits geformt.
+4. Prüfe Krümmung und Abrieb in einer Nahaufnahme, die Silhouette im Gegenlicht und die ruhende Oberfläche bei Kamerabewegung. Bei Regen auch Lichtreflex, Tropfengröße und Schatten auf der trockenen Seite sichten.
+
+## Den richtigen Teil treffen
+
+Nutze für ein starres Set `inspect <Set> --frame N --height 1080 --pixel X Y --json`. Nimm die kurze Kante der tatsächlichen Aufnahme, für das Hochformat zusätzlich `--portrait`. Bild und Pixel beginnen bei null. Übernimm aus `surfaces.samples` die Objektkennung, `material` und die ursprüngliche `finish_slot` für die Zuordnung. Bei `null` kann diese Fläche keine freie Neubelegung erhalten. Die Treffer gelten für die Grundfläche unter dem Druck. In Spiegelungen findest du die reflektierende Fläche. Prüfe im Zweifel mehrere Punkte abseits der Kanten. Für größere Vergleiche gibt es die [Flächenkarte](../../../docs/Formteile.md#eine-stelle-im-bild-messen) über `--surface-map messung.npz`. Beurteile Licht, Bewegungsunschärfe und Glanz im fertigen Film.
+
+## Maschinen und Gebäude
+
+- Probiere bei Gehäusen `cast` für Gusseisen oder `enamel` für Lack. Setze `brass` und `copper` nur dort ein, wo das Metall zu sehen ist. Für Formteile eignen sich `phenolic` und `gum`. Verwende bei Wänden `masonry` oder `ceramic`. Fugen folgen den lokalen Achsen in Metern.
+- Bei wiederkehrenden Aufnahmen behalte Set-Seed, Objekt-ID und gegebenenfalls den Objekt-Seed bei. Prüfe bei einer Drehung, ob ein markanter Abplatzer dem Werkstück folgt. Vergleiche ein Bild vor und nach der Bewegung sowie dieselbe Position nach einem Zeitsprung.
+- Wähle für den detaillierten Werkraum `hall: {asset: room.works@2}`. Der Abschnitt „Details im Wasserwerk“ in `docs/Szenenbau.md` zeigt die Glaspositionen. Die Schutzscheiben stehen unter `environment.panes`. Übernimm sie bei einer Kopie der Baugruppe mit den passenden Objekt-IDs.
+
+## Nasse Flächen
+
+`asphalt`, `puddle` und `carpaint` reagieren unterschiedlich auf `environment.rain`. Baue eine begrenzte Wasserfläche mit flachem Übergang und einem kleinen Höhenunterschied zum Untergrund. Vermeide zwei koplanare Schichten. Die Spuren auf dem Fahrzeug bleiben nach der Einfahrt unter ein Dach am Lack haften. `environment.panes[].beads` steuert Resttropfen auf Glas. Prüfe das Detail mit fahrender Kamera, auch an dünnen Lichtkanten. Bei störendem Monte-Carlo-Rauschen vergleiche zwei direkte Nachbarbilder und teste `environment.denoise` zwischen 0 und 1. Die Rekonstruktion wirkt bei mehreren Samples und benötigt keine Vorgängerbilder.
+
 ## Probe unter identischen Bedingungen
 
 ```powershell

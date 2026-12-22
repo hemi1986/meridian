@@ -71,8 +71,30 @@ takes:
 - Ohne `radius` schätzt der Rechner eine umschließende Kugel im lokalen Zielsystem über bis zu sieben Posen. Für eine Nahaufnahme gib einen passenden Anker, den gewünschten Radius in Metern und bei Bedarf den Versatz `bias` an. Der Zielanker selbst muss im Bild bleiben.
 - `yaw` und `pitch` bezeichnen den Wunschblick im lokalen System, `arc` die erlaubte seitliche Abweichung pro Seite. `mode`, `fill`, `sweep`, `travel`, `roll`, `fov` und `iris_mm` entsprechen [Move](Vertraege.md).
 - `left_of: [alpha, 'tug:center']` prüft an jedem Frame, dass beide Punkte vor der Kamera liegen und der erste mindestens ein Prozent der Bildbreite links vom zweiten projiziert wird. Das ordnet die Bewegungsachse. Der zweite Anker darf dabei außerhalb des Bildrands liegen. Soll ein Kontakt die beiden Punkte zusammenführen, beziehe die Achse auf die weiter auseinanderliegenden Körpermitten.
-- Die Suche bewertet pro Format bis zu 27 Richtungen. Der Sichttest trifft echte Dreiecke mit 527 Strahlen pro Probe. Er belohnt freie Sicht, belegte Bildfläche und vorhandenes Direktlicht. Schatten werden gegen die Szene geprüft. Für die Flächenlichter wird ihr Mittelpunkt abgetastet.
+- Die Suche bewertet pro Format bis zu 27 Richtungen. Der Sichttest beginnt mit 527 Strahlen pro Probe. Bei weniger als drei Treffern auf der unverdeckten Silhouette folgt ein Raster mit 4743 Strahlen. Die Sichtprüfung verwendet weiterhin alle Hindernisse. Er belohnt freie Sicht, belegte Bildfläche und vorhandenes Direktlicht. Schatten werden gegen die Szene geprüft. Für die Flächenlichter wird ihr Mittelpunkt abgetastet.
 - Pro Format verbleiben höchstens fünf Kandidaten nach der Prüfung aller Kamerapositionen und Verbindungen. Aus bis zu 25 Paaren pro Schnitt wählt dynamische Programmierung einen gemeinsamen Pfad. Sie berücksichtigt Blickrichtung beider Formate, sehr ähnliche Folgebilder und plötzliche Richtungswechsel bei wiederkehrenden Objekten. Die Bewertungen sind filmische Heuristiken. Extreme Perspektiven, Unschärfe, Spiegelungen und verdeckte Schriften brauchen weiterhin eine Sichtung.
+
+## Hochformat gezielt gestalten
+
+Für `coverage`, `stage` und musikalische Storyboards kann eine Einstellung unter `portrait` eine abweichende Kadrierung bekommen. Im Querformat zeigt die Kamera etwa den Kiosk aus der Nähe. Im Hochformat muss auch die danebenstehende Uhr sichtbar bleiben. Dieser Ausschnitt aus [Frühschicht](../fixtures/nordkai/early.yaml) legt das fest.
+
+```yaml
+target: kiosk:till
+must_see: [kiosk:sign, kiosk:counter]
+radius: 2.251
+fill: .825
+portrait:
+  radius: 2.98
+  fill: .856
+  bias: [.179,.66,0]
+  fov: 39
+  pitch: -.5
+  yaw: 6
+  must_see: [clock:face]
+  safe_margin: .123
+```
+
+Die Zusatzfelder `radius`, `fill`, `bias`, `fov`, `pitch`, `yaw` und `iris_mm` ersetzen ausschließlich die entsprechenden Werte der hohen Kamera. Wie bei der allgemeinen Suche ist `fov` der Ausgangswert. Für 9:16 multipliziert Meridian ihn mit 1,35 und begrenzt auf 82 Grad. `must_see` ergänzt die gemeinsamen Anker. Von beiden Mindestabständen zum Bildrand gilt der größere Wert. Die Sichtprüfung bezieht sich auf den jeweiligen Punkt. Verlange für breite Motive mehrere Anker oder ergänze den Bildrand. Bewegungsart, Motiv, Fokusziel und Zeitfenster bleiben gleich. Die Kamerasuche wählt innerhalb der zugelassenen Winkel. Das vollständige Ergebnis steht in `takes.yaml`.
 
 ## Ergebnis prüfen
 

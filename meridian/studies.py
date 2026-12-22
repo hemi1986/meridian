@@ -137,14 +137,14 @@ def study(file, path=None, window=None, count=8, columns=4, cycle=False):
     src = Path(file).resolve()
     if src.suffix.lower() == ".mplate":
         return plate_sheet(src, path, window, count, columns, cycle)
-    if src.suffix.lower() == ".glb":
-        from .glb import Model
+    if src.suffix.lower() in (".glb", ".mprop"):
+        from .forge import load_mesh
 
         if window or path:
             raise ValueError(
-                "study a GLB without --window or --out for bounds. Use frame for a lit preview."
+                "study a mesh without --window or --out for bounds. Use frame for a lit preview."
             )
-        return dict(file=src.name, sha256=checksum(src), **Model(src).describe())
+        return dict(file=src.name, sha256=checksum(src), **load_mesh(src).describe())
     info = probe(src, window)
     out = dict(file=src.name, sha256=checksum(src), **info)
     if not path:

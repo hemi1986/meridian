@@ -81,6 +81,59 @@ def planet_map(project, ctx, name, mode, resolution):
     return t
 
 
+def wear_field(seed, size=1024):
+    """Seamless scalar corrosion, scoring and two signed surface slopes.
+
+    Generate at physical scales once per seed. A scratch is a tapered tool
+    trajectory with a small wander, including clusters of parallel cuts.
+    Wrapping occurs at splat time, so no strokes end at a tile boundary.
+    """
+    rng = np.random.default_rng([seed, 0x57454152])
+
+    def standardized(v):
+        return (v - v.mean()) / max(v.std(), 1e-8)
+
+    grain = rng.standard_normal((size, size), dtype=np.float32)
+    structure = np.zeros_like(grain)
+    for radius, gain in ((0.6, 0.58), (1.3, 0.78), (2.9, 0.93), (6.7, 1.06), (14, 1.18), (34, 1.33)):
+        structure += standardized(gaussian_filter(grain, radius, mode="wrap")) * gain
+    field = standardized(structure)
+    cuts = np.zeros_like(grain)
+    for _ in range(round(560 * (size / 1024) ** 2)):
+        x, y = rng.uniform(0, size, 2)
+        direction = rng.uniform(0, np.pi)
+        dx, dy = np.cos(direction), np.sin(direction)
+        length = np.clip(rng.lognormal(3.2, 0.92), 4, 346)
+        t = np.linspace(0, 1, int(length * 2.1))
+        curve = 4 * t * (1 - t) * length * rng.normal(0, 0.043)
+        for offset in range(1 + rng.binomial(4, 0.18)):
+            transverse = curve + offset * rng.uniform(1, 4) + rng.normal(0, 0.102, len(t))
+            u = x + t * length * dx + transverse * dy
+            v = y + t * length * dy - transverse * dx
+            pressure = rng.uniform(0.33, 1.34) * np.sin(t * np.pi) ** 0.41
+            np.maximum.at(cuts, (v.astype(int) % size, u.astype(int) % size), pressure)
+    specks = np.maximum(0, grain - 2.32)
+    pits = np.clip(gaussian_filter(specks, 0.81, mode="wrap") * 7.0 - 0.18, 0, 1)
+    score = np.maximum(gaussian_filter(cuts, 0.45, mode="wrap"), pits * 0.8)
+    # Rounded grit and small recessed pits. Slopes are averaged by hardware mips.
+    elevation = 0.54 * field + 0.42 * gaussian_filter(grain, 0.65, mode="wrap") - 1.6 * score
+    slopes = [np.roll(elevation, 1, i) - np.roll(elevation, -1, i) for i in (1, 0)]
+    layers = [field * 0.181 + 0.5, score, *(0.5 + 0.163 * standardized(g) for g in slopes)]
+    return (np.clip(np.stack(layers, axis=-1), 0, 1) * 255).astype(np.uint8)
+
+
+def wear_map(project, ctx):
+    key = digest("wear", project.scene.seed, revision("textures.py"))
+    path = project.cache / "textures" / (key + ".npy")
+    if intact(path):
+        field = np.load(path, allow_pickle=False)
+    else:
+        field = wear_field(project.scene.seed)
+        with intermediate(path) as tmp:
+            np.save(tmp, field)
+    return texture(ctx, field.shape[1::-1], 4, field)
+
+
 def resources(project, ctx, resolution):
     out = {}
     from .glb import gpu_layers

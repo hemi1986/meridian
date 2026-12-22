@@ -18,6 +18,58 @@ Der Offline-Renderer führt Geometriebau, die Raumaufteilung per Bounding Volume
 
 Der Vorlauf in `shaders/bake.comp` wählt Richtungen passend zum Kosinus der Flächennormale und prüft an Treffpunkten die Sicht auf Sonnenlicht und Lichtkarten. Die Pfade laufen gegen die Dreiecke aus `bvh.py` und `shaders/rays.glsl`. Das Fernlicht der Erde nutzt eine gerichtete Füllung. Es ist eine Näherung des Lichts der gesamten Scheibe. Die hochaufgelöste Planetendarstellung wird separat berechnet.
 
+## Nacht, Bewegungslicht und Regen
+
+Die [Tankstelle](../fixtures/laststop/lark.yaml) kombiniert drei Arten von Licht. Die Geometrie der Leuchtstoffröhren bleibt sichtbar. Zu den Röhren gehören rechteckige Lichtquellen für den Asphalt und die Säulen. Die beiden Scheinwerfer sitzen an Anschlüssen des fahrenden Wagens.
+
+- `environment.panels` nimmt bis zu 16 Rechtecke auf. Bei `attach` sind `pos` und `aim` lokal zum Objekt oder Anschluss angegeben. `cone_deg: [46, 19]` begrenzt den Lichtkegel horizontal und vertikal mit vollen Öffnungswinkeln. `specular` dämpft den Glanz der Hilfsfläche zwischen 0 und 1. Das vermeidet einen zweiten hellen Kasten neben einem reflektierten Glühdraht.
+- `circuits` trennt bis zu vier schaltbare Gruppen. `objects` ordnet die leuchtenden Maschen zu, `panel.circuit` die zugehörigen Lichtquellen. Die diffuse Vorberechnung speichert für jeden Schaltkreis einen getrennten Lichtanteil. Die Kamera mischt die Beiträge mit dem aktuellen Pegel. Auch die sichtbare Emission und Reflexion werden geschaltet. Ein im Raum fahrender Scheinwerfer wird nicht an der Startposition in den Boden eingebacken. Ein starr befestigtes Licht kann an seinem eigenen starren Träger vorberechnet werden.
+- `reflected_lights: true` prüft am reflektierten Treffer die lokale Beleuchtung einschließlich der Schatten. Das kostet weitere Strahlen. Besonders gut ist der Unterschied auf nassem Boden und Chrom zu sehen. `denoise` von 0 bis 1 gewichtet eine räumliche Rekonstruktion anhand der Streuung der Abtastungen vor der SDR- und PQ-Ausgabe. Kontrolliere Schrift, feine Kanten und Flimmern in Bewegung. Der Filter benutzt keine vorherigen Frames.
+
+Ein möglicher Ausschnitt aus `environment` mit Regen in einem begrenzten Teil des Sets ist
+
+```yaml
+rain:
+  center: [0, 4, 0]
+  size: [36, 11, 34]
+  wind: [0.72, -0.19]
+  speed: 7.7
+  mm_per_hour: 38
+  scattering: 3.2
+  wetness: 0.95
+  resolution: 2048
+```
+
+`wind` gibt die Geschwindigkeiten in X und Z an, `speed` die Fallgeschwindigkeit in m/s. Die Tiefenkarte in Fallrichtung berücksichtigt Geometrie, bewegliche Objekte und die separaten Scheiben. `resolution` von 512 bis 4096 in Zweierpotenzen bestimmt die räumliche Genauigkeit. Bei feinen Dachrändern erst die Ausdehnung des Regengebiets prüfen. Ein kleines Vordach in einem riesigen Regengebiet belegt zu wenige Texel.
+
+Bei `rain.offset_s` über null beginnen fallende Tropfen, ihr Abprall, Ringe und Strömung auf dem Asphalt sowie laufende Tropfen auf Scheiben später in derselben deterministischen Folge. Die Zeit gilt in Sekunden. Wind, Raum, Seed und Auflösung gehören zum Aufbau. Die Regentextur wird für die aktuelle Geometrie neu bestimmt. Die [Folgeproduktion](Szenenbau.md) kann die Zeit aus `stage.json` übernehmen. Der Setbesuch nutzt den Versatz in seiner vereinfachten Darstellung.
+
+Sprühnebel und Druckspuren der Reifen werden aus den letzten Radstellungen berechnet. Dieser Bewegungsverlauf wird bei einem neuen Projekt nicht übernommen. Ein Anschluss im Bremsvorgang braucht daher dieselbe Produktion oder eine eigene Anfahrt. Der Versatz verändert weder die lokale Zeitleiste der Figuren noch die der übrigen Partikel.
+
+Die sichtbare Streuung der Tropfen und die Nässe der Flächen lassen sich getrennt dosieren. Die Niederschlagsrate steuert die Menge des dargestellten Regens. Der Aufwand ist auf 320.000 Streifen pro Abtastung begrenzt. Die optische Darstellung approximiert Tropfengröße, Verschlusszeit, Schärfentiefe und Spritzkontakt. Auf dünnen Scheiben kann `beads` zusätzlich Tropfen abbilden. Für die Oberflächen von Straße und Karosserie sind die verwendeten Materialien entscheidend.
+
+Für bis zu 32 Radkontakte unter `rain.wakes` gib `attach`, einen lokalen Mittelpunkt `pos`, `radius` und `width` in Metern an. Der Bezugspunkt sitzt am ungedrehten Radträger. Das Studio tastet den Weg bei 120 Hz ab. Ein kurzer Verlauf der Positionen verdrängt den Wasserfilm am Boden. Vorher abgegebene Tropfen fliegen nach dem Bremsen weiter. Der Zustand lässt sich in beliebiger Bildreihenfolge aus der Animation berechnen. Das Verfahren setzt einen annähernd ebenen Boden voraus. Einen gerichteten Wasserlauf aus einem Leck beschreibt [`runoff`](Wasserwerk.md).
+
+## Beschichtete Formteile
+
+Für Lack, Emaille, Chrom und Gummi unterstützt der Renderer [lokal verankerte Materialien](Formteile.md#flächen-zuweisen). Der Bauplan kann bestimmte Flächen mit `finish_map` neu belegen. `kit.slab@1` erhält eigene Kanäle für Öl und Reifenspuren. Der [Ablauf](Formteile.md#was-bei-der-aufnahme-noch-gerechnet-wird) trennt vorher berechnete Formen und Flecken von den blickabhängigen Reflexionen.
+
+## Oberflächen des Wasserwerks
+
+`textures.wear_field` erzeugt pro Szenen-Seed eine wiederverwendbare Karte aus örtlichen Materialschwankungen, Kratzern und zwei Höhenableitungen. Für jedes Objekt bleiben seine ursprünglichen metrischen Koordinaten erhalten, auch wenn Meridian mehrere feste Teile zu einem Netz zusammenfasst. Der Shader `industrial.glsl` liest die Karte aus drei Richtungen. Kanten, Einbuchtungen, Werkzeugspuren und die Ausrichtung einer Fläche beeinflussen die Mischung von Lack, Grundierung, blankem Metall und Korrosion. Die Wahl der Oberfläche steht bei `kit.solid@1` und `kit.panel@1` in `params.surface`.
+
+Die indirekte Beleuchtung verwendet die mittleren diffusen Anteile der Werkstoffe. Beim Rendern berechnet Meridian für jede sichtbare Stelle die lokale Rauheit, die veränderte Oberflächennormale und den Metallanteil. Die vorhandenen feuchten Stellen in `room.works@2` liegen fest im Bodenkoordinatensystem. Ihre Spiegelung folgt dem Blickwinkel. `environment.runoff` reserviert bei Bedarf einen Bereich für [fließendes Wasser](Wasserwerk.md) mit eigener Geometrie und zeitabhängiger Oberfläche. Bei den Fliesen und Ziegeln entsteht der Fugeneindruck über die Schattierung. Das Entwässerungsgitter, die Rippen, Schrauben und Ventilöffnungen bestehen aus Dreiecken.
+
+Die optionale Luftbox `environment.haze` integriert zwei Punkte je Kamerastrahl und Teilbild zwischen Eintritt und erster Oberfläche. Die Punkte folgen der abgeschnittenen exponentiellen Verteilung der optischen Tiefe. Schattenstrahlen zur Sonnenscheibe berücksichtigen feste und bewegliche Geometrie. Der Pass kombiniert das gestreute Licht und die verbleibende Transmission in linearem HDR vor Belichtung und Filmkurve. [Volumenschatten und Funkenlicht](Partikel.md) wirken auf die direkte Beleuchtung und ändern den GI-Cache der Geometrie nicht.
+
+Für `environment.panes` aktiviert `wired: [Spalten, Reihen]` Drahtglas mit Schlieren, Randablagerungen und unterschiedlich matten Feldern. Die Gitterlinien werden über die projizierte Pixelbreite gemittelt. Die Scheiben beeinflussen Kamerastrahlen. Die festen Rahmen werfen Schatten. Das feine Drahtgeflecht, die Rückstände und die Scheiben gehen nicht in die indirekte Beleuchtung ein.
+
+## Bepflanzung im Straßenraum
+
+Ein Blatt besteht aus gefalteten Dreiecken mit eigener Mittelrippe und einer zweiten, feineren Aderstruktur im Material `LEAF` (29). Der Filmshader blendet diese Details unterhalb der Pixelgröße aus. Bei Gegenlicht prüft er von der sonnenzugewandten Seite aus die freie Sicht zur Sonne. Das durch dieses Blatt gefilterte Sonnenlicht trägt zur sichtbaren Rückseite bei. Andere Blätter werfen dabei und beim Vorberechnen des indirekten Lichts undurchlässige Schatten. Der Effekt simuliert einen einzelnen Durchgang durch ein Blatt.
+
+Bei `BARK` (30) folgen die Furchen dem Umfang und der Länge des Astes. Die Geometrie bleibt während einer Fahrt fest. Bewegungen in der Kontrollspur ergeben sich hier aus der Kamera. Wind auf Partikelquellen bringt die Pflanzen nicht zum Schwingen. Der [Fundus](Fundus.md) beschreibt die Parameter.
+
 ## Wahl des indirekten Lichts
 
 - `--gi baked` nutzt die vorberechnete diffuse Lösung. Sie eignet sich gut bei stillen Sets mit bewegter Kamera. Bewegliche Teile werden für ihren eigenen Baum in der Ausgangslage gebacken. Ihr Einfluss auf die entfernte Umgebung bleibt dabei angenähert.

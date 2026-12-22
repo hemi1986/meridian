@@ -1,0 +1,21 @@
+version: 1
+stage: Drehplan
+film: Film
+views:
+  16x9: {reference: Referenz, mask: Zugmaske, anchors: Anker}
+  9x16: {reference: Referenz-Hoch, mask: Zugmaske-Hoch, anchors: Anker-Hoch}
+marks:
+  approach: Einfahrt
+  brake: Bremsen
+  halt: Halt
+  chime: Signal
+  release: Tür startet
+  open: Tür offen
+  reverse: Gegenschuss
+  luggage: Gepäck
+links:
+  Raumplan: Drehplan/Plan.html
+  Filmansicht: Film/Studio.html
+  Partitur: Partitur/arrival.yaml
+  Musik: Partitur/music.wav
+  Geräusche: Partitur/foley.wav

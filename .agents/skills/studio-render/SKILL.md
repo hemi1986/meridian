@@ -48,3 +48,13 @@ Prüfe `manifest.json`, `qa.json`, `review.jpg`, den stummen H.264-Master, optio
 ## Eine ganze Produktion rendern
 
 Nutze für ein oder mehrere Sets `produce` gemäß `docs/Produktion.md`. Stelle `portrait` und `coreslopper` im Auftrag ein, die Bildqualität über die Befehlsoptionen. Für zwei Ausgabeformate und eine exakte WAV-Datei reichen `portrait: true` und `audio`. `--hdr` liefert zusätzlich den PQ-Master im Querformat. Beginne mit `--plan-only` und dann mit `--profile draft` in einem eigenen Ordner. Prüfe globalen Schnitt und lokale Zeitangaben in `production.json`. Für die fertige Lieferung muss `complete` wahr sein. Nach Abbruch wiederhole den Befehl. Die Zwischenspeicher liegen an den Quellsets.
+
+## Bewegungsprobe und externe Steuerdaten
+
+Nutze zuerst `proxy PROJEKT --height 360 --out PROBE --json` oder `proxy production.yaml --edit --out PROBE --json`. Für die alternative Kamera ergänze `--portrait` und verwende einen neuen Ausgabeordner. Auf einem gemeinsam genutzten Rechner schafft beispielsweise `--gpu-duty 45` Pausen zwischen Arbeitsschritten. Das ist ein Ziel für die Zeitaufteilung, keine garantierte Auslastungsgrenze.
+
+Für eine Modellreferenz ergänze `--guides` und wähle zwei feste Entfernungen in Metern mit `--near` und `--far`. Prüfe zuerst einen kurzen Ausschnitt, die Dateigröße und die spätere Verwendung der Tiefenrichtung. `guides` prüft die gesamte Ausgabe auf der CPU. `anchors` verwendet dieselbe Quelle, Ausrichtung, Cache und Profilparameter wie der beauftragte Film. `--cached-only` verhindert zusätzliche Renderarbeit. Alle Aufrufe und Datenformate stehen in `docs/Referenzpaket.md`.
+
+## Einzelbilder vor einem teuren Film
+
+Falls ein Abnahmeplan vorliegt, nutze `studio-review` und `docs/Abnahme.md`. `anchors --proof REGELN` zieht zusätzlich zu den Schnittgrenzen Bilder vor und bei jedem geforderten Wechsel sowie Proben aus den Messfenstern. Für `response` werden alle drei Bilder angefordert. Ergänze mit `--extra` die künstlerisch wichtigsten Zwischenbilder. Bei identischem Profil, Projekt, Rendercode und Cache kann `produce` die fertigen Quellbilder weiterverwenden. Ist HDR beauftragt, aktiviere `--hdr` bereits für die wiederzuverwendenden Bilder. Die Prüfkopien aus `anchors` sind SDR-PNGs. Ein reiner Kontrolllauf mit abweichender Auflösung oder Abtastung hat einen eigenen Cache-Schlüssel.

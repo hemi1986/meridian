@@ -1,0 +1,1145 @@
+version: 1
+detail: {}
+seed: 39137
+environment:
+  sun:
+  - -0.658
+  - 0.549
+  - 0.842
+  sun_rgb:
+  - 0.058
+  - 0.098
+  - 0.172
+  fill:
+  - 0.012
+  - 0.025
+  - 0.048
+  ambient:
+  - 0.0041
+  - 0.0077
+  - 0.0143
+  sky: 081120
+  exposure: 0.025
+  bloom: 0.184
+  grain: 0.0032
+  panels:
+  - pos:
+    - -2.852
+    - 3.588
+    - 3.126
+    aim:
+    - -2.852
+    - 0
+    - 3.126
+    size:
+    - 3.251
+    - 1.201
+    radiance:
+    - 7.84
+    - 10.17
+    - 10.66
+    specular: 0.27
+  - pos:
+    - 2.396
+    - 3.588
+    - 3.087
+    aim:
+    - 2.396
+    - 0
+    - 3.087
+    size:
+    - 3.3
+    - 1.279
+    radiance:
+    - 10.4
+    - 11.93
+    - 11.247
+    specular: 0.25
+  - pos:
+    - -1.656
+    - 3.588
+    - -2.934
+    aim:
+    - -1.656
+    - 0
+    - -2.934
+    size:
+    - 4.226
+    - 1.313
+    radiance:
+    - 7.866
+    - 7.494
+    - 6.379
+    specular: 0.31
+  - pos:
+    - 0
+    - 0
+    - 0.096
+    aim:
+    - 0
+    - -0.153
+    - 1.62
+    size:
+    - 0.217
+    - 0.174
+    radiance:
+    - 676.0
+    - 519.0
+    - 268.0
+    attach: pickup:headlamp
+    specular: 0.15
+    cone_deg:
+    - 46
+    - 19
+  - pos:
+    - 0
+    - 0
+    - 0.096
+    aim:
+    - 0
+    - -0.153
+    - 1.62
+    size:
+    - 0.217
+    - 0.174
+    radiance:
+    - 676.0
+    - 519.0
+    - 268.0
+    attach: pickup:lamp
+    specular: 0.15
+    cone_deg:
+    - 46
+    - 19
+  - pos:
+    - 0
+    - 0
+    - 0.226
+    aim:
+    - 0
+    - -0.461
+    - 1.198
+    size:
+    - 2.36
+    - 0.842
+    radiance:
+    - 7.976
+    - 0.247
+    - 0.043
+    attach: pylon:tubes
+    specular: 0.12
+    circuit: sign
+  - pos:
+    - 0.347
+    - 3.036
+    - -1.704
+    aim:
+    - 0.487
+    - 0.051
+    - -1.144
+    size:
+    - 2.134
+    - 0.75
+    radiance:
+    - 5.734
+    - 6.53
+    - 4.966
+    attach: shop
+    specular: 0.52
+  - pos:
+    - 0.39
+    - 1.668
+    - -4.078
+    aim:
+    - 0.09
+    - 0.79
+    - -4.418
+    size:
+    - 0.248
+    - 0.242
+    radiance:
+    - 36.5
+    - 18.42
+    - 7.44
+    attach: shop
+    specular: 0.76
+  - pos:
+    - 0
+    - 0
+    - 0
+    aim:
+    - 2.48
+    - -5.7
+    - 0.55
+    size:
+    - 0.63
+    - 0.37
+    radiance:
+    - 124.0
+    - 83.0
+    - 41.0
+    specular: 0.38
+    attach: amber:light
+  - pos:
+    - 0
+    - 0
+    - 0
+    aim:
+    - 6.74
+    - -6.11
+    - -2.78
+    size:
+    - 0.86
+    - 0.52
+    radiance:
+    - 21.0
+    - 37.0
+    - 56.0
+    specular: 0.41
+    attach: east:light
+  - pos:
+    - -4.1
+    - 3.641
+    - 0.2
+    aim:
+    - -3.1
+    - 0.29
+    - 0.2
+    size:
+    - 1.96
+    - 0.28
+    radiance:
+    - 11.6
+    - 15.2
+    - 15.7
+    specular: 0.62
+  - pos:
+    - 1.15
+    - 3.54
+    - 0.12
+    aim:
+    - 0.0
+    - 0.04
+    - 1.951
+    radiance:
+    - 10.9
+    - 13.0
+    - 14.16
+    size:
+    - 1.94
+    - 0.39
+    specular: 0.51
+  - attach: shop
+    pos:
+    - 6.094
+    - 2.284
+    - -0.055
+    aim:
+    - 6.17
+    - 1.159
+    - -1.3
+    size:
+    - 3.758
+    - 0.232
+    radiance:
+    - 5.83
+    - 3.54
+    - 1.94
+    specular: 0.25
+  - attach: shop
+    pos:
+    - 6.118
+    - 2.33
+    - -1.577
+    aim:
+    - 5.5
+    - 0.9
+    - -1.36
+    size:
+    - 2.42
+    - 0.373
+    radiance:
+    - 4.97
+    - 2.496
+    - 1.165
+    specular: 0.4
+  panes:
+  - pos:
+    - 0
+    - 0
+    - 0
+    rot:
+    - 0
+    - 0
+    - 0
+    size:
+    - 0.462
+    - 0.413
+    reflectance: 0.073
+    residue: 0.57
+    corner: 0.029
+    roughness: 0.053
+    attach: regular:window
+    beads: 0.105
+  - pos:
+    - 0
+    - 1.176
+    - -0.282
+    rot:
+    - 0
+    - 180
+    - 0
+    size:
+    - 0.462
+    - 0.413
+    reflectance: 0.052
+    residue: 0.5
+    corner: 0.029
+    roughness: 0.037
+    attach: regular
+    beads: 0.105
+  - pos:
+    - 0
+    - 0
+    - 0
+    rot:
+    - 0
+    - 0
+    - 0
+    size:
+    - 0.462
+    - 0.413
+    reflectance: 0.073
+    residue: 0.57
+    corner: 0.029
+    roughness: 0.053
+    attach: super:window
+    beads: 0.105
+  - pos:
+    - 0
+    - 1.176
+    - -0.282
+    rot:
+    - 0
+    - 180
+    - 0
+    size:
+    - 0.462
+    - 0.413
+    reflectance: 0.052
+    residue: 0.5
+    corner: 0.029
+    roughness: 0.037
+    attach: super
+    beads: 0.105
+  - pos:
+    - 0
+    - 1.419
+    - 0.612
+    rot:
+    - -23.09
+    - 0
+    - 0
+    size:
+    - 1.618
+    - 0.486
+    reflectance: 0.11
+    residue: 0.59
+    corner: 0.056
+    roughness: 0.037
+    attach: pickup
+    beads: 0.865
+  - pos:
+    - 0
+    - 1.401
+    - -0.782
+    rot:
+    - 0
+    - 180
+    - 0
+    size:
+    - 1.383
+    - 0.389
+    reflectance: 0.109
+    residue: 0.47
+    corner: 0.057
+    roughness: 0.037
+    attach: pickup
+    beads: 0.865
+  - pos:
+    - -0.904
+    - 1.419
+    - -0.027
+    rot:
+    - 0
+    - -90
+    - 0
+    size:
+    - 1.148
+    - 0.442
+    reflectance: 0.149
+    residue: 0.47
+    corner: 0.051
+    roughness: 0.037
+    attach: pickup
+    beads: 0.865
+  - pos:
+    - 0.904
+    - 1.419
+    - -0.027
+    rot:
+    - 0
+    - 90
+    - 0
+    size:
+    - 1.148
+    - 0.442
+    reflectance: 0.149
+    residue: 0.47
+    corner: 0.051
+    roughness: 0.037
+    attach: pickup
+    beads: 0.865
+  - pos:
+    - 4.714
+    - 1.719
+    - 0.071
+    rot:
+    - 0
+    - 0
+    - 0
+    size:
+    - 1.394
+    - 1.362
+    reflectance: 0.104
+    residue: 0.64
+    corner: 0.01
+    roughness: 0.037
+    attach: shop
+    beads: 0.43
+  - pos:
+    - 6.1
+    - 1.719
+    - 0.071
+    rot:
+    - 0
+    - 0
+    - 0
+    size:
+    - 1.394
+    - 1.362
+    reflectance: 0.104
+    residue: 0.64
+    corner: 0.01
+    roughness: 0.037
+    attach: shop
+    beads: 0.43
+  - pos:
+    - 7.486
+    - 1.719
+    - 0.071
+    rot:
+    - 0
+    - 0
+    - 0
+    size:
+    - 1.394
+    - 1.362
+    reflectance: 0.104
+    residue: 0.64
+    corner: 0.01
+    roughness: 0.037
+    attach: shop
+    beads: 0.43
+  haze:
+    center:
+    - 0
+    - 5.68
+    - 5.32
+    size:
+    - 68
+    - 12
+    - 39
+    extinction: 0.008
+    anisotropy: 0.34
+    albedo: C4D0DC
+    local_lights: true
+  rain:
+    center:
+    - 0
+    - 4.2
+    - 5.6
+    size:
+    - 42
+    - 9.2
+    - 40
+    wind:
+    - 1.31
+    - -0.34
+    speed: 8.2
+    mm_per_hour: 67
+    scattering: 8.5
+    wetness: 0.93
+    resolution: 2048
+    wakes:
+    - attach: pickup:front
+      pos:
+      - -0.808
+      - 0
+      - 0
+      radius: 0.37
+      width: 0.215
+      gain: 4.8
+    - attach: pickup:front
+      pos:
+      - 0.808
+      - 0
+      - 0
+      radius: 0.37
+      width: 0.215
+      gain: 4.8
+    - attach: pickup:rear
+      pos:
+      - -0.808
+      - 0
+      - 0
+      radius: 0.37
+      width: 0.215
+      gain: 4.8
+    - attach: pickup:rear
+      pos:
+      - 0.808
+      - 0
+      - 0
+      radius: 0.37
+      width: 0.215
+      gain: 4.8
+  reflected_lights: true
+  circuits:
+  - id: sign
+    objects:
+    - script
+    initial: 1
+  denoise: 0.973
+objects:
+- id: road
+  asset: layby.pavement@1
+  pos:
+  - 0
+  - 0
+  - 0
+  seed: 337
+  refs:
+  - r7e95e4c9571b
+  - r0808fb2c78a7
+  - r921aa63dfa4a
+- id: edge
+  asset: layby.verge@1
+  pos:
+  - 0
+  - 0
+  - 0
+  seed: 421
+  refs:
+  - r7e95e4c9571b
+  - r921aa63dfa4a
+- id: shelter
+  asset: layby.canopy@1
+  pos:
+  - 0
+  - 0
+  - 0
+  seed: 743
+  refs:
+  - r7e95e4c9571b
+  - r921aa63dfa4a
+- id: shop
+  asset: layby.garage@1
+  pos:
+  - 0
+  - 0
+  - -5.4
+  seed: 823
+  refs:
+  - r5400530620e2
+- id: regular
+  asset: layby.pump@1
+  pos:
+  - 0
+  - 0
+  - 0
+  rot:
+  - 0
+  - 180
+  - 0
+  attach: shelter:west
+  seed: 1337
+  refs:
+  - r44e34b5da307
+- id: super
+  asset: layby.pump@1
+  pos:
+  - 0
+  - 0
+  - 0
+  params:
+    paint: '236764'
+    grade: SUPER
+  attach: shelter:east
+  seed: 345
+  refs:
+  - r44e34b5da307
+- id: pylon
+  asset: layby.marquee@1
+  pos:
+  - 6.58
+  - 0
+  - 4.608
+  rot:
+  - 0
+  - 7
+  - 0
+  params:
+    paint: 183F43
+  seed: 231
+  refs:
+  - r5636b9891b66
+- id: script
+  asset: layby.neon@1
+  pos:
+  - 0
+  - 0
+  - 0
+  attach: pylon:tubes
+  refs:
+  - r5636b9891b66
+- id: pickup
+  asset: layby.pickup@1
+  pos:
+  - 0.12
+  - 0
+  - 1.175
+  rot:
+  - 0
+  - 90
+  - 0
+  params:
+    paint: 52A2A9
+    trim: F4EED4
+  seed: 373
+  refs:
+  - rdcb5757e2f15
+- id: front
+  asset: layby.axle@1
+  pos:
+  - 0
+  - 0
+  - 0
+  attach: pickup:front
+  motion:
+    type: axle
+    radius: 0.37
+  seed: 971
+  refs:
+  - rdcb5757e2f15
+- id: rear
+  asset: layby.axle@1
+  pos:
+  - 0
+  - 0
+  - 0
+  attach: pickup:rear
+  motion:
+    type: axle
+    radius: 0.37
+  seed: 971
+  refs:
+  - rdcb5757e2f15
+- id: bench
+  asset: works.bench@1
+  pos:
+  - 2.966
+  - 0.023
+  - -1.58
+  rot:
+  - 0
+  - -90
+  - 0
+  params:
+    color: 47594D
+  attach: shop
+  refs:
+  - r5400530620e2
+- id: cart
+  asset: works.trolley@1
+  pos:
+  - 1.936
+  - 0.023
+  - -2.36
+  rot:
+  - 0
+  - 134
+  - 0
+  attach: shop
+  refs:
+  - r5400530620e2
+- id: floor-tools
+  asset: works.tools@1
+  pos:
+  - 0.312
+  - 0.025
+  - -0.733
+  rot:
+  - 0
+  - 153
+  - 0
+  params:
+    color: A43825
+  attach: shop
+  refs:
+  - r5400530620e2
+- id: desk-tools
+  asset: works.tools@1
+  pos:
+  - -0.029
+  - 0.909
+  - -4.32
+  rot:
+  - 0
+  - 172
+  - 0
+  params:
+    color: B7311E
+  attach: shop
+  refs:
+  - r5400530620e2
+- id: stack
+  asset: layby.tyres@1
+  pos:
+  - -1.773
+  - 0.023
+  - -4.037
+  params:
+    count: 6
+  attach: shop
+  refs:
+  - r5400530620e2
+- id: loose
+  asset: layby.tyres@1
+  pos:
+  - -1.396
+  - 0.023
+  - -3.512
+  rot:
+  - 0
+  - 166
+  - 0
+  params:
+    upright: true
+    count: 1
+  attach: shop
+  refs:
+  - r5400530620e2
+- id: paint-rack
+  asset: layby.tyres@1
+  pos:
+  - 2.29
+  - 0.023
+  - -0.561
+  params:
+    count: 3
+  attach: shop
+  refs:
+  - r5400530620e2
+- id: hose
+  asset: works.hose@1
+  pos:
+  - -1.273
+  - 0.023
+  - -1.36
+  rot:
+  - 0
+  - -7
+  - 0
+  attach: shop
+  refs:
+  - r5400530620e2
+- id: swarf
+  asset: works.sweep@1
+  pos:
+  - 0.63
+  - 0.025
+  - -1.16
+  params:
+    width: 4.32
+    depth: 1.89
+    count: 152
+  attach: shop
+  refs:
+  - r5400530620e2
+- id: leaves
+  asset: ground.leaves@1
+  pos:
+  - -5.3
+  - 0.008
+  - 4.58
+  params:
+    count: 43
+    width: 2.61
+    depth: 0.743
+    leaf: 8E4B26
+  seed: 916
+- id: elm0
+  asset: street.tree@1
+  pos:
+  - -9.92
+  - 0
+  - -7.3
+  params:
+    height: 9.21
+    radius: 3.12
+    clearance: 2.71
+    grate: false
+    leaves: 1325
+    bark: 312A23
+    leaf: 243A2B
+  seed: 2341
+- id: elm1
+  asset: street.tree@1
+  pos:
+  - -13.93
+  - 0
+  - -10.77
+  params:
+    height: 10.82
+    radius: 3.12
+    clearance: 2.71
+    grate: false
+    leaves: 1238
+    bark: 312A23
+    leaf: 243A2B
+  seed: 2342
+- id: elm2
+  asset: street.tree@1
+  pos:
+  - 10.771
+  - 0
+  - -7.6
+  params:
+    height: 8.969
+    radius: 3.12
+    clearance: 2.71
+    grate: false
+    leaves: 1098
+    bark: 312A23
+    leaf: 243A2B
+  seed: 2343
+- id: elm3
+  asset: street.tree@1
+  pos:
+  - 16.814
+  - 0
+  - -3.213
+  params:
+    height: 8.6
+    radius: 3.12
+    clearance: 2.71
+    grate: false
+    leaves: 926
+    bark: 312A23
+    leaf: 243A2B
+  seed: 2344
+- id: elm4
+  asset: street.tree@1
+  pos:
+  - -8.831
+  - 0
+  - 21.13
+  params:
+    height: 8.74
+    radius: 3.12
+    clearance: 2.71
+    grate: false
+    leaves: 763
+    bark: 312A23
+    leaf: 243A2B
+  seed: 2345
+- id: elm5
+  asset: street.tree@1
+  pos:
+  - 6.172
+  - 0
+  - 22.58
+  params:
+    height: 9.872
+    radius: 3.12
+    clearance: 2.71
+    grate: false
+    leaves: 933
+    bark: 312A23
+    leaf: 243A2B
+  seed: 2346
+- id: amber
+  asset: layby.lamp@1
+  pos:
+  - -13.59
+  - 0
+  - 3.8
+  params:
+    height: 5.9
+    reach: 1.9
+    color: EFB16C
+  refs:
+  - r7e95e4c9571b
+  - r921aa63dfa4a
+- id: east
+  asset: layby.lamp@1
+  pos:
+  - 6.9
+  - 0
+  - 20.32
+  rot:
+  - 0
+  - 90
+  - 0
+  params:
+    height: 6.21
+    reach: 3.22
+    color: ACC9D3
+  refs:
+  - r7e95e4c9571b
+  - r921aa63dfa4a
+floor:
+  size:
+  - 40
+  - 44
+  height: 12
+  gap: 0.096
+  keep_clear:
+  - - -16.1
+    - -0.027
+    - 6.09
+    - 2.431
+  - - -2.25
+    - -5.67
+    - 3.168
+    - -4.042
+camera_inside: false
+surfaces:
+  oil:
+    'on': shop:desk
+    size:
+    - 1.57
+    - 0.706
+    height: 0.37
+    gap: 0.008
+    items:
+    - id: tin-forty
+      asset: layby.oil@1
+      params:
+        height: 0.245
+        c: '166062'
+        label: '40'
+      zone: right
+      yaw: 164
+      yaw_jitter: 11
+      refs:
+      - r5400530620e2
+    - id: tin-thirty
+      asset: layby.oil@1
+      params:
+        height: 0.221
+        c: '873923'
+        label: '30'
+      zone: front-left
+      yaw: 177
+      yaw_jitter: 9
+      refs:
+      - r5400530620e2
+  shelf-1:
+    'on': shop
+    origin:
+    - 6.1
+    - 1.156
+    - -0.354
+    size:
+    - 4.018
+    - 0.249
+    gap: 0.017
+    height: 0.297
+    items:
+    - id: merch-1-left
+      asset: layby.stock@1
+      params:
+        kind: box
+        paint: AE3F2B
+        label: FILTER
+      count: 4
+      zone: left
+      yaw: -6
+      yaw_jitter: 11
+      refs:
+      - r5400530620e2
+    - id: merch-1-center
+      asset: layby.stock@1
+      params:
+        kind: quart
+        paint: B0C0BA
+        label: NORTH
+      count: 7
+      zone: center
+      yaw: -6
+      yaw_jitter: 11
+      refs:
+      - r5400530620e2
+    - id: merch-1-right
+      asset: layby.stock@1
+      params:
+        kind: jar
+        paint: '247677'
+        label: GREASE
+      count: 5
+      zone: right
+      yaw: -6
+      yaw_jitter: 11
+      refs:
+      - r5400530620e2
+  shelf-2:
+    'on': shop
+    origin:
+    - 6.1
+    - 1.51
+    - -0.354
+    size:
+    - 4.018
+    - 0.249
+    gap: 0.017
+    height: 0.297
+    items:
+    - id: merch-2-left
+      asset: layby.stock@1
+      params:
+        kind: jar
+        paint: AC7024
+        label: WAX
+      count: 6
+      zone: left
+      yaw: -6
+      yaw_jitter: 11
+      refs:
+      - r5400530620e2
+    - id: merch-2-center
+      asset: layby.stock@1
+      params:
+        kind: box
+        paint: '246365'
+        label: PLUGS
+      count: 5
+      zone: center
+      yaw: -6
+      yaw_jitter: 11
+      refs:
+      - r5400530620e2
+    - id: merch-2-right
+      asset: layby.stock@1
+      params:
+        kind: box
+        paint: BF4A35
+        label: BELTS
+      count: 6
+      zone: right
+      yaw: -6
+      yaw_jitter: 11
+      refs:
+      - r5400530620e2
+  shelf-3:
+    'on': shop
+    origin:
+    - 6.1
+    - 1.864
+    - -0.354
+    size:
+    - 4.018
+    - 0.249
+    gap: 0.017
+    height: 0.297
+    items:
+    - id: merch-3-left
+      asset: layby.stock@1
+      params:
+        kind: quart
+        paint: CF8828
+        label: BRAKE
+      count: 7
+      zone: left
+      yaw: -6
+      yaw_jitter: 11
+      refs:
+      - r5400530620e2
+    - id: merch-3-center
+      asset: layby.stock@1
+      params:
+        kind: jar
+        paint: B34935
+        label: GREASE
+      count: 6
+      zone: center
+      yaw: -6
+      yaw_jitter: 11
+      refs:
+      - r5400530620e2
+    - id: merch-3-right
+      asset: layby.stock@1
+      params:
+        kind: quart
+        paint: A9281F
+        label: OIL
+      count: 6
+      zone: right
+      yaw: -6
+      yaw_jitter: 11
+      refs:
+      - r5400530620e2
+references:
+  r0808fb2c78a7:
+    credit: Tolga deniz Aran
+    origin: real
+    rights: study
+    role: camera
+    use: Winkel und gebrochene Lichter über der nassen Straße
+  r44e34b5da307:
+    credit: Moxmarco
+    origin: real
+    rights: study
+    role: material
+    use: Gerundeter Lack, eingefasste Instrumente und schwere Schläuche
+  r5400530620e2:
+    credit: Martin Vorel
+    origin: real
+    rights: study
+    role: mood
+    use: Arbeitsspuren, Hebezeug, flächiges Licht und Tiefenstaffelung
+  r5636b9891b66:
+    credit: Gogogordy1
+    origin: real
+    rights: study
+    role: geometry
+    use: Räumliche, gerippte Reklameträger und Röhren
+  r7e95e4c9571b:
+    credit: Jonathan Cosens Photography
+    origin: real
+    rights: study
+    role: lighting
+    use: Kontrast und Farbe zwischen Vordach und Straßenrand
+  r921aa63dfa4a:
+    credit: Nayuki
+    origin: real
+    rights: study
+    role: scale
+    use: Abstände von Dach, Stützen, Insel und Werkstatt schätzen
+  rdcb5757e2f15:
+    credit: Sicnag
+    origin: real
+    rights: study
+    role: geometry
+    use: Zweifarbige Kabine, runde Radläufe und Schulterlinie

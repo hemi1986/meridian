@@ -394,6 +394,7 @@ def produce(path, out, profile, crf=15, *, cache=None, plan_only=False, strict=F
             version=1,
             key=key,
             source=edit.identity,
+            geometry=edit.geometry,
             edit=asdict(edit.scene),
             profiles={k: asdict(v) for k, v in profiles.items()},
             crf=crf,

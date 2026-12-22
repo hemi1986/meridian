@@ -1,6 +1,6 @@
 ---
 name: studio-assets
-description: "Use to select a versioned Meridian asset, import a rigid GLB with PBR materials, set its pivot and scale or find missing asset capabilities. Prüft Dateibindung, Lizenz, Texturen und Anschlussmaße."
+description: "Use to select a versioned Meridian asset, import a rigid GLB or a project-local .mprop with anchors, set its pivot and scale or find missing asset capabilities. Prüft Dateibindung, Lizenz, Texturen und Anschlussmaße."
 ---
 
 # Meridian · 3D-Bibliothek
@@ -11,10 +11,13 @@ Arbeite im Studio-Stamm. Inventar und Parameter kommen aus dem installierten Kat
 
 ```powershell
 .\studio.cmd catalog --json
+.\studio.cmd catalog --assets rail.motor@1,rail.axle@1 --out .work/fundus --json
 .\studio.cmd describe ship.cargo@1 --json
 .\studio.cmd describe library.glb@1 --json
 .\studio.cmd study .\eingang\gehause.glb --json
 ```
+
+Wenn Maße oder Anschlüsse entscheidend sind, öffne `Katalog.html` oder lies `catalog.json` aus dem neuen Ordner. Prüfe `low_m`, `high_m` und `anchors`. Das Beispiel unter `object` braucht eine eigene ID im Set. Die getrennten Anbauteile zählen zusätzlich. Lass `--assets` für den ganzen Katalog weg. Siehe `docs/Fundus.md`.
 
 1. Zerlege das Bild in Hauptmodell, Funktionsteile und Umgebung. Vergleiche Form, Maßstab, Anker und benötigte Freiheitsgrade mit dem Katalog. Bevorzuge einen echten Generator mit passenden Anschlüssen. Einfache Körper lassen sich als `kit.solid@1` mit Elternbeziehungen zusammensetzen.
 2. Prüfe bei Fremdmodellen die Herkunft und Freigabe. Verwende für `library.glb@1` eine eigenständige GLB-2.0-Datei mit Dreiecken, binärem Puffer, aktiver Szene und eingebetteten PNG- oder JPEG-Texturen. Unterstützt sind deckende und maskierte Metall-Rauheit-Materialien mit UV0, Grundfarbe, Normalen, Okklusion und Emission. Okklusion kann UV1 verwenden. Eine starre GLB bewegt sich als Einheit.
@@ -35,4 +38,18 @@ Setze im Objekt die erhaltene ID als `params.source` und zusätzlich in `refs` e
   refs: [rc11ef59d0154]
 ```
 
-`origin: base` versetzt die Mitte der Unterseite auf den Ursprung. `center` verwendet die Mitte der umschließenden Box. `authored` bewahrt den exportierten Bezugspunkt. Prüfe nach `compile` die lokalen Maße und nach `inspect` die Weltlage. Vergleiche Vorder- und Rückseite, Lesbarkeit, Glanz und Kontakt mit der Auflage. Bei fehlender Funktion verwende `studio-generator`. Halte Dateihash und Maßannahmen fest.
+`origin: base` versetzt die Mitte der Unterseite auf den Ursprung. `center` verwendet die Mitte der umschließenden Box. `authored` bewahrt den exportierten Bezugspunkt. Prüfe nach `compile` die lokalen Maße und nach `inspect` die Weltlage. Vergleiche Vorder- und Rückseite, Lesbarkeit, Glanz und Kontakt mit der Auflage. Halte Dateihash und Maßannahmen fest.
+
+## Starre Requisiten
+
+Für selbst konstruierte Requisiten mit Studio-Materialien und Ankern siehe `studio-generator`. Ein `.mprop` enthält Dreiecke und Anschlüsse in den ursprünglichen Modellkoordinaten. Verwende `library.prop@1` mit `params.source` und `refs`. Eine Größenkorrektur gehört in den Bau der Requisite. Mit `freeze SET --props --out ZIEL` kannst du bereits gebaute starre Teile für eine andere Installation sichern. Prüfe `props.json` auf verbleibende Spezialrezepte und halte Quelldateien und Rechtevermerke beim Projekt. Auch Studien können in der eingefrorenen Kopie enthalten sein.
+
+Zum Katalog gehören `layby.pavement@1`, `layby.garage@1`, `layby.pickup@1` und weitere unabhängige Teile. Das Beispiel in `docs/LastStop.md` beschreibt die Montage. Vergleiche bei Rädern den angegebenen Radius mit der tatsächlichen Nabenhöhe.
+
+## Verkehr und öffentliche Räume
+
+Nutze `docs/Nordkai.md`, `fixtures/nordkai/hall.yaml`, `depot.yaml` und `market.yaml` als Maßbeispiele. Kopiere bei Baugruppen die verwendeten Bibliotheken unter `studio/prefabs` mit. Setze zuerst Schiene, Bahnsteigkante und Bodenhöhe fest. Gleiche Wagen, Türfarbe, Radsatzradius, Bahnsteigabstand und Montageachsen ab. Wähle bei `rail.motor@1` die Option `opening` nur zusammen mit zwei Türbauteilen. Die parametrischen Häuser sind von außen eingerichtete Fassaden. Nutze für einen Gegenschuss ins Gebäude ein ausgebautes Zimmer.
+
+Für eine Einkaufsstraße nutze `city.shops@1` mit mindestens zwei Feldern pro Laden. Zähle geschlossene Läden und die Anker ab null. Setze `street.tree@1`, `street.planter@1` und `ground.leaves@1` auf die Bodenhöhe. Kontrolliere in beiden Kameras die Durchsicht auf Schilder und die Höhe der Äste. Der Katalog zeigt die Standardmaße, die gebaute Szene enthält die konkrete Verzweigung.
+
+`tools/postrad.py` zeigt die deterministische Konstruktion einer eigenen Baugruppe aus versionierten Grundkörpern. `studio/prefabs/postrad.yaml` im Beispiel ist direkt ladbar. Der Agent kann so ein Detail hinzufügen, ohne die Renderpipeline oder das Ausführungsformat zu erweitern.

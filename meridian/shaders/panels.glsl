@@ -3,6 +3,19 @@
 struct Card {vec4 anchor;vec4 u;vec4 v;vec4 emission;};
 layout(std430,binding=5) readonly buffer PanelBuffer {Card cards[];};
 uniform int cardCount;
+float specularScale(Card c){return clamp(1.+c.emission.w,0.,1.);}
+
+// Optional elliptical barn doors in the lamp's own frame. Zero means
+// unrestricted Lambertian emission. Angle convention is receiver to light.
+float beamProfile(Card c,vec3 l){
+    if(c.u.w==0.)return 1.;
+    vec3 n=normalize(cross(c.u.xyz,c.v.xyz));
+    float z=dot(l,n);
+    if(z<=0.)return 0.;
+    vec2 uv=vec2(dot(l,normalize(c.u.xyz))*c.u.w,dot(l,normalize(c.v.xyz))*c.v.w)/z;
+    float r2=dot(uv,uv);
+    return (1.-smoothstep(.42,1.,r2))/(1.+.8*r2);
+}
 
 vec3 cardSample(vec3 p,int i,vec2 xi,out vec3 toLamp,out float dist){
     Card c=cards[i];
@@ -42,12 +55,12 @@ vec3 cardSample(vec3 p,int i,vec2 xi,out vec3 toLamp,out float dist){
             vec3 dir=U*x+V*y+into*d;
             dist=length(dir);
             toLamp=dir/dist;
-            return c.emission.rgb*(omega*.31830988618);
+            return c.emission.rgb*(beamProfile(c,toLamp)*omega*.31830988618);
         }
     }
     vec3 dir=delta+c.u.xyz*(xi.x-.5)+c.v.xyz*(xi.y-.5);
     float d2=max(1e-9,dot(dir,dir));
     dist=sqrt(d2);
     toLamp=dir/dist;
-    return c.emission.rgb*(c.anchor.w*d/(d2*dist));
+    return c.emission.rgb*(beamProfile(c,toLamp)*c.anchor.w*d/(d2*dist));
 }

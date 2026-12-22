@@ -1,0 +1,37 @@
+version: 1
+references:
+- id: r7e95e4c9571b
+  kind: look
+  title: 01-Licht.jpg
+  added: '2026-12-19'
+  url: https://unsplash.com/photos/gas-station-at-night-with-wet-pavement-reflecting-lights-6ddf5XJhQBI
+- id: r0808fb2c78a7
+  kind: look
+  title: 02-Pfuetze.jpg
+  added: '2026-12-19'
+  url: https://unsplash.com/photos/wet-pavement-reflects-lights-at-a-gas-station-at-night-nGtb0ys2hMo
+- id: r5636b9891b66
+  kind: look
+  title: 03-Reklame.jpg
+  added: '2026-12-19'
+  url: https://commons.wikimedia.org/wiki/File:U_Drop_Inn_Shamrock_TX_by_Gogogordy1.jpg
+- id: r921aa63dfa4a
+  kind: look
+  title: 04-Vorplatz.jpg
+  added: '2026-12-19'
+  url: https://commons.wikimedia.org/wiki/File:Esso_gas_station_after_rain_%283970379878%29.jpg
+- id: rdcb5757e2f15
+  kind: look
+  title: 05-Pickup.jpg
+  added: '2026-12-19'
+  url: https://commons.wikimedia.org/wiki/File:1965_Chevrolet_C10_Fleetside_Pickup_%2821331202475%29.jpg
+- id: r44e34b5da307
+  kind: look
+  title: 06-Zapfsaeulen.jpg
+  added: '2026-12-19'
+  url: https://commons.wikimedia.org/wiki/File:Gas_pumps_from_1950s.jpg
+- id: r5400530620e2
+  kind: look
+  title: 07-Werkstatt.jpg
+  added: '2026-12-19'
+  url: https://commons.wikimedia.org/wiki/File:Car_repair_shop.jpg

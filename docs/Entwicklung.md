@@ -4,6 +4,10 @@
 
 Eine Szene beginnt als Briefing, Storyboard oder als gesetztes 3D-Projekt. Die Entscheidungen zu Motiv, Bildaussage und Vorlagen trägt der ausführende Agent. Er kann in diesem Ordner Code schreiben oder ohne Änderungen am Renderer die Generatoren kombinieren. Die Arbeitsanweisungen sind [lokale Skills](../.agents/skills). Alle maschinellen Schritte laufen mit demselben Prozessaufruf. Es gibt keine Abhängigkeit von einem Gesprächsspeicher, einem Sprachmodell oder von CoreSlopper.
 
+Bei [Last Stop](LastStop.md) bekam ein separater Agent ein Storyboard, sieben Bildstudien und das Studio im Stand 0.4. Er stellte ein eigenständiges Set mit elf neuen Rezepten zusammen. Der jetzige Arbeitsstand 0.5 enthält die überarbeitete Szene. Mit [transportablen Bauteilen](Requisiten.md), belegbaren Flächen, Stromkreisen, Regen und [Prüfaufträgen](Abnahme.md) sind dafür benötigte Fähigkeiten auch für andere Projekte verfügbar.
+
+Der [Detaillierungsschritt](Formteile.md) arbeitet auf einem bemaßten Set. Er wählt festgelegte Versionen und Materialzuordnungen, formt geeignete Kanten und misst das Ergebnis erneut. Freie Bildinhalte und unbekannte Objekte müssen weiterhin aus den Vorlagen ausgewertet und modelliert werden.
+
 Das ist am Pilotprojekt prüfbar. Die erste Inszenierung steuert die Kamera über von Hand gesetzte Schlüssel. Die [zweite Regie](Kamerafolgen.md) geht vom selben Set und Board aus und berechnet die Fahrten neu. Sie steuert HT-04 weiterhin zu A1 und Aurora zu B2. Die [Bandmaschine](../projects/bandmaschine/studio/scene.yaml) verwendet ein anderes Set, andere Generatoren, ein binäres Modell, Kamerabewegungen relativ zu lokalen Anschlüssen und drei Flächenleuchten.
 
 ### Zuständigkeiten im Code
@@ -11,15 +15,29 @@ Das ist am Pilotprojekt prüfbar. Die erste Inszenierung steuert die Kamera übe
 | Aufgabe | Quelle | Ergebnis |
 | --- | --- | --- |
 | Ein- und Ausgabe | `meridian/cli.py`, `io.py`, `spec.py` | Versionierte Verträge, eindeutige Schlüssel, lokale Pfade, eine JSON-Antwort pro Befehl |
+| [Formteile](Formteile.md) | `detail.py`, `generators/forming.py`, `generators/finishes.py`, `shaders/coatings.glsl` | Geometrie, Materialbelegung, Kanten und Maßvergleich |
+| [Szenenauftrag](LastStop.md) | `briefing.py` | Zeitplan in ganzen Bildern, lokale Bildstudien mit Herkunft und Kontrolle ihrer Verwendung |
+| [Requisiten](Requisiten.md) | `forge.py`, `dressing.py`, `workspace.py` | Geprüfte starre Modelle, Auflagen und belegte Räume, Übertragung ohne das Bauprogramm |
+| [Sichtprüfung](Abnahme.md) | `checklist.py`, `mirror.py`, `proof.py` | Prüfentwurf, Sollwerte, Spiegelflächen, Bildfolgen an Schaltzeiten, auffällige Frames und betroffene Quelldateien |
+| [Regenschutz](Abnahme.md#regenschutz-geometrisch-kontrollieren) | `shelter.py` | Wind, Dach, Scheiben und bewegte Abschattung im Grundriss |
+| [Fahrweg](Abnahme.md#eine-einfahrt-vor-dem-render-prüfen) | `passage.py`, `clearance.py`, `pathmap.py` | Dreieckskontakt bei Fahrten, Zwischenlagen gedrehter Teile, maßstäblicher Grundriss |
+| [Regen und Licht](Renderer.md) | `rain.py`, `light.py`, `shaders/wet.glsl` | Abschirmung im Wind, Reifenspuren, Tropfen und getrennte Lichtanteile |
 | Projekt und Vorlagen | `project.py`, `workspace.py`, `studies.py`, `glb.py` | Medienprüfung, SHA-256, Kontaktbogen, Import eingebetteter Oberflächen, portable Momentaufnahme |
+| [Musik und Regie](Nordkai.md) | `rhythm.py`, `score.py` | Optionaler Pulsvorschlag, explizite Zeitmarken, Bewegungsfenster, Fokus und Schnitt |
+| [Bewegte Vorschau](Referenzpaket.md) | `proxy.py`, `animatic.py`, `shaders/proxy.*` | Kamera und Objektbewegung für einzelne Welten und komplette Schnitte |
+| [Kontrollbilder](Referenzpaket.md) | `guides.py`, `anchors.py`, `measure.py`, `compare.py`, `viewer/compare.*` | Masken, Kalibrierung, geprüfte Einzelbilder, Rückprojektion, Bewegungsfeld und lokaler Vergleich |
 | Auftrag | `production.py` | Mehrere Sets, Auswahl von Einstellungen, gemeinsame Zeitachse und fertige Übergabe |
 | [Szenenbau](Szenenbau.md) | `staging.py`, `venue.py`, `layout.py`, `floorplan.py` | Messungen, Bodenbelegung, Zeitachsen, wiederkehrende Sets und Offline-Drehplan |
 | [Partikel](Partikel.md) | `effects.py`, `particle_pass.py`, `shaders/particles.*` | Bewegliche Quellen, analytische Flugbahnen, Sichttest und Streuung vor der Belichtung |
 | Schnitt | `director.py`, `coreslopper.py`, `handoff.py` | Absolute Bildzeit, symbolische Anker, Linsen, Zuordnung und lokale Übergabe |
 | Baugruppen | `assembly.py` | Bibliotheken, lokale Anschlüsse, wiederholte Bauteile und Abstände vor der Auflösung der Welt |
 | Bau | `catalog.py`, `generators/`, `geo.py` | Versionierte Formen, Parameter, Montagepunkte und Dreiecke mit Werkstoffattributen |
+| [Fundus](Fundus.md) | `indexer.py`, `viewer/indexer.*` | Vier orthografische CPU-Ansichten pro erzeugbarem Modell, lokale Maße, Montagepunkte und Einfügebeispiele |
 | Bewegung | `motion.py`, `clearance.py` | Auswertbare Posen zu beliebigen Zeitpunkten, Kontakt und Greiferweg |
 | Figuren | `plate.py`, `skin.py`, `deformation.py` | Abspielzeit, Tiefenrelief, Ausdrücke, Skelett, aktuelle Geometrie und Hüllboxen |
+| [Rohbau](Rohbau.md) | `ruler.py`, `blockout.py` | Kanten und Höhenbezug einer einzelnen Bildstudie, räumliche Maße mit Kontrollen, begehbare Vorschau und eigenes Probeset |
+| [Setbesuch](Setbesuch.md) | `tour.py` | Offline-Ansicht von starren Sets, freie Kamera und Streckenmessung, Speichern und Wiederverwenden von Perspektiven |
+| [Kameraprobe](Kameraprobe.md) | `resection.py`, `alignment.py` | Kameralage und Objektiv aus Bildpunkten, getrennte Kontrollen, Schlüssel und Zielausschnitt |
 | Kamerawahl | `scout.py`, `coverage.py` | Geometrische Suche und gemeinsame Auswahl der beiden Bildrichtungen über den Schnitt |
 | Licht | `bvh.py`, `light.py`, `shaders/` | Dreieckssuche, gebackene und aktuelle Lichtpfade, Materialreaktion und Kamerasignal |
 | Aufnahme | `render.py`, `hdr.py`, `delivery.py`, `sound.py` | Lineares Einzelbild, Zwischenspeicher pro Bild, SDR, PQ, Clips, fertiger Film mit Ton |
@@ -46,8 +64,8 @@ Der separate Integrationstest mit CoreSlopper steht in [CoreSlopper.md](CoreSlop
 
 ## Grenzen und nächste Bauabschnitte
 
-1. **Wiederverwendbare Sets.** Jedes Set enthält eine durchgehende Welt. Im [Bedienpult](Baugruppen.md) sind die ersten wiederverwendbaren Baugruppen, Raster, Kreise und Freizonen im Einsatz. Eine Produktion kann Einstellungen mehrerer Sets schneiden. Ein Agent muss für ein neues Motiv die passenden Objekte wählen, neu modellieren oder importieren. Als nächster Ausbau eignen sich große Fassaden, Räume und Straßen mit gemeinsam genutzten GPU-Instanzen. Statische Kopien werden aktuell in die Weltgeometrie übernommen. Abnahme durch drei verschiedene Sets aus denselben Bauteilen mit jeweils eigener Materialalterung. Keine Kamera darf durch dünne Wände gelangen.
-2. **Licht und Aufnahme.** Die schnelle Betriebsart verwendet separat vorberechnetes indirektes Licht für bewegte Teile mit Nahbereichskorrektur. Der teurere Pfad berechnet diffuse Bounces aktuell. Für Produktaufnahmen und Figuren fehlen noch unter anderem Glasbrechung, Mehrschichtlack, Unterhautstreuung und Filmkanäle für die Nachbearbeitung. Abnahme mit einer Graukarte und identischer Kamerafahrt über grobe und polierte Materialien bei drei Lichtlagen. Prüfe Rauschen und zeitliche Stabilität mit Einzelbildern und in Bewegung.
+1. **Wiederverwendbare Sets.** Der [Bahnhof](Nordkai.md), das Depot und der Markt verwenden gemeinsame parametrische Bauteile. Die Vorschau hält pro identischem Mesh nur einen Satz von GPU-Puffern im aktiven Set. Der Filmrenderer fasst die statische Geometrie weiterhin zu einer Welt zusammen. Als Nächstes lohnt ein Vergleich mit Instanzen auch im Filmrenderer. Dabei müssen Streulicht, Materialalterung und Kollisionen für jede Kopie stimmen.
+2. **Licht und Aufnahme.** Die schnelle Betriebsart verwendet separat vorberechnetes indirektes Licht für bewegte Teile mit Nahbereichskorrektur. Der teurere Pfad berechnet diffuse Bounces aktuell. Für Produktaufnahmen und Figuren fehlen noch unter anderem Glasbrechung, Mehrschichtlack, Unterhautstreuung und eigene Filmkanäle für die Nachbearbeitung. Die aktuellen Tiefen- und Bewegungsebenen stammen aus der geometrischen Vorschau. Abnahme mit einer Graukarte und identischer Kamerafahrt über grobe und polierte Materialien bei drei Lichtlagen. Prüfe Rauschen und zeitliche Stabilität mit Einzelbildern und in Bewegung.
 3. **Figuren im Film.** Version 0.2 spielt extern gelieferte Aufnahmen mit Tiefenrelief sowie GLBs mit Skelett, mehreren Clips, Gelenkankern und Morph-Zielen. Die aktuellen Oberflächen aktualisieren auch die Beschleunigungsstruktur für Strahlen. Reproduzierbare Tests stehen in `tests/test_plate.py` und `tests/test_skin.py`. Die Abnahme eines konkreten Darstellers braucht zusätzlich Sicht- und Bewegungsproben. [Figuren](Figuren.md) beschreibt die zulässigen Aufnahmen und Modelle.
 4. **Vorbereitung außerhalb des Studios.** Sichte die Aufnahme mit [studio-character-reference](../.agents/skills/studio-character-reference/SKILL.md). Ein externer Lieferant übernimmt bei Bedarf Freistellung, stabile Tiefenwerte, Rekonstruktion und Rigging. Übergib fertige Artefakte. Die Wahl des Werkzeugs bleibt beim liefernden Agenten. Das Studio führt keine generativen Workflows aus.
 5. **Figurenabnahme.** Halte mehrere Ansichten aus dem Eingabevideo zurück. Vergleiche Silhouette und Gesichtsmerkmale aus diesen Winkeln, beleuchte den Körper von der Gegenseite und teste einen völlig anderen Bewegungsablauf. Kontrolliere Beugung von Ellenbogen und Knien, Finger und Kleidung. Erst damit ist die Figur in einer 3D-Welt sinnvoll wiederverwendbar.

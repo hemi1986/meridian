@@ -1,0 +1,877 @@
+"""Compile concept choices to the ordinary Venue and Place contracts.
+
+The same word has different roles in different settings. The site grammar
+owns support relationships and clearances. Coordinates never come from
+a picture filename or arbitrary code attached to an input.
+"""
+
+import math
+import random
+import re
+
+from .artdirection import STOCK, Request, Stock, matches, plain, seen
+from .catalog import recipe
+from .generators import landscape, rural
+from .io import digest
+from .spec import Object
+from .venue import Venue
+
+# Primary subject, sparse complements, normal dressing, rich extras.
+CONTEXT = {
+    "valley": ("house", ("ground", "forest"), ("leaves",), ("crate", "jar", "pot")),
+    "glasshouse": (
+        "table",
+        ("houseglass", "fern", "crock"),
+        ("tap", "leaves", "crate", "pot"),
+        ("jar", "stool"),
+    ),
+    "workshop": (
+        "table",
+        ("stool", "tools"),
+        ("drawers", "case", "lamp", "oil"),
+        ("hose", "crate", "mug", "trolley"),
+    ),
+    "pump-room": (
+        "pump",
+        ("switchgear", "hose"),
+        ("trolley", "case", "table", "tools"),
+        ("oil", "crate", "lamp"),
+    ),
+    "archive": ("drawers", ("table", "ledger"), ("stool", "lamp", "crate"), ("paper", "mug", "suitcase")),
+    "interior": ("table", ("stool",), ("drawers", "mug"), ("lamp", "ledger", "crate")),
+}
+# A fully constrained suggestion can still be overridden in the guide.
+ZONES = dict(
+    table="center",
+    stool="left",
+    drawers="back-left",
+    crate="back-right",
+    pump="left",
+    switchgear="back",
+    case="right",
+    hose="front-left",
+    trolley="right",
+    bench="left",
+    suitcase="right",
+    lamp="back-left",
+    tap="back",
+    ledger="right",
+    crock="center",
+    mug="front-right",
+    tools="center",
+    oil="back-right",
+    pot="left",
+    jar="right",
+    bottle="back",
+    paper="left",
+    fern="back",
+    tyres="back-right",
+)
+COLORS = {
+    "red": ("rot rote roten roter rotes rotem red crimson", "9e3829"),
+    "blue": ("blau* blue navy", "345770"),
+    "green": ("gruen* green", "45624b"),
+    "white": ("weiss* white", "e6decb"),
+    "black": ("schwarz* black", "272826"),
+    "yellow": ("gelb* yellow", "cfa043"),
+    "grey": ("grau* gray grey", "797972"),
+}
+MATERIALS = {
+    "porcelain": "porzellan* porcelain",
+    "ceramic": "keramik* ton terrakotta* clay ceramic terracotta",
+    "hardwood": "holz* hoelzern* wooden timber oak",
+    "enamel": "emaille* enamel*",
+    "brass": "messing* brass",
+    "copper": "kupfer* copper",
+    "zinc": "zink* zinc",
+    "steelwork": "stahl* eisern* metall* steel iron metal",
+    "leather": "leder* leather",
+}
+COUNTS = {
+    "zwei": 2,
+    "drei": 3,
+    "vier": 4,
+    "fuenf": 5,
+    "sechs": 6,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+}
+
+
+def mentioned_modifiers(kind, notes):
+    """Only modifiers in the local noun phrase may override a finish."""
+    features = {}
+    for context in notes:
+        local = []
+        for word in reversed(context):
+            if word in (
+                "der",
+                "das",
+                "den",
+                "dem",
+                "vor",
+                "auf",
+                "um",
+                "ein",
+                "eine",
+                "einer",
+                "einem",
+                "einen",
+                "und",
+                "mit",
+                "steht",
+                "of",
+                "by",
+                "on",
+                "the",
+                "a",
+                "and",
+                "near",
+            ):
+                break
+            local.append(word)
+        for word in reversed(local):
+            if word in COUNTS:
+                features["count"] = COUNTS[word]
+            if word.isdigit() and len(word) <= 2 and 1 <= int(word) <= 24:
+                features["count"] = int(word)
+            if matches(word, "niedrig* flach* low"):
+                features["low"] = True
+            if matches(
+                word,
+                "rostig* rostend* angeschlagen* zerlesen* abgeplatz* verwittert* rusty* chipped* broken",
+            ):
+                features["wear"] = 0.94
+            if matches(word, "makellos* unbenutzt* neu neue neuer neuen neues new clean pristine"):
+                features["wear"] = 0.018
+            for key, pair in COLORS.items():
+                if matches(word, pair[0]):
+                    features["color"] = pair[1]
+            for key, pattern in MATERIALS.items():
+                if matches(word, pattern):
+                    features["surface"] = key
+    return features
+
+
+def choose(analysis, guide):
+    setting = analysis["setting"]
+    disabled = set(analysis["excluded"])
+    primary, *levels = CONTEXT[setting]
+    items = {}
+
+    def suggest(kind, why):
+        if kind not in disabled:
+            items.setdefault(kind, why)
+
+    for k in guide.objects:
+        items[k] = "guide"
+    for k in analysis["words"]:
+        suggest(k, "storyboard")
+    for k in analysis["observations"]:
+        suggest(k, "observation")
+    if setting != "valley":
+        for k in list(items):
+            if k in STOCK and STOCK[k].support == "site" and k not in ("leaves", "houseglass"):
+                if k in guide.objects:
+                    raise ValueError(f"{k}: this site object requires the valley setting")
+                items.pop(k)
+                if not (setting == "glasshouse" and k in ("house", "forest")):
+                    analysis["review"].append(dict(subject=k, issue="outside_setting"))
+    if setting != "glasshouse" and "houseglass" in items:
+        if "houseglass" in guide.objects:
+            raise ValueError("houseglass requires the glasshouse setting")
+        items.pop("houseglass")
+        analysis["review"].append(dict(subject="houseglass", issue="outside_setting"))
+    if not items or guide.density != "bare":
+        suggest(primary, "setting")
+    if setting == "valley":
+        if "ground" in disabled:
+            raise ValueError("valley needs ground")
+        suggest("ground", "support")
+        if "bridge" in items:
+            suggest("brook", "support")
+        if "shrine" in items and guide.density != "bare":
+            suggest("gate", "setting")
+            suggest("lantern", "setting")
+        if "house" in items and guide.density in ("normal", "rich"):
+            suggest("chest", "context")
+            if "table" in items:
+                suggest("cushion", "context")
+        if "rock" in items and "brook" in items and "rock" not in guide.objects:
+            items.pop("rock")
+    if setting == "glasshouse":
+        if "houseglass" in disabled:
+            raise ValueError("glasshouse needs houseglass")
+        suggest("houseglass", "support")
+    count = ["bare", "sparse", "normal", "rich"].index(guide.density)
+    for level in levels[:count]:
+        for k in level:
+            suggest(k, "context")
+    for k in list(items):
+        opt = guide.objects.get(k, Request())
+        item = STOCK.get(opt.kind or k)
+        if item and not opt.asset and item.support == "table" and not (opt.pos or opt.on):
+            if "table" in disabled:
+                if items[k] == "context":
+                    del items[k]
+                    continue
+                raise ValueError(f"{k}: the table was excluded. Supply on or pos")
+            suggest("table", "support")
+    return items
+
+
+def unpack_channels(parts):
+    return {entry.partition(":")[0]: entry.split(":")[-1] for entry in parts}
+
+
+class Arrangement:
+    def __init__(self, doc, analysis, guide, palette, subjects, observations=()):
+        self.doc, self.guide, self.analysis = doc, guide, analysis
+        self.setting = analysis["setting"]
+        self.seed = guide.seed
+        if self.seed is None:
+            self.seed = int(digest("design-1", guide.location or doc.id, self.setting)[:8], 16)
+        self.palette, self.subjects = palette, subjects
+        self.condition = analysis["condition"]
+        self.reason = choose(analysis, guide)
+        self.dimensions = {}
+        for record in observations:
+            for m in record["measurements"]:
+                if m["object"] not in self.reason:
+                    raise ValueError(f"{m['object']}: measured object outside setting or suppressed")
+                self.dimensions.setdefault(m["object"], {})[m["field"]] = m["value_m"]
+        self.items, self.audit, self.fixed, self.placements = {}, {}, [], []
+        self.shelves = {}
+        self.specs = {}
+
+        self.width, self.depth, self.height = guide.room or (
+            (9.1, 15.6, 6.2)
+            if self.setting == "glasshouse"
+            else (10.4, 12.6, 4.7)
+            if self.setting == "pump-room"
+            else (8.8, 9.4, 3.78)
+        )
+        self.rooms = {}
+
+        self.primary = CONTEXT[self.setting][0]
+
+    def stream(self, key):
+        return random.Random(digest("distribution", self.seed, key))
+
+    def item(self, key):
+        opt = self.guide.objects.get(key, Request())
+        kind = opt.kind or key
+        if opt.asset:
+            stock = Stock("", opt.asset)
+        else:
+            if kind not in STOCK:
+                raise ValueError(f"{key}: supply kind or asset in guide.objects")
+            stock = STOCK[kind]
+        if recipe(stock.asset).family != "static":
+            raise ValueError(f"{key}: choose a rigid built-in recipe")
+        return opt, kind, stock
+
+    def params(self, key, defaults=None, *, source=None):
+        if key in self.items or source and key in self.reason:
+            raise ValueError(f"{key}: reserved by a repeated placement")
+        opt, kind, stock = self.item(source or key)
+        q = recipe(stock.asset)
+        fields = q.schema.model_fields
+        params = dict(stock.preset)
+        channels = unpack_channels(stock.colors)
+        hints = mentioned_modifiers(kind, self.analysis["modifiers"].get(kind, []))
+        refs = set(self.subjects.get(kind, [])) | set(self.subjects.get(key, []))
+        for field, role in channels.items():
+            color = self.palette[role]
+            params[field] = color["color"]
+            if color["source"]:
+                refs.add(color["source"])
+        for attr in ("wear", "growth", "wet"):
+            if attr in fields:
+                params[attr] = self.condition[attr]
+        params.update(defaults or {})
+        if "wear" in fields and "wear" in hints:
+            params["wear"] = hints["wear"]
+        if "surface" in fields and "surface" in hints:
+            from typing import get_args
+
+            if hints["surface"] in get_args(fields["surface"].annotation):
+                params["surface"] = hints["surface"]
+        if hints.get("low") and kind == "table":
+            params["height"] = 0.37 if self.setting == "valley" else 0.57
+        color_field = next(iter(channels), "color")
+        if "color" in hints and color_field in fields:
+            params[color_field] = hints["color"]
+        if opt.color:
+            params[color_field] = opt.color
+        if opt.wear is not None:
+            params["wear"] = opt.wear
+        for name, value in self.dimensions.get(key, {}).items():
+            if name not in fields or fields[name].annotation is not float:
+                raise ValueError(f"{key}.{name}: expected a metric float parameter on {stock.asset}")
+            params[name] = value
+        params.update(opt.params)
+        if source == "house":
+            # Room dimensions and front door apply only to the lead building.
+            params.update(defaults)
+        validated = q.schema.model_validate(params)
+        self.specs[key] = validated
+        self.items[key] = dict(id=key, asset=stock.asset, params=params, refs=sorted(refs))
+        self.audit[key] = dict(
+            kind=kind,
+            asset=stock.asset,
+            source=self.reason.get(source or key, "context"),
+            cues=self.analysis["words"].get(kind),
+            channels=channels,
+            studies=sorted(refs),
+            modifiers=hints,
+            dimensions=self.dimensions.get(key, {}),
+            params=params,
+        )
+        return opt, validated
+
+    def put(self, key, pos=(0, 0, 0), *, yaw=0, defaults=None, source=None):
+        opt, config = self.params(key, defaults, source=source)
+        if any(v is not None for v in (opt.at, opt.zone, opt.on)):
+            raise ValueError(f"{key}: use pos in metres for a site object, not at/zone/on")
+        if opt.count is not None and opt.count != 1 and (source or key) not in ("house", "lantern"):
+            raise ValueError(f"{key}: site objects have one position. Use recipe params for scattering")
+        angle = opt.yaw if opt.yaw is not None and not source else yaw
+        where = opt.pos if opt.pos is not None and not source else pos
+        obj = Object(**self.items[key], pos=where, rot=(0, angle, 0))
+        self.fixed.append(obj.model_dump(exclude_defaults=True))
+        self.audit[key].update(pos=list(where), yaw=angle, support="world")
+        return config
+
+    def observed_count(self, key, fallback):
+        opt, kind, _ = self.item(key)
+        if opt.at or opt.pos and key != "house":
+            return 1
+        return opt.count or mentioned_modifiers(kind, self.analysis["modifiers"].get(kind, [])).get(
+            "count", fallback
+        )
+
+    def valley(self):
+        plan = self.stream("valley")
+        pads, paths = [], []
+        self.site = dict(pads=pads, paths=paths)
+        valley = self.site
+        n = ["bare", "sparse", "normal", "rich"].index(self.guide.density)
+        if "brook" in self.reason:
+            c = landscape.Channel(phase=round(plan.uniform(-0.49, 0.49), 4))
+            brook = self.put("brook", defaults=dict(course=c.model_dump(), boulders=(54, 105, 179, 246)[n]))
+            valley["course"] = brook.course.model_dump()
+            if any(self.audit["brook"]["pos"]) or self.audit["brook"]["yaw"]:
+                raise ValueError("place the brook using params.course to keep the valley aligned")
+        else:
+            valley["course"] = None
+        if "house" in self.reason:
+            main = self.put("house")
+            if not isinstance(main, rural.House):
+                raise ValueError("the primary house must retain the rural.house geometry and sockets")
+            x, y, z = self.audit["house"]["pos"]
+            if self.audit["house"]["yaw"]:
+                raise ValueError("the primary house faces +Z. Rotate an additional house instead")
+            w = main.bays * rural.BAY / 2
+            d = main.depth * rural.BAY
+            self.rooms["house"] = (x, y, z, w, d)
+            pads.append((x, z - d / 2 + 0.9, y - rural.LIFT, w + 0.21, d / 2 + 1.39))
+            paths += [(x, z - 0.1, x, z + 7, 1.36), (x, z + 5.9, x - 4.9, z + 6.6, 0.85)]
+            self.shelves["room"] = dict(
+                on="house:room", size=(2 * w - 0.54, d - 0.54), height=2.12, gap=0.11, items=[]
+            )
+            # Keep the entire walk from the porch to the front of the table free.
+            self.shelves["room"]["keep_clear"] = [(-0.61, 0.25, 0.61, d / 2 - 0.31)]
+            count = self.observed_count("house", (1, 2, 4, 6)[n])
+            locations = [
+                (-15.35, 0.13, 1.91, 13),
+                (16.71, 2.93, -7.24, -23),
+                (-2.35, 3.78, -13.13, 7),
+                (-17.36, 5.37, -11.67, 8),
+                (19.69, -1.32, 8.67, -29),
+                (6.45, 7.07, -21.4, -15),
+            ]
+            if count > 1 + len(locations):
+                raise ValueError(
+                    "up to seven terrace houses. Use additional positioned assets for a larger site"
+                )
+            for i, (x, y, z, yaw) in enumerate(locations[: count - 1], 2):
+                r = self.stream(f"house-{i}")
+                x, y, z = (round(v + r.uniform(-0.19, 0.19), 3) for v in (x, y, z))
+                yaw += round(r.uniform(-2, 2), 1)
+                detail = dict(
+                    bays=3 if i != 4 else 5,
+                    depth=r.choice((2, 3)),
+                    pitch=round(r.uniform(0.32, 0.65), 2),
+                    opening=0.64 if i % 3 == 0 else 0,
+                    detailed=False,
+                    finish="boards" if i in (3, 6) else "tile",
+                    shutters="closed" if i % 2 else "patched",
+                    wear=round(min(1.0, main.wear * r.uniform(0.82, 1.35)), 3),
+                    growth=round(min(1.0, main.growth * r.uniform(0.92, 1.41)), 3),
+                )
+                data = self.put(f"house-{i}", (x, y, z), yaw=yaw, defaults=detail, source="house")
+                a = math.radians(yaw)
+                t = data.depth * rural.BAY / 2 - 0.77
+                half_w = data.bays * rural.BAY / 2 + 0.3
+                half_d = t + 2.17
+                pads.append(
+                    (
+                        x - t * math.sin(a),
+                        z - t * math.cos(a),
+                        y - rural.LIFT,
+                        half_w * abs(math.cos(a)) + half_d * abs(math.sin(a)),
+                        half_d * abs(math.cos(a)) + half_w * abs(math.sin(a)),
+                    )
+                )
+        if "bridge" in self.reason:
+            if not valley["course"]:
+                raise ValueError("a river crossing needs a brook")
+            c = valley["course"]
+            z = c["z"] + min(2.42, 0.22 * c["length"])
+            center, level, _ = landscape.channel(c, z)
+            h = float(level) + 0.87
+            bridge = self.put(
+                "bridge", (float(center), h, z), defaults=dict(length=max(5.36, 1.2 * c["width"] + 2.32))
+            )
+            x, y, z = self.audit["bridge"]["pos"]
+            a = bridge.length / 2
+            for sign in (-1, 1):
+                pads.append((x + sign * (a + 0.32), z, y - 0.14, 0.65, bridge.width / 2 + 0.26))
+            paths.append((x - a - 1.6, z, x + a + 1.74, z, bridge.width * 0.68))
+        if {"shrine", "gate", "lantern"} & self.reason.keys():
+            x, z = round(plan.uniform(9.03, 9.84), 3), round(plan.uniform(-4.99, -4.17), 3)
+            if "shrine" in self.reason:
+                self.put("shrine", (x, 0.32, z))
+                x, y, z = self.audit["shrine"]["pos"]
+                pads.append((x, z, y, 2.29, 2.12))
+            else:
+                y = 0.32
+            if "gate" in self.reason:
+                self.put("gate", (x, y - 0.651, z + 5.54), defaults=dict(height=3.32))
+            if "lantern" in self.reason:
+                count = self.observed_count("lantern", 2)
+                if count > 10:
+                    raise ValueError("at most ten lanterns on the approach")
+                for i in range(count):
+                    k = "lantern" if i == 0 else f"lantern-{i + 1}"
+                    lane = 0.82 if i < 2 else 1.46
+                    self.put(
+                        k,
+                        (x + (1 if i % 2 else -1) * lane, y - 0.651, z + 4.107 + 1.94 * (i // 2)),
+                        source="lantern" if i else None,
+                    )
+            pads.append((x, z + 6.06, y - 0.651, 1.93, 2.41))
+            if "lantern" in self.reason and count > 2:
+                pads.append((x, z + 9.69, y - 0.651, 1.93, 2.28))
+            paths += [(x, z + 0.61, x, z + 10.98, 1.17), (0, 5.9, x, z + 10.98, 1.05)]
+            if "shrine" in self.reason:
+                for i in range(5):
+                    name = f"step-{i + 1}"
+                    self.fixed.append(
+                        dict(
+                            id=name,
+                            asset="kit.solid@1",
+                            pos=[x, y - i * 0.128 - 0.143, z + 1.71 + i * 0.429],
+                            params=dict(
+                                size=[2.19, 0.298, 0.475],
+                                surface="slate",
+                                color=self.palette["stone"]["color"],
+                            ),
+                        )
+                    )
+        land = self.put("ground", defaults=dict(**valley, detail=(1, 1, 2, 3)[n]))
+        if (
+            any(self.audit["ground"]["pos"])
+            or self.audit["ground"]["yaw"]
+            or land.course != (self.specs["brook"].course if "brook" in self.specs else None)
+        ):
+            raise ValueError("ground, trees and water share one coordinate system and course")
+        if "forest" in self.reason:
+            site = land.model_dump(include=set(landscape.Site.model_fields))
+            trees = self.put(
+                "forest",
+                defaults=dict(
+                    **site,
+                    trees=(24, 53, 108, 158)[n],
+                    shrubs=(24, 53, 111, 188)[n],
+                    tufts=(190, 810, 1900, 3300)[n],
+                    ferns=(6, 14, 27, 38)[n],
+                    reach=min(land.extent, 34.0),
+                    density=(0.45, 0.71, 1.03, 1.22)[n],
+                ),
+            )
+            if trees.model_dump(include=set(landscape.Site.model_fields)) != site or (
+                any(self.audit["forest"]["pos"]) or self.audit["forest"]["yaw"]
+            ):
+                raise ValueError("change the site on ground to keep all roots planted")
+        if "rock" in self.reason:
+            self.put("rock", (2.43, -0.44, 1.98))
+        if "leaves" in self.reason:
+            if "house" in self.rooms:
+                x, y, z, w, d = self.rooms["house"]
+                self.put(
+                    "leaves",
+                    (x, y + 0.001, z + 0.63),
+                    defaults=dict(width=2 * w - 0.21, depth=1.1, count=219),
+                )
+            else:
+                self.reason.pop("leaves")
+        return {"camera_inside": False}
+
+    def interior(self):
+        floor = dict(size=(self.width, self.depth), height=self.height, gap=0.105)
+        room = dict(floor=floor)
+        if self.setting == "glasshouse":
+            glass = self.put(
+                "houseglass", defaults=dict(width=self.width, depth=self.depth, height=self.height)
+            )
+            if any(self.audit["houseglass"]["pos"]) or self.audit["houseglass"]["yaw"]:
+                raise ValueError("houseglass must align with the interior floor")
+            self.width, self.depth, self.height = glass.width, glass.depth, glass.height
+            floor.update(size=(self.width, self.depth), height=self.height)
+            floor["keep_clear"] = [(-0.96, self.depth * 0.2, 0.96, self.depth / 2)]
+            room["camera_inside"] = False
+        else:
+            room["hall"] = dict(
+                asset="room.works@2",
+                wall=self.palette["plaster"]["color"],
+                stripe=self.palette["paint"]["color"],
+                frame=self.palette["frame"]["color"],
+            )
+        if "leaves" in self.reason:
+            self.put(
+                "leaves",
+                (0, 0.0016, 0),
+                defaults=dict(
+                    width=self.width - 0.42,
+                    depth=self.depth - 0.51,
+                    count=round(self.width * self.depth * 3.48),
+                ),
+            )
+        return room
+
+    def dress(self):
+        # Create finite packing surfaces first. Their 3D loops, overhangs and
+        # obstructions are checked again against the actual meshes by stage.
+        for key in list(self.reason):
+            if key in self.items:
+                continue
+            opt, kind, stock = self.item(key)
+            if opt.pos:
+                if opt.count and opt.count > 1:
+                    raise ValueError(f"{key}: pin a single object")
+                self.put(key)
+                continue
+            defaults = {}
+            if kind == "table":
+                if self.setting == "valley":
+                    defaults.update(
+                        width=1.48,
+                        height=0.37,
+                        depth=0.78,
+                        joinery="timber",
+                        wet=self.condition["wet"] * 0.056,
+                        frame=self.palette["wood"]["color"],
+                    )
+                elif self.setting == "glasshouse":
+                    defaults.update(width=2.41, height=0.91, depth=0.96)
+                elif self.setting == "workshop":
+                    defaults.update(width=2.31, height=0.904)
+            if kind == "crock" and self.condition["wet"] > 0.6:
+                defaults.update(liquid=True)
+            if kind == "ledger" and self.setting == "valley":
+                defaults.update(count=1, surface="textile")
+            if kind == "fern":
+                defaults.update(size=0.52, pot=True)
+            if kind == "drawers" and self.setting == "archive":
+                defaults.update(rows=6, surface="hardwood", color=self.palette["wood"]["color"])
+            if kind == "lamp":
+                defaults.update(lit=self.setting != "valley")
+            self.params(key, defaults)
+        for key, spec in self.specs.items():
+            if self.items[key]["asset"] in ("set.table@1", "set.drawers@1"):
+                self.shelves[key] = dict(
+                    on=f"{key}:top",
+                    size=(spec.width - 0.039, spec.depth - 0.039),
+                    height=1.08,
+                    gap=0.014,
+                    items=[],
+                )
+        for key in self.reason:
+            if "support" in self.audit[key]:
+                continue
+            opt, kind, stock = self.item(key)
+            on = opt.on or stock.support
+            if on == "floor" and self.setting == "valley":
+                on = "room"
+            if on != "floor" and on not in self.shelves:
+                raise ValueError(
+                    f"{key}: support {on} unavailable. Add the host, use pos, or change setting"
+                )
+            if on == key:
+                raise ValueError(f"{key}: self support")
+            if on == "floor":
+                dest = self.placements
+            else:
+                dest = self.shelves[on]["items"]
+            how_many = 1
+            if kind == "fern" and self.setting == "glasshouse":
+                how_many = {"bare": 1, "sparse": 4, "normal": 9, "rich": 17}[self.guide.density]
+            if kind == "drawers" and self.setting == "archive" and self.guide.density != "bare":
+                how_many = 2
+            count = self.observed_count(key, how_many)
+            if opt.kind and opt.count is None:
+                count = 1
+            zone = ZONES.get(kind, "any")
+            pinned, yaw = None, 0
+            if kind == "chest" and on == "room":
+                w, d = self.rooms["house"][-2:]
+                pinned = (-min(w - 1.19, 1.372), -d / 2 + 0.806)
+            if kind == "cushion" and on == "room":
+                pinned, yaw = (1.192, -0.557), -8
+            if key == "table":
+                pinned = (
+                    (0, -0.643)
+                    if on == "room"
+                    else (-1.78, -0.39)
+                    if self.setting == "glasshouse"
+                    else (0, 0)
+                )
+                if self.setting == "pump-room":
+                    pinned = (2.12, -0.19)
+            if kind == "fern" and self.setting == "glasshouse":
+                zone = "any"
+            if kind == "drawers" and count > 1:
+                zone = "back"
+            if on in self.shelves and on != "room":
+                zone = {
+                    "lamp": "back-left",
+                    "mug": "front-right",
+                    "ledger": "right",
+                    "jar": "back-right",
+                    "oil": "back-right",
+                    "pot": "back-left",
+                }.get(kind, "any")
+                if kind == "crock":
+                    pinned = (-0.12, 0.079)
+                    if self.setting == "valley":
+                        pinned, yaw = (-0.135, -0.125), 151
+                if kind == "tap":
+                    pinned = (-0.11, -0.273)
+                if kind == "tools":
+                    pinned = (-0.104, 0)
+                if kind == "ledger" and self.setting == "valley":
+                    pinned, yaw = (0.231, 0.118), -11
+            if count > 1:
+                pinned = None
+                if on != "floor":
+                    zone = "any"
+            if opt.zone is not None:
+                zone, pinned = opt.zone, None
+            if opt.at is not None:
+                pinned = opt.at
+            yaw = yaw if opt.yaw is None else opt.yaw
+            if pinned is not None:
+                zone = "any"
+            entry = dict(**self.items[key], count=count, zone=zone, yaw=yaw)
+            if count > 1 and opt.yaw is None and kind in ("fern", "crate", "ledger", "pot", "jar"):
+                entry["yaw_jitter"] = 24
+            if pinned is not None:
+                entry["at"] = list(pinned)
+            dest.append(entry)
+            self.audit[key].update(support=on, count=count, at=pinned, zone=zone, yaw=yaw)
+        for surface in self.shelves.values():
+            if not surface["items"]:
+                continue
+            host = surface["on"].partition(":")[0]
+            if self.audit[host].get("count", 1) > 1:
+                raise ValueError(f"give the support {host} a single identity before placing props on it")
+
+    def weather(self):
+        if self.guide.weather:
+            return self.guide.weather.model_dump()
+        storm = self.condition["storm"]
+        wind = self.condition["wind"]
+        strikes = []
+        for b in self.doc.shots:
+            if not seen(b.text, "blitz blitze blitzt lightning"):
+                continue
+            line = plain(b.text)
+            if re.search(r"\b(?:kein\w*|ohne|no|without)\s+(?:blitz\w*|lightning)", line):
+                continue
+            a, end = [f / self.doc.fps for f in b.frames]
+            timestamp = re.search(r"\b(?:sekunde|second)\s+([0-9]+(?:[.,][0-9]+)?)\b", line)
+            if not timestamp:
+                timestamp = re.search(r"\b([0-9]+(?:[.,][0-9]+)?)\s*(?:s|seconds|sekunden)\b", line)
+            at = float(timestamp[1].replace(",", ".")) if timestamp else round(a + (end - a) * 0.45, 4)
+            if not a <= at < end:
+                raise ValueError(f"line {b.line}: lightning time outside shot. Use absolute seconds")
+            strikes.append(dict(at_s=at))
+        return dict(
+            wind=(2.84, -0.75) if storm else (1.14, 0.26) if wind else (0, 0),
+            gust=0.82 if storm else 0.45,
+            clouds=0.994 if storm else 0.19,
+            mist=0.83 if self.condition["mist"] else 0,
+            flashes=strikes,
+        )
+
+    def illumination(self):
+        light = self.condition["light"]
+        direction, sun, sky, fill, ambient = {
+            "storm": (
+                (-0.42, 0.61, 0.68),
+                (0.311, 0.352, 0.37),
+                "859bad",
+                (0.63, 0.755, 0.844),
+                (0.048, 0.053, 0.069),
+            ),
+            "day": (
+                (-0.49, 0.67, 0.58),
+                (3.15, 2.87, 2.58),
+                self.palette["sky"]["color"],
+                (0.33, 0.41, 0.56),
+                (0.013, 0.017, 0.024),
+            ),
+            "night": (
+                (-0.4, 0.52, -0.52),
+                (0.091, 0.129, 0.19),
+                "112339",
+                (0.038, 0.063, 0.11),
+                (0.006, 0.009, 0.014),
+            ),
+            "dusk": (
+                (0.79, 0.29, -0.34),
+                (3.88, 2.17, 0.91),
+                "e5b28a",
+                (0.27, 0.33, 0.46),
+                (0.017, 0.019, 0.024),
+            ),
+            "dawn": (
+                (-0.87, 0.32, -0.31),
+                (4.39, 2.97, 1.68),
+                "cebeac",
+                (0.28, 0.39, 0.55),
+                (0.019, 0.024, 0.034),
+            ),
+        }[light]
+        if self.palette["sky"]["method"] in ("guide", "region"):
+            sky = self.palette["sky"]["color"]
+        panels = []
+        env = dict(
+            sun=direction,
+            sun_rgb=sun,
+            sky=sky,
+            fill=fill,
+            ambient=ambient,
+            exposure=0.615 if light == "storm" else 0.29,
+            panels=panels,
+            denoise=0.31,
+            reflected_lights=True,
+        )
+        if "house" in self.rooms:
+            # Translucent shoji re-emit diffuse sky on their inner face. The
+            # light cards follow the bay grid, including a resized house.
+            w, d = self.rooms["house"][-2:]
+            scale = min(1.0, (w / 4.55) ** 1.37)
+            panels.append(
+                dict(
+                    attach="house:door",
+                    pos=(0, 0.09, 0.08),
+                    aim=(0.24, -0.39, -2.91),
+                    size=(max(0.2, self.specs["house"].opening), 1.94),
+                    radiance=[v * 3.86 for v in fill],
+                    specular=0.46,
+                )
+            )
+            panels.append(
+                dict(
+                    attach="house:room",
+                    pos=(-w + 0.107, 1.18, 0.91 - d / 2),
+                    aim=(0, 1.18, 0.91 - d / 2),
+                    size=(1.67, 1.62),
+                    radiance=[v * scale * k for v, k in zip(fill, (9.91, 9.52, 8.35))],
+                    specular=0.72,
+                )
+            )
+            panels.append(
+                dict(
+                    attach="house:room",
+                    pos=(w - 0.109, 1.16, 0.87 - d / 2),
+                    aim=(0, 1.16, 0.87 - d / 2),
+                    size=(1.64, 1.62),
+                    radiance=[v * scale * k for v, k in zip(fill, (4.3, 4.7, 4.9))],
+                    specular=0.52,
+                )
+            )
+            panels.append(
+                dict(
+                    attach="house:door",
+                    pos=(1.82, 0.13, -0.108),
+                    aim=(1.82, 0.13, -3.39),
+                    size=(1.62, 1.69),
+                    radiance=[v * k for v, k in zip(fill, (1.59, 1.7, 1.79))],
+                    specular=0.23,
+                )
+            )
+        elif self.setting != "valley":
+            panels.append(
+                dict(
+                    pos=(self.width * 0.36, self.height * 0.67, self.depth * 0.22),
+                    aim=(0, 0.68, 0),
+                    size=(2.18, 1.79),
+                    radiance=[v * 4.73 for v in fill],
+                )
+            )
+        for key, obj in self.items.items():
+            if obj["asset"] == "set.lamp@1" and self.specs[key].lit:
+                count = self.audit[key].get("count", 1)
+                for i in range(count):
+                    host = key if count == 1 else f"{key}-{i + 1:03}"
+                    panels.append(
+                        dict(
+                            attach=f"{host}:light",
+                            pos=(0, 0, 0),
+                            aim=(0, -0.34, 0.114),
+                            size=(0.126, 0.126),
+                            radiance=(22, 14.86, 8.31),
+                        )
+                    )
+        weather = self.weather()
+        if self.guide.weather or self.condition["wind"] or self.condition["storm"] or weather["mist"]:
+            env["weather"] = weather
+        if weather["mist"] or light == "storm":
+            env["haze"] = dict(
+                center=[0, 4.9, -4],
+                size=[100, 19, 110],
+                extinction=0.015 if light == "storm" else 0.009,
+                albedo="ced8e2" if light == "storm" else "eee8dc",
+                anisotropy=0.42,
+            )
+        if self.condition["rain"]:
+            env["rain"] = dict(
+                center=[0, 6, 0],
+                size=[49, 19, 44],
+                wind=weather["wind"],
+                scattering=4.3 if self.condition["storm"] else 1.74,
+                mm_per_hour=51 if self.condition["storm"] else 18,
+                wetness=self.condition["wet"],
+            )
+        return env
+
+    def build(self):
+        params = self.valley() if self.setting == "valley" else self.interior()
+        self.dress()
+        venue = Venue(
+            version=1,
+            seed=self.seed,
+            environment=self.illumination(),
+            objects=self.fixed,
+            place=self.placements,
+            surfaces={k: v for k, v in self.shelves.items() if v["items"]},
+            **params,
+        )
+        return venue

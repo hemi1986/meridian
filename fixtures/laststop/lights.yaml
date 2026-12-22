@@ -1,0 +1,46 @@
+# Oriented 1920 × 1080 reference in docs/lark.png. Pixel centres start at 0.
+# The scene specifies a wheel diameter of 0.74 m and light centres at Y=3.687 m.
+version: 1
+source: rcc5e7d959bcf
+scale: {base: [805, 578], top: [806, 512], height_m: 0.74, basis: measured}
+x_lines:
+  - [380, 284, 735, 231]
+  - [561, 315, 887, 277]
+  - [265, 241, 1044, 79]
+  - [267, 260, 1041, 114]
+y_lines:
+  - [646, 323, 651, 474]
+  - [1072, 463, 1070, 606]
+  - [1231, 460, 1228, 617]
+z_lines:
+  - [380, 284, 561, 315]
+  - [735, 231, 887, 277]
+  - [887, 511, 950, 506]
+max_error_px: 4
+target: body
+pins:
+  rear: {pixel: [618, 564]}
+  tail: {pixel: [558, 535], z: origin}
+  nose: {pixel: [879, 552], z: origin}
+  bumper: {pixel: [960, 478], x: nose}
+  hood: {pixel: [879, 477], z: origin}
+  cabin: {pixel: [660, 425], z: origin}
+  window: {pixel: [756, 424], z: origin}
+  glass: {pixel: [831, 425], x: window}
+  light-a: {pixel: [380, 284], plane: 3.687}
+  light-b: {pixel: [735, 231], plane: light-a}
+  light-c: {pixel: [561, 315], plane: light-a}
+  light-d: {pixel: [705, 297], plane: light-a}
+  light-e: {pixel: [887, 277], plane: light-a}
+blocks:
+  body: {at: tail, opposite: bumper, base: tail, top: hood, color: '458C98'}
+  cab: {at: cabin, opposite: glass, base: hood, top: cabin, color: 'D8D6C7'}
+  lamp-a: {at: light-a, span: [1.32, 0.33], base: light-a, top: 3.77}
+  lamp-b: {at: light-b, span: [1.32, 0.33], base: light-a, top: 3.77}
+  lamp-c: {at: light-c, span: [1.32, 0.33], base: light-a, top: 3.77}
+  lamp-d: {at: light-d, span: [1.32, 0.33], base: light-a, top: 3.77}
+  lamp-e: {at: light-e, span: [1.32, 0.33], base: light-a, top: 3.77}
+  ground: {at: origin, span: [38, 38], base: -0.07, top: 0, color: '65666A'}
+checks:
+  rear-hub: {x: rear, z: rear, level: 0.37, pixel: [619, 535]}
+  middle-light: {x: light-d, z: light-a, level: light-a, pixel: [534, 261]}

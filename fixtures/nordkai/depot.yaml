@@ -1,0 +1,63 @@
+version: 1
+seed: 13824
+floor: {size: [14.4,32.4], height: 9.4}
+environment:
+  sun: [-.64,.27,.54]
+  sun_rgb: [.317,.619,1.022]
+  ambient: [.021,.028,.043]
+  fill: [.052,.083,.167]
+  sky: "647688"
+  exposure: .665
+  bloom: .145
+  haze: {center: [0,4.6,0], size: [14.4,11,32.4], extinction: .0115, anisotropy: .43, albedo: "a7bacc"}
+  boot_trails:
+    - {start: [3.7,8.4], end: [2.4,4.45], step_m: .478}
+  panels:
+    - {pos: [4.24,4.066,8.1], aim: [3.39,.7,7.44], size: [.394,.395], radiance: [48.5,26.73,10.98]}
+    - {pos: [4.24,4.066,2.7], aim: [2.76,.7,2.7], size: [.39,.39], radiance: [52.42,25.32,10.9]}
+    - {pos: [-4.24,4.066,8.1], aim: [-3.88,0,8], size: [.37,.37], radiance: [41,20.33,9.74]}
+    - {pos: [-4.24,4.066,-2.7], aim: [-2.4,.74,-2.65], size: [.37,.37], radiance: [15.4,8.73,3.21]}
+    - {attach: motor, pos: [.93,1.404,8.739], aim: [1.73,.54,13.2], size: [.218,.218], radiance: [12.61,7.64,3.98]}
+    - {pos: [3.83,1.876,7.269], aim: [4.36,1.213,6.34], size: [.522,.139], radiance: [15.16,12.95,9.41]}
+    - {pos: [-6.91,3.55,3.85], aim: [-1,1.52,4.12], size: [2.16,1.39], radiance: [.882,1.375,2.056]}
+    - {attach: motor, pos: [0,3.081,6.6], aim: [0,1.11,6.6], size: [.412,.41], radiance: [18.52,9.73,4.98]}
+objects:
+  - {id: motor, asset: rail.motor@1, pos: [0,-1.1,-2.3], params: {route: LEERFAHRT, number: "312-19", paint: "274b62", cream: "c4c6b7", seat: "804f39", lit: true}}
+  - {id: axle0, asset: rail.axle@1, attach: motor:axle-0, seed: 2011}
+  - {id: axle1, asset: rail.axle@1, attach: motor:axle-1, seed: 2011}
+  - {id: axle2, asset: rail.axle@1, attach: motor:axle-2, seed: 2011}
+  - {id: axle3, asset: rail.axle@1, attach: motor:axle-3, seed: 2011}
+  - {id: track, asset: rail.track@1, pos: [0,-1.1,0], params: {length: 77}}
+  - {id: shed, asset: hall.vault@1, params: {bays: 6, span: 14.4, rise: 3, wall: "80604c", tile: "555653", frame: "733b2c"}}
+  - {id: wires, asset: hall.suspension@1, params: {bays: 6, color: "583325"}}
+  - {id: apron, asset: rail.platform@1, pos: [1.681,0,0], params: {length: 32.4, width: 5.57, color: "73685a", line: "cd693c"}}
+  - {id: service, asset: rail.platform@1, pos: [-1.681,0,0], rot: [0,180,0], params: {length: 32.4, width: 5.57, color: "706663", line: "d3bb6f", wet: false}}
+  - {id: works, asset: city.block@1, pos: [19.267,-1.63,-3], rot: [0,-90,0], params: {bays: 13, floors: 3, canopies: false, wall: "7f553b"}}
+  - {id: loft, asset: city.block@1, pos: [-26,-1.1,-7], rot: [0,90,0], params: {bays: 11, floors: 2, canopies: false}}
+  - {id: trackno, asset: street.sign@1, pos: [2.73,3.257,5.4], params: {mount: pendant, label: "3A", width: .847, height: .672, reach: 3.275, color: "8a3c21"}}
+  - {id: warning, asset: street.sign@1, pos: [-3.43,3.12,0], params: {mount: pendant, label: WERKSTATT, width: 2.118, height: .431, reach: 3.372, color: "222e2b", ink: "e7ae54"}}
+  - {id: clock, asset: street.clock@1, pos: [-4.76,3.014,2.17], rot: [0,16,0], params: {hour: 5, minute: 12, frame: "80392c"}}
+  - {id: hand, asset: street.second@1, attach: clock:hand, rot: [0,0,-35], motion: {type: spin, axis: z, degrees_sec: -6}}
+  - {id: rear, asset: street.second@1, attach: clock:reverse, rot: [0,0,-35], motion: {type: spin, axis: z, degrees_sec: -6}}
+  - {id: lift, asset: works.trolley@1, pos: [3.232,0,5.1], rot: [0,-34,0]}
+  - {id: parts, asset: works.trolley@1, pos: [-3.587,0,7.491], rot: [0,21,0], params: {color: "cb6b37"}}
+  - {id: chest, asset: works.case@2, pos: [2.84,0,3.02], rot: [0,24,0], params: {tag: "3A"}}
+  - {id: roll, asset: works.hose@1, pos: [3.613,0,2.61]}
+  - {id: tools, asset: works.tools@1, pos: [2.614,0,5.814], rot: [0,-17,0]}
+  - {id: line, asset: works.hose@1, pos: [-3.043,0,4.227]}
+  - {id: fitter, asset: works.bench@1, pos: [5.917,0,3.271], rot: [0,-90,0]}
+  - {id: bench, asset: works.bench@1, pos: [-5.861,0,6.54], rot: [0,90,0], params: {color: "672e21"}}
+  - {id: seats, asset: street.bench@1, pos: [5.613,0,-5.653], rot: [0,-90,0]}
+  - {id: paper, asset: press.paper@1, attach: seats:seat, pos: [.37,.002,.023], rot: [0,-9,0]}
+  - {id: bin, asset: street.bin@1, pos: [-5.76,0,4.46], params: {metal: false}}
+  - {id: cabinet, asset: works.cabinet@1, pos: [5.952,.93,-.149], rot: [0,-90,0]}
+  - {id: grille, asset: works.louver@1, attach: cabinet:face, pos: [0,-.46,.01]}
+  - {id: grit, asset: works.sweep@1, pos: [4.96,0,6.31], params: {count: 317, width: 3.57, depth: 4.322}}
+  - {id: gravel, asset: works.sweep@1, pos: [-2.02,0,3.17], params: {count: 280, width: .706, depth: 14.2}}
+assembly:
+  version: 1
+  libraries: [district]
+  placements:
+    - {id: power, type: single, prefab: feeder, pos: [4.617,.93,6.262], rot: [0,-17,0]}
+    - {id: rack, type: grid, rows: 1, columns: 3, step: [1.287,1], prefab: feeder, pos: [-5.947,.93,-.397], rot: [0,90,0], vary_seed: true}
+    - {id: fence, type: grid, rows: 1, columns: 4, step: [1.122,1], prefab: terminal, pos: [4.449,0,-12.219]}

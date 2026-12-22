@@ -12,6 +12,7 @@ from meridian.project import Project
 # Pin only the public sample media. A newly supplied file with the same name is
 # still a different asset and must never silently become part of a release.
 PUBLIC_MEDIA = {
+    "docs/lark.png": "cc5e7d959bcf784165a13d8825db5b35b094cb380b339501be70af7c173e1c88",
     "docs/orbital.jpg": "c3093425e35ada503d3cac1c6cd0357b67d6940f44312bfa52555cd445dc2704",
     "projects/orbital/audio/song.wav": "d73b0bb68df271ee8c84ef7004071eb6b9bfa7c0a183ae0059dad6eefceeb7a8",
     "projects/orbital/assets/references/earth.jpg": "40a42c4511ccfbcdc6928d026a50da190e718772c7e6141ebd4ee9dbe946eda8",
@@ -23,6 +24,7 @@ BASE = (
     "LICENSE",
     ".gitattributes",
     "docs/orbital.jpg",
+    "docs/lark.png",
     "AGENTS.md",
     "README.md",
     "orbital.yaml",
@@ -39,6 +41,11 @@ CODE = (
     "meridian/generators/*.py",
     "meridian/viewer/screen.*",
     "meridian/viewer/stage.*",
+    "meridian/viewer/compare.*",
+    "meridian/viewer/blockout.*",
+    "meridian/viewer/tour.*",
+    "meridian/viewer/indexer.*",
+    "meridian/viewer/design.*",
     "meridian/shaders/*",
     "schemas/coreslopper/*",
     "docs/*.md",
@@ -53,6 +60,12 @@ CODE = (
     "integrations/coreslopper/*.md",
     "integrations/coreslopper/local/motion/*.ts*",
     "fixtures/*.yaml",
+    "fixtures/nordkai/*.yaml",
+    "fixtures/laststop/*.yaml",
+    "fixtures/laststop/*.md",
+    "fixtures/valley/*.yaml",
+    "fixtures/valley/*.md",
+    "fixtures/nordkai/studio/prefabs/*.yaml",
     "fixtures/studio/prefabs/*.yaml",
 )
 SAMPLE = (
@@ -83,10 +96,25 @@ def add(items, root, file):
     items[key] = file
 
 
+BINARY_MEDIA = {
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".webp",
+    ".tif",
+    ".tiff",
+    ".glb",
+    ".wav",
+    ".mplate",
+    ".mprop",
+    ".mp4",
+    ".mov",
+    ".exr",
+}
+
+
 def check_media(items):
-    media = {
-        k: v for k, v in items.items() if v.suffix.lower() in {".jpg", ".glb", ".wav", ".mplate", ".mp4"}
-    }
+    media = {k: v for k, v in items.items() if v.suffix.lower() in BINARY_MEDIA}
     if media.keys() != PUBLIC_MEDIA.keys():
         raise ValueError("unexpected release media list")
     for key, path in media.items():
@@ -189,7 +217,9 @@ def pack(files, root, output, index_name="SHA256SUMS.txt"):
             info = ZipInfo(root + "/" + key, date_time=(2026, 12, 17, 0, 0, 0))
             info.create_system = 3
             info.external_attr = 0o100644 << 16
-            codec = ZIP_STORED if key.endswith((".jpg", ".mp4", ".mplate")) else ZIP_DEFLATED
+            codec = (
+                ZIP_STORED if key.endswith((".jpg", ".png", ".mp4", ".mplate", ".mprop")) else ZIP_DEFLATED
+            )
             z.writestr(info, data, compress_type=codec, compresslevel=6)
 
         with ZipFile(temp, "w") as archive:
@@ -197,7 +227,7 @@ def pack(files, root, output, index_name="SHA256SUMS.txt"):
                 data = src.read_bytes()
                 if any(part in Path(k).parts for part in (".venv", ".work", ".meridian", "__pycache__")):
                     raise ValueError(f"unwanted cache: {k}")
-                if not k.endswith((".glb", ".wav", ".jpg", ".mp4", ".mplate")):
+                if Path(k).suffix.lower() not in BINARY_MEDIA:
                     text = data.decode("utf-8")
                     if (
                         str(Path.home()).lower() in text.lower()

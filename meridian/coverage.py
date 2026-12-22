@@ -20,6 +20,20 @@ from .scout import Scout, trace
 from .spec import Anchor, Name, Point, Record, Scene
 
 
+class Portrait(Record):
+    """Optional narrow-format framing. The subject, action and cue clock stay shared."""
+
+    radius: float | None = Field(None, gt=0.001, le=280)
+    bias: Point | None = None
+    fill: float | None = Field(None, ge=0.1, le=0.98)
+    fov: float | None = Field(None, ge=8, le=91)
+    yaw: float | None = None
+    pitch: float | None = Field(None, ge=-86, le=86)
+    iris_mm: float | None = Field(None, ge=0, le=170)
+    must_see: list[Anchor] = Field(default_factory=list, max_length=16)
+    safe_margin: float | None = Field(None, ge=0, lt=0.5)
+
+
 class Intent(Move):
     shot: Name
     include: list[Name] = Field(default_factory=list, max_length=32)
@@ -29,11 +43,21 @@ class Intent(Move):
     safe_margin: float = Field(0.025, ge=0, lt=0.5)
     min_transmission: float = Field(0.55, ge=0, le=1)
     arc: float = Field(80, ge=0, le=180)
+    pitch_arc: float = Field(17, ge=0, le=86)
     radius: float | None = Field(None, gt=0.001, le=280)
     bias: Point | None = None
     layer: int | None = Field(None, ge=0)
     frames: int | None = Field(None, ge=2, le=1000000, strict=True)
     note: str | None = Field(None, min_length=3)
+    portrait: Portrait | None = Field(None, exclude_if=lambda x: x is None)
+
+    def framing(self, tall):
+        if not tall or self.portrait is None:
+            return self
+        overrides = self.portrait.model_dump(exclude_none=True)
+        overrides["must_see"] = list(dict.fromkeys([*self.must_see, *self.portrait.must_see]))
+        overrides["safe_margin"] = max(self.safe_margin, self.portrait.safe_margin or 0)
+        return self.model_copy(update={**overrides, "portrait": None})
 
     def motion(self, search=None):
         radius, center = self.radius, self.bias
@@ -130,11 +154,13 @@ class Choice:
 
 
 def survey(search, intent, portrait, bounds=None):
+    intent = intent.framing(portrait)
     aspect = 9 / 16 if portrait else 16 / 9
+    haze = search.p.scene.environment.haze
 
     @lru_cache(maxsize=64)
     def cloud(frame):
-        return search.p.rig.fx.all(frame)
+        return search.p.rig.fx.all(frame) if search.p.rig.fx else None
 
     for key in intent.must_see:
         if key not in search.pose[search.start]:
@@ -171,8 +197,8 @@ def survey(search, intent, portrait, bounds=None):
                 for name, tree in search.blockers.items():
                     if np.any(trace(tree, poses.get(name), c.eye, rays) + 0.0003 < distances):
                         return False
-                if search.p.rig.fx and intent.min_transmission:
-                    if min(transmittance(cloud(frame), c.eye, points)) < intent.min_transmission:
+                if (search.p.rig.fx or haze) and intent.min_transmission:
+                    if min(transmittance(cloud(frame), c.eye, points, haze)) < intent.min_transmission:
                         return False
             x, y, z = c.project(poses[intent.target][:3, 3], aspect)
             if z <= 0.079 or min(x, 1 - x, y, 1 - y) < 0.01:
@@ -183,10 +209,12 @@ def survey(search, intent, portrait, bounds=None):
                     return False
         return True
 
-    result = search.search(intent.motion(search), intent.arc, portrait, limit=5, accepts=obeys)
+    result = search.search(
+        intent.motion(search), intent.arc, portrait, limit=5, accepts=obeys, pitch_arc=intent.pitch_arc
+    )
     items = []
     for quality in result["ranked"]:
-        lens = Lens(compose(Move.model_validate(quality["auto"]), portrait))
+        lens = Lens(compose(Move.model_validate(quality["auto"]), portrait), search.p.rig, search.shot)
         items.append(
             Choice(
                 quality, search.camera(lens, search.start).ahead, search.camera(lens, search.stop - 1).ahead

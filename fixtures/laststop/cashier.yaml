@@ -1,0 +1,23 @@
+version: 1
+fps: 24
+frames: 72
+cuts: []
+checks:
+  # Dimensions come from the established position at the end of Last Stop.
+  - {id: schrift-aus, kind: circuit, circuit: sign, start: 0, stop: 72, maximum: 0.000001}
+  - {id: stand, kind: motion, metric: travel_m, target: pickup, start: 0, stop: 72, maximum: 0.001}
+  - {id: parkposition, kind: motion, metric: distance_m, target: pickup, relative_to: super, start: 0, stop: 72, minimum: 2.85, maximum: 2.90, ground: true}
+  - {id: radstillstand, kind: motion, metric: turn_deg, target: front, start: 0, stop: 72, maximum: 0.01}
+  - {id: kasse, kind: rain, center: [5.4, 1.94, -6.31], size: [1.5, 0.9], grid: [15, 9], start: 0, stop: 72, maximum: 0}
+  # Demand a readable shift in focus rather than just a change to the distance metadata.
+  - {id: nah, kind: focus, target: merch-2-left-002, start: 0, stop: 72, threshold: 1.0, sequence: [0, 1]}
+  - {id: fern, kind: focus, target: pickup:cab, start: 0, stop: 72, threshold: 1.0, sequence: [1, 0]}
+  - {id: erster-blick, kind: focus, target: merch-2-left-002, start: 0, stop: 5, maximum: 0.1}
+  - {id: schlussbild, kind: focus, target: pickup:cab, start: 37, stop: 72, maximum: 0.1}
+  - {id: unschaerfe, kind: focus, target: merch-2-left-002, start: 37, stop: 72, minimum: 5.0}
+  # A point on a focus plane may still be hidden by foreground geometry.
+  - {id: ware, kind: picture, metric: area, mask: merch-2-left-002, start: 0, stop: 24, minimum: 0.008}
+  - {id: fenster, kind: picture, metric: area, mask: pickup, start: 0, stop: 72, minimum: 0.028}
+  - {id: zapfen, kind: picture, metric: area, mask: super, start: 0, stop: 72, minimum: 0.012}
+  - {id: lack, kind: picture, metric: luma, mask: pickup, start: 37, stop: 72, percentile: 75, minimum: 0.16}
+  - {id: zaehler, kind: picture, metric: contrast, mask: super, start: 37, stop: 72, minimum: 0.22}

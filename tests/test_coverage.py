@@ -49,6 +49,30 @@ class Coverage(unittest.TestCase):
         self.assertNotEqual(Project(dest).identity, Project(self.root).identity)
         self.assertTrue(all(s.portrait is not None for s in Project(dest).scene.shots))
 
+    def test_portrait_overrides_only_reframe_the_tall_lens(self):
+        baseline = coverage(self.root, self.cfg, self.root / "default")
+        self.brief["takes"][0]["portrait"] = {"fov": 31, "bias": [0.01, 0.015, 0], "iris_mm": 12}
+        write_yaml(self.cfg, self.brief)
+        reframed = coverage(self.root, self.cfg, self.root / "changed")
+        self.assertTrue(reframed["ok"])
+        a = read(baseline["bindings"])["takes"][0]
+        b = read(reframed["bindings"])["takes"][0]
+        self.assertEqual(a["auto"], b["auto"])
+        self.assertEqual(b["portrait"]["fov"], 31)
+        self.assertEqual(b["portrait"]["iris_mm"], 12)
+        self.assertEqual(b["portrait"]["bias"], [0.01, 0.015, 0])
+        item = self.brief["takes"][0]
+        item["must_see"] = ["hand"]
+        item["safe_margin"] = 0.08
+        item["portrait"].update(must_see=["hand", "glow"], safe_margin=0.05)
+        shot = Brief.model_validate(self.brief).takes[0]
+        self.assertEqual(shot.framing(True).safe_margin, 0.08)
+        self.assertEqual(shot.framing(True).must_see, ["hand", "glow"])
+        self.assertEqual(shot.framing(False).must_see, ["hand"])
+        item["portrait"]["target"] = "glow"
+        with self.assertRaises(ValueError):
+            Brief.model_validate(self.brief)
+
     def test_board_without_camera(self):
         write_yaml(self.root / "storyboard.yaml", board_for(Project(self.root)))
         self.scene.pop("shots")

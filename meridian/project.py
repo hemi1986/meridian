@@ -8,8 +8,9 @@ import numpy as np
 from PIL import Image
 
 from . import geo
-from .catalog import recipe, vehicles
+from .catalog import builder_sources, recipe, vehicles
 from .director import load
+from .generators import finishes
 from .io import checksum, digest, intact, intermediate, local, read, revision, write_json
 from .motion import Rig
 
@@ -70,11 +71,11 @@ def references(root, scene, models=None):
                 if models is not None:
                     models[name] = asset
             elif spec.role == "mesh":
-                from .glb import Model
+                from .forge import load_mesh
 
                 if spec.window:
                     raise ValueError("mesh input does not take a time window")
-                asset = Model(source)
+                asset = load_mesh(source)
                 record.update(asset.describe())
                 if models is not None:
                     models[name] = asset
@@ -97,8 +98,10 @@ class Mesh:
     v: np.ndarray
     f: np.ndarray
     auxiliary: np.ndarray | None = None
+    circuits: np.ndarray | None = None
 
     def summary(self):
+        kinds = np.unique(self.v[:, 11]).astype(int).tolist()
         return dict(
             id=self.name,
             key=self.key,
@@ -106,7 +109,8 @@ class Mesh:
             triangles=len(self.f),
             lower=self.v[:, :3].min(0),
             upper=self.v[:, :3].max(0),
-            materials=np.unique(self.v[:, 11]).astype(int).tolist(),
+            materials=kinds,
+            finish_slots=finishes.slots(kinds),
         )
 
 
@@ -154,29 +158,41 @@ class Project:
             self.compile()
         return self._geometry
 
-    def mesh(self, asset, params, seed, draw):
+    def mesh(self, asset, params, seed, draw, finish_map=None, edge_mm=0.0):
         # Limit the geometry dependency set to the selected builder. Changing a
         # room prop must not evict station meshes.
-        source = draw.__module__.partition(".")[2].replace(".", "/") + ".py"
-        key = digest(asset, params, seed, revision("geo.py", "generators/hardware.py", source))
+        key = digest(
+            asset, params, seed, revision("geo.py", "generators/hardware.py", *builder_sources(draw))
+        )
+        if edge_mm:
+            key = digest(key, "edge-mm", edge_mm, revision("generators/finishes.py"))
+        raw_key = key
+        if finish_map:
+            key = digest(raw_key, finish_map, revision("generators/finishes.py"))
         if key in self.meshes:
             return self.meshes[key]
-        path = self.cache / "meshes" / (key + ".npz")
+        path = self.cache / "meshes" / (raw_key + ".npz")
         v = f = None
         if intact(path):
             try:
                 with np.load(path, allow_pickle=False) as stored:
-                    if stored["key"].item() == key:
+                    if stored["key"].item() == raw_key:
                         v, f = stored["v"], stored["f"]
             except (ValueError, KeyError, OSError, EOFError):
                 v = None
         if v is None:
             inputs = params.copy()
-            if asset in ("library.glb@1", "library.actor@1", "library.plate@1"):
+            if asset in ("library.glb@1", "library.actor@1", "library.plate@1", "library.prop@1"):
                 inputs["model"] = self.models[inputs["source"]]
-            v, f = geo.build(draw, seed, **inputs)
+            # Props have already passed the mesh and normal checks. Preserve
+            # their float32 components instead of normalising them a second time.
+            if asset == "library.prop@1":
+                v, f = draw(**inputs)
+            else:
+                with geo.finish_edges(edge_mm, finishes.edge_surfaces() if edge_mm else None):
+                    v, f = geo.build(draw, seed, **inputs)
             with intermediate(path) as tmp:
-                np.savez(tmp, key=key, v=v, f=f)
+                np.savez(tmp, key=raw_key, v=v, f=f)
         if (
             v.ndim != 2
             or v.shape[1] != 12
@@ -186,7 +202,26 @@ class Project:
             or f.min() < 0
         ):
             raise ValueError(f"invalid compiled mesh {key}")
-        item = Mesh(asset, key, v, f)
+        if finish_map:
+            finishes.substitute(v, finish_map)
+        # Preserve the pre-transform position through static batching. Industrial
+        # surfaces use this channel for metric wear, glTF uses it for AO/alpha.
+        finished = v[:, 11] >= finishes.START
+        local_points = v[:, :3] if finished.any() else None
+        if local_points is not None:
+            # One registration per object, never per triangle. The same part
+            # keeps its scratches when it moves between fixed and moving sets.
+            phase = np.random.default_rng([seed, 7109]).random(2)
+            # Sealed floors carry oil and tyre distance. Landscape stock keeps
+            # grain direction, flow coordinates or root-to-tip blade weights.
+            v[finished & (v[:, 11] < finishes.SEALER), 6:8] = phase
+            # Rolled and coated parts keep a signed, metric bend along with
+            # their object phase. Recompute from the original mesh even for a
+            # portable prop. Existing material numbers retain both seed lanes.
+            shaped = (v[:, 11] >= finishes.LACQUER) & (v[:, 11] <= finishes.PRESSED)
+            if shaped.any():
+                v[shaped, 6] = finishes.curvature(v, f)[shaped]
+        item = Mesh(asset, key, v, f, local_points)
         self.meshes[key] = item
         return item
 
@@ -196,6 +231,8 @@ class Project:
         matrices = self.rig.matrices(0)
         fixed = []
         fixed_auxiliary = []
+        fixed_circuits = []
+        slots = self.scene.environment.light_slots
         keys = []
         self.draws = {}
         for obj in self.rig.order:
@@ -204,9 +241,13 @@ class Project:
             if recipe(obj.asset).family in ("glb", "actor"):
                 name = params["source"]
                 params.update(sha=self.refs[name]["sha256"], offset=self.models[name].offset)
-            if obj.id in self.rig.plates:
+            if obj.id in self.rig.plates or recipe(obj.asset).family == "prop":
                 params.update(sha=self.refs[params["source"]]["sha256"])
-            mesh = self.mesh(obj.asset, params, seed, recipe(obj.asset).build)
+            if obj.finish_map and recipe(obj.asset).family not in ("static", "prop"):
+                raise ValueError(f"{obj.id}: finish_map needs a procedural part or a rigid .mprop")
+            if obj.edge_mm and recipe(obj.asset).family != "static":
+                raise ValueError(f"{obj.id}: edge_mm needs a rigid procedural recipe")
+            mesh = self.mesh(obj.asset, params, seed, recipe(obj.asset).build, obj.finish_map, obj.edge_mm)
             if obj.id in self.rig.actors:
                 # Allocate independent BVH ranges even when two instances share a mesh and clip.
                 player = self.rig.actors[obj.id]
@@ -224,6 +265,18 @@ class Project:
                     mesh = Mesh(mesh.name, mesh.key, mesh.v, mesh.f, coords)
             if obj.id in self.rig.plates:
                 mesh = Mesh(mesh.name, digest(mesh.key, obj.id), mesh.v, mesh.f)
+            channel = slots.get(obj.id, 0)
+            if channel:
+                # A mesh used on two different circuits requires independent triangle
+                # IDs in ray queries, even if its generator inputs are identical.
+                mesh = Mesh(
+                    mesh.name,
+                    digest(mesh.key, "circuit", channel),
+                    mesh.v,
+                    mesh.f,
+                    mesh.auxiliary,
+                    np.full(len(mesh.v), channel, np.int32),
+                )
             self.nodes[obj.id] = mesh
             if self.rig.static[obj.id]:
                 tr = matrices[obj.id]
@@ -232,6 +285,8 @@ class Project:
                 v[:, 3:6] = v[:, 3:6] @ tr[:3, :3].T
                 fixed.append((v, mesh.f))
                 fixed_auxiliary.append(mesh.auxiliary)
+                if slots:
+                    fixed_circuits.append(mesh.circuits if channel else np.zeros(len(v), np.int32))
                 keys.append((mesh.key, tr))
             else:
                 self.draws[obj.id] = mesh
@@ -244,7 +299,11 @@ class Project:
                         for coords, (vertices, _) in zip(fixed_auxiliary, fixed)
                     ]
                 )
-            self.draws = {"@world": Mesh("@world", digest(keys), *geo.merge(fixed), ao), **self.draws}
+            channels = np.concatenate(fixed_circuits) if fixed_circuits else None
+            self.draws = {
+                "@world": Mesh("@world", digest(keys), *geo.merge(fixed), ao, channels),
+                **self.draws,
+            }
         for parent, j, name in self.rig.shoes:
             self.draws[name] = self.mesh("port.shoe@1", {}, 0, vehicles.latch)
         self._geometry = digest([(name, item.key) for name, item in self.draws.items()])

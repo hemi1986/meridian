@@ -2,6 +2,8 @@
 #include "rays.glsl"
 #include "instances.glsl"
 #include "panels.glsl"
+#include "sparks.glsl"
+#include "clouds.glsl"
 
 // One sphere per instance. The two triangles only bound the fragment work.
 // Shadow rays follow the same world BVH, masks and panels as the set.
@@ -28,14 +30,19 @@ vec3 radiance(vec3 P,vec3 V){
     vec3 L=normalize(sun+solarSample.x*u+solarSample.y*cross(sun,u));
     float g=turbulence.w;
     vec3 value=ambient+fill*.18;
-    value+=.25*sunlight*visible(P,L)*phaseHG(dot(V,L),g);
+    value+=.25*sunlight*visible(P,L)*lightThrough(P,L,1.e8)*phaseHG(dot(V,L),g);
     for(int i=0;i<cardCount;++i){
         vec3 D;float dist;
         vec3 light=cardSample(P,i,stratum,D,dist);
         int hit;
         if(dist>.0002 && intersectAll(P,D,true,dist,hit)<0){
-            value+=.25*light*phaseHG(dot(V,D),g);
+            value+=.25*light*lightThrough(P,D,dist)*phaseHG(dot(V,D),g);
         }
+    }
+    for(int i=0;i<sparkCount;i++){
+        vec3 L;float d,spread;int hit;
+        vec3 flux=sparkSample(i,P,L,d,spread);
+        if(intersectAll(P,L,true,d,hit)<0)value+=.25*flux*lightThrough(P,L,d)*phaseHG(dot(V,L),g);
     }
     return value;
 }

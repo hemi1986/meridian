@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'">
+  <title>Meridian · Fundus</title>
+  <style>/*CSS*/</style>
+</head>
+<body>
+  <header>
+    <svg viewBox="0 0 42 42" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+      <circle cx="21" cy="21" r="18"/><ellipse cx="21" cy="21" rx="8" ry="18" transform="rotate(32 21 21)"/>
+      <path d="M1 21h40M10 15l4 4 7-7 12 13" />
+    </svg>
+    <span>Meridian</span><i>/</i><h1>Fundus</h1>
+    <a href="catalog.json" download>JSON <span aria-hidden="true">↓</span></a>
+  </header>
+  <main>
+    <section class="library" aria-label="Bauteile">
+      <div class="filters">
+        <label><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M12.5 12.5 18 18"/></svg><input id="query" type="search" aria-label="Bauteile suchen" placeholder="Bauteil, Material, Anschluss"></label>
+        <select id="group" aria-label="Bereich"><option value="">Alle Bereiche</option></select>
+        <div class="measure"><output id="total" aria-live="polite"></output><label><input id="all" type="checkbox">Alle Versionen</label></div>
+      </div>
+      <div id="grid"></div>
+      <p id="empty" hidden>Keine Bauteile gefunden. <button id="reset">Filter löschen</button></p>
+    </section>
+    <aside id="detail" aria-label="Bauteilansicht">
+      <div class="detailhead">
+        <div><small id="field"></small><h2 id="title"></h2></div>
+        <code id="identifier"></code>
+        <button id="back" aria-label="Zurück zum Fundus">×</button>
+      </div>
+      <div id="plates">
+        <div id="picture">
+          <img id="photo" alt="">
+          <div id="spot" hidden></div>
+          <div id="unit"></div>
+          <span id="tilt" hidden></span>
+        </div>
+        <div class="buttons" id="angles" role="group" aria-label="Ansicht">
+          <button data-dir="iso">Räumlich</button><button data-dir="front">Vorn</button><button data-dir="right">Rechts</button><button data-dir="top">Oben</button>
+        </div>
+        <dl id="sizes"></dl>
+        <p id="stats"></p>
+        <a id="sibling" hidden></a>
+        <div id="socket"><label for="point">Anschluss</label><select id="point"></select></div>
+        <div id="where"></div>
+      </div>
+      <p id="supply" hidden></p>
+      <details id="materials" hidden>
+        <summary id="slots"></summary>
+        <p>Wähle die Oberflächen für den YAML-Block. Die Modellansicht zeigt die Grundfarben. Glanz und Abnutzung siehst du im Render.</p>
+        <div id="bindings"></div>
+        <button id="clear" type="button">Alle zurücksetzen</button>
+      </details>
+      <div class="action"><h3 id="how">Objekt in YAML</h3><button id="copy">Kopieren</button></div>
+      <pre id="snippet" tabindex="0"></pre>
+      <details>
+        <summary>Parameter und Bauhinweise</summary>
+        <p id="summary" lang="en"></p>
+        <pre id="defaults" tabindex="0"></pre>
+      </details>
+      <footer id="credit"></footer>
+    </aside>
+  </main>
+  <script type="application/json" id="payload">/*DATA*/</script>
+  <script>/*JS*/</script>
+</body>
+</html>

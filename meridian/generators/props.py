@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from . import finishes
 from . import hardware as hw
 
 
@@ -10,9 +11,9 @@ def panel(size, surface, color, screws, ink, labels, shape):
     short = min(w, h)
     lip = min(depth * 0.21, short * 0.011)
     if shape == "disc":
-        hw.drum(w * 0.5, -depth / 2, depth / 2, getattr(hw, surface.upper()), color, 120)
+        hw.drum(w * 0.5, -depth / 2, depth / 2, finishes.material(surface), color, 120)
     else:
-        hw.casing(hw.O, size, getattr(hw, surface.upper()), color, short * 0.045, lip)
+        hw.casing(hw.O, size, finishes.material(surface), color, short * 0.045, lip)
     if screws:
         r = min(short * 0.033, 0.0065, depth * 2)
         inset = np.sqrt(0.5) if shape == "disc" else 1.0
@@ -43,5 +44,5 @@ def cable(points, radius, surface, color, sides):
     ):
         raise ValueError("cable has a degenerate section")
     hw.tube(
-        path, radius, getattr(hw, surface.upper()), color, sides, caps=True, up=candidates[scores.argmin()]
+        path, radius, finishes.material(surface), color, sides, caps=True, up=candidates[scores.argmin()]
     )

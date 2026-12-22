@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'; form-action 'none'">
+  <title>Szenenbuch · Meridian</title>
+  <style>/*STYLES*/</style>
+</head>
+<body>
+  <header>
+    <div class="brand"><svg viewBox="0 0 42 42" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="21" cy="21" r="18"/><ellipse cx="21" cy="21" rx="8" ry="18"/><path d="M1 21h40M21 0v42"/></svg>Meridian <span>/</span> Szenenbuch</div>
+    <nav><a href="#shots">Einstellungen</a><a href="#studies" id="refLink">Studien</a><a href="#materials">Material</a><a href="#objects">Inventar</a><a href="#files">Dateien</a></nav>
+  </header>
+  <main>
+    <div id="intro"><div><p class="label" id="context"></p><h1 id="title"></h1></div><div id="stats"></div></div>
+    <section id="shots">
+      <div id="stage">
+        <div id="screen"><a id="zoom"><img id="image" alt=""></a><p id="missing" hidden></p></div>
+        <div class="info" aria-live="polite">
+          <div class="between"><b id="take" class="label"></b><span id="time" class="mono"></span></div>
+          <p id="text"></p>
+          <dl id="detail"></dl>
+          <div id="pager"><button id="prev" title="Vorige Einstellung" aria-label="Vorige Einstellung">←</button><button id="next" title="Nächste Einstellung" aria-label="Nächste Einstellung">→</button><a id="map" href="shoot/Plan.html">Raumplan ↗</a></div>
+        </div>
+      </div>
+      <div id="strip" aria-label="Einstellung wählen"></div>
+      <p class="caption" id="preview"></p>
+      <div id="review" hidden></div>
+    </section>
+    <section id="studies">
+      <div class="between"><h2>Bildstudien</h2><span id="refCount" class="label"></span></div>
+      <div id="gallery"></div>
+      <div id="inspect">
+        <div id="figure"><div id="photo"><a id="original"><img id="source" alt=""></a><svg id="marks" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg></div></div>
+        <div id="notes"><p id="role" class="label"></p><h3 id="filename"></h3><p id="use"></p><div id="samples"></div><div id="credit"></div></div>
+      </div>
+    </section>
+    <section id="materials">
+      <h2>Material &amp; Licht</h2>
+      <div id="conditions"></div>
+      <div id="chips"></div>
+      <p class="caption">Jedes Feld zeigt den Ausgangston, die Bildprobe und den gewählten Farbwert. Eine angenäherte Bildfarbe enthält auch den Einfluss von Licht und Kamera. Die Oberfläche entsteht in 3D.</p>
+    </section>
+    <section id="objects">
+      <div class="between"><h2>Inventar</h2><label><input id="filter" type="search" aria-label="Inventar filtern" placeholder="Objekt suchen"></label></div>
+      <div id="inventory"></div>
+      <p class="caption" id="inventoryInfo"></p>
+    </section>
+    <section id="files">
+      <h2>Projektdateien</h2>
+      <div id="links"></div>
+      <p id="signature"></p>
+    </section>
+  </main>
+  <script type="application/json" id="data">/*DATA*/</script>
+  <script>/*APP*/</script>
+</body>
+</html>

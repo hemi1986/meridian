@@ -10,6 +10,7 @@ from meridian.delivery import measure
 from meridian.io import HOME, checksum, read, write_yaml
 from meridian.production import Edit, Production, produce
 from meridian.project import Project
+from meridian.proof import review
 from meridian.render import Profile
 from tools.compare_edits import raw
 
@@ -111,6 +112,27 @@ class Producing(unittest.TestCase):
             self.assertTrue((decoded[:10] == decoded[24:]).all())
             self.assertFalse((decoded[:10] == decoded[10:20]).all())
         self.assertEqual(measure(self.out / "16x9/test-reel-hdr.mp4")["frames"], 34)
+        contract = self.root / "proof.yaml"
+        receipt = self.out / "production.json"
+        write_yaml(
+            contract,
+            dict(
+                version=1,
+                fps=read(receipt)["edit"]["fps"],
+                frames=34,
+                checks=[
+                    dict(id="visible", kind="picture", metric="contrast", start=0, stop=34, minimum=0.001)
+                ],
+            ),
+        )
+        proof = review(self.file, contract, edit=True, movie=receipt)
+        self.assertTrue(proof["verified"])
+        self.assertEqual(proof["inputs"]["movie"], checksum(self.out / "16x9/test-reel.mp4"))
+        changed = dict(self.spec, title="Unexpected edit")
+        write_yaml(self.file, changed)
+        with self.assertRaisesRegex(ValueError, "match this edit"):
+            review(self.file, contract, edit=True, movie=receipt)
+        write_yaml(self.file, self.spec)
         b = produce(self.file, self.out, self.profile, strict=True)
         self.assertTrue(b["reused"])
         self.assertEqual(a["key"], b["key"])
@@ -118,3 +140,6 @@ class Producing(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "modified"):
             produce(self.file, self.out, self.profile, strict=True)
         self.assertEqual(a["player"].read_text("utf-8"), "Edited")
+        (self.out / "16x9/test-reel.mp4").write_bytes(b"edited")
+        with self.assertRaisesRegex(ValueError, "missing or modified"):
+            review(self.file, contract, edit=True, movie=receipt)

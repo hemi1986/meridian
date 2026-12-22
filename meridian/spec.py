@@ -1,5 +1,6 @@
 """Wire format. All authoring is declarative. No project-time Python, URLs or templates run."""
 
+from math import pi
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -11,6 +12,7 @@ RefId = Annotated[str, Field(pattern=r"^r[0-9a-f]{6,32}$")]
 Anchor = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,47}(:[a-z][a-z0-9_-]{0,47})?$")]
 Point = tuple[float, float, float]
 Frame = Annotated[int, Field(ge=0, le=5000000, strict=True)]
+GlassCount = Annotated[int, Field(ge=1, le=256, strict=True)]
 Color = Annotated[str, Field(pattern=r"^[0-9a-fA-F]{6}$")]
 
 
@@ -72,19 +74,82 @@ class Planet(Record):
     cloud_bias: float = 0
 
 
+Gain = Annotated[float, Field(ge=0, le=8)]
+
+
+class Switch(Record):
+    """Frame in the local set. A step takes effect at this frame, including at a cut."""
+
+    frame: Frame
+    level: Gain
+    curve: Literal["step", "linear"] = "step"
+
+
+class Circuit(Record):
+    """One independently timed group of luminous meshes and rectangular lights."""
+
+    id: Name
+    objects: list[Name] = Field(default_factory=list, max_length=512)
+    initial: Gain = 1.0
+    keys: list[Switch] = Field(default_factory=list, max_length=8192)
+
+    @model_validator(mode="after")
+    def ordered(self):
+        if len(set(self.objects)) != len(self.objects):
+            raise ValueError(f"{self.id}: duplicate light source")
+        if any(b.frame <= a.frame for a, b in zip(self.keys, self.keys[1:])):
+            raise ValueError(f"{self.id}: circuit keys must be strictly increasing")
+        return self
+
+    def level(self, frame, *, exposure=None):
+        from bisect import bisect_right
+
+        i = bisect_right(self.keys, frame, key=lambda x: x.frame)
+        if exposure is not None and i < len(self.keys):
+            # A relay event belongs to the entire numbered exposure. Shutter
+            # samples before the centre must not mix in light from the previous frame.
+            k = self.keys[i]
+            if k.frame == exposure and k.curve == "step":
+                return k.level
+        value = self.keys[i - 1].level if i else self.initial
+        if i < len(self.keys) and self.keys[i].curve == "linear":
+            k = self.keys[i]
+            start = self.keys[i - 1].frame if i else 0
+            if start < frame:
+                value += (k.level - value) * ((frame - start) / (k.frame - start))
+        return value
+
+
 class Panel(Record):
-    """Single-sided rectangular emitter measured in metres and linear radiance."""
+    """Rectangular emitter, in metres relative to the optional mount. Radiance is linear."""
+
+    attach: Anchor | None = Field(None, exclude_if=lambda x: x is None)
+    circuit: Name | None = Field(None, exclude_if=lambda x: x is None)
 
     pos: Point
     aim: Point
     size: tuple[float, float]
     radiance: Point
+    specular: float = Field(
+        1,
+        ge=0,
+        le=1,
+        exclude_if=lambda x: x == 1,
+        description="Reflection strength. Reduce on cards representing already modelled luminous geometry.",
+    )
+    cone_deg: tuple[float, float] | None = Field(
+        None,
+        exclude_if=lambda x: x is None,
+        description="Full horizontal and vertical angles of the beam in the panel frame.",
+    )
     roll: float = 0.0
 
     @model_validator(mode="after")
     def usable(self):
         if not 0.001 <= min(self.size) <= max(self.size) <= 500:
             raise ValueError("panel sides must be .001–500 m")
+        if self.cone_deg is not None and not 2 <= min(self.cone_deg) <= max(self.cone_deg) <= 175:
+            raise ValueError("use full cone angles of 2–175 degrees")
         if min(self.radiance) < 0 or not 0 < max(self.radiance) <= 50000:
             raise ValueError("expected positive panel radiance")
         if sum((a - b) ** 2 for a, b in zip(self.pos, self.aim)) < 1e-8:
@@ -104,13 +169,140 @@ class Pane(Pose):
     size: tuple[float, float]
     corner: float = Field(0.0, ge=0.0)
     reflectance: float = Field(0.038, ge=0.0, le=1.0)
+    beads: float = Field(0, ge=0, le=1, exclude_if=lambda x: not x)
     roughness: float = Field(0.025, ge=0.0, le=0.5)
     residue: float = Field(0.0, ge=0.0, le=1.0)
+    wired: tuple[GlassCount, GlassCount] | None = Field(
+        None, description="Columns and rows of wired factory glass between modelled glazing bars."
+    )
 
     @model_validator(mode="after")
     def dimensions(self):
         if not 0.001 <= min(self.size) <= max(self.size) <= 500 or self.corner * 2 > min(self.size):
             raise ValueError("use a pane of .001–500 m with corner radius up to half its short side")
+        return self
+
+
+class Runoff(Record):
+    """A fixed vertical leak above a gently graded floor. Distances are in metres."""
+
+    source: Anchor
+    drain: Point
+    drain_normal: tuple[float, float] | None = None
+    fall_m: float = Field(0, ge=0, le=0.25)
+    width: float = Field(1.6, ge=0.45, le=4.0)
+    slope: float = Field(0.008, ge=0, le=0.04)
+    flow_l_s: float = Field(0.13, gt=0, le=0.6)
+    bore_mm: float = Field(14, ge=4, le=40)
+    start_s: float = Field(-5, ge=-60, le=1000000)
+    duration_s: float = Field(15, ge=0.05, le=120)
+
+    @model_validator(mode="after")
+    def exit_velocity(self):
+        if self.drain_normal is not None and not 1e-8 <= sum(c * c for c in self.drain_normal) <= 1.0e8:
+            raise ValueError("use a non-zero horizontal drain normal")
+        area = pi * (self.bore_mm * 0.0005) ** 2
+        if self.flow_l_s * 0.001 > 4 * area:
+            raise ValueError("use a larger bore or a smaller flow for a downward leak (up to 4 m/s)")
+        return self
+
+
+class BootTrail(Record):
+    """Broken wet tread marks on horizontal screed."""
+
+    start: tuple[float, float]
+    end: tuple[float, float]
+    level: float = 0
+    step_m: float = Field(0.612, ge=0.38, le=0.92)
+    strength: float = Field(0.8, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def length(self):
+        x, z = (b - a for a, b in zip(self.start, self.end))
+        if not 0.25 <= x * x + z * z <= 2500:
+            raise ValueError("use a boot trail 0.5–50 m long")
+        return self
+
+
+class Haze(Record):
+    """Homogeneous, single-scattering air inside a world-space box."""
+
+    center: Point
+    size: Point
+    extinction: float = Field(0.007, ge=0.00001, le=0.5)
+    anisotropy: float = Field(0.26, ge=-0.8, le=0.85)
+    albedo: Color = "f1ebe2"
+    local_lights: bool = Field(False, exclude_if=lambda x: not x)
+
+    @model_validator(mode="after")
+    def positive_size(self):
+        if min(self.size) <= 0.0 or max(self.size) > 2000.0:
+            raise ValueError("use a positive haze volume up to 2000 m per side")
+        return self
+
+
+class WheelWake(Record):
+    """Hub in metres in an unspun axle frame. Radius reaches a wet level road."""
+
+    attach: Anchor
+    pos: Point = (0, 0, 0)
+    radius: float = Field(ge=0.03, le=3.0)
+    width: float = Field(0.20, ge=0.01, le=2.0)
+    gain: float = Field(1.0, ge=0.0, le=8.0)
+
+
+WeatherSeconds = Annotated[float, Field(strict=True, ge=0, le=5000000, allow_inf_nan=False)]
+
+
+class Rain(Record):
+    """Finite world-space rain volume. Wind in X/Z, downward speed in metres per second."""
+
+    center: Point
+    size: Point
+    offset_s: WeatherSeconds = Field(
+        0, exclude_if=lambda s: not s, description="Weather clock at the start of this set, in seconds."
+    )
+    wind: tuple[float, float] = (0.72, -0.19)
+    speed: float = Field(7.7, ge=2, le=14)
+    mm_per_hour: float = Field(24, gt=0, le=150)
+    scattering: float = Field(1.0, ge=0, le=10)
+    wetness: float = Field(1.0, ge=0, le=1)
+    resolution: Literal[512, 1024, 2048, 4096] = 2048
+    wakes: list[WheelWake] = Field(default_factory=list, max_length=32, exclude_if=lambda x: not x)
+
+    @model_validator(mode="after")
+    def valid(self):
+        if not 1 <= min(self.size) <= max(self.size) <= 200 or max(map(abs, self.center)) > 1e4:
+            raise ValueError("use a 1–200 m rain volume inside the scene")
+        if sum(x * x for x in self.wind) > (self.speed * 1.5) ** 2:
+            raise ValueError("rain angle too shallow")
+        return self
+
+
+class Flash(Record):
+    """Time of the main return stroke on the local weather clock."""
+    at_s: WeatherSeconds
+    strength: float = Field(1, gt=0, le=8)
+    decay_s: float = Field(0.074, ge=0.018, le=0.42)
+    echo_s: float = Field(0.128, ge=0.05, le=0.52)
+
+
+class Weather(Record):
+    """World-space horizontal wind in m/s, low fog modulation and lightning."""
+    wind: tuple[float, float] = (1.3, -0.31)
+    gust: float = Field(0.56, ge=0, le=1)
+    mist: float = Field(0, ge=0, le=1)
+    base_m: float = Field(0.0, ge=-200, le=500)
+    falloff_m: float = Field(2.4, ge=0.21, le=60)
+    clouds: float = Field(0, ge=0, le=1)
+    flashes: list[Flash] = Field(default_factory=list, max_length=128)
+
+    @model_validator(mode="after")
+    def plausible(self):
+        if sum(v*v for v in self.wind) > 24**2:
+            raise ValueError("use a wind speed at or below 24 m/s")
+        if any(a.at_s >= b.at_s for a, b in zip(self.flashes, self.flashes[1:])):
+            raise ValueError("lightning strikes must be in strictly increasing order")
         return self
 
 
@@ -123,9 +315,28 @@ class Environment(Record):
     exposure: float = Field(0, ge=-8, le=8)
     bloom: float = Field(0.07, ge=0, le=1)
     grain: float = Field(0.003, ge=0, le=0.06)
+    denoise: float = Field(
+        0,
+        ge=0,
+        le=1,
+        exclude_if=lambda x: x == 0,
+        description="Variance-guided reconstruction before SDR and PQ display transforms.",
+    )
     planet: Planet | None = None
-    panels: list[Panel] = Field(default_factory=list, max_length=8)
+    panels: list[Panel] = Field(default_factory=list, max_length=16)
+    circuits: list[Circuit] = Field(default_factory=list, max_length=4, exclude_if=lambda x: not x)
     panes: list[Pane] = Field(default_factory=list, max_length=16)
+    runoff: Runoff | None = Field(None, exclude_if=lambda x: x is None)
+    haze: Haze | None = Field(None, exclude_if=lambda x: x is None)
+    rain: Rain | None = Field(None, exclude_if=lambda x: x is None)
+    weather: Weather | None = Field(None, exclude_if=lambda x: x is None)
+    reflected_lights: bool = Field(
+        False,
+        exclude_if=lambda x: not x,
+        description="Shadowed local illumination on the reflected hit, including moving panels.",
+    )
+    medium_shadows: bool = Field(False, exclude_if=lambda x: not x)
+    boot_trails: list[BootTrail] = Field(default_factory=list, max_length=4, exclude_if=lambda x: not x)
 
     @model_validator(mode="after")
     def meaningful(self):
@@ -135,11 +346,37 @@ class Environment(Record):
             raise ValueError("light and planet directions require a nonzero vector")
         if min(*self.sun_rgb, *self.fill, *self.ambient) < 0:
             raise ValueError("light cannot be negative")
+        if self.weather and self.weather.mist and not self.haze:
+            raise ValueError("moving mist needs a bounded haze volume")
+        names = {c.id for c in self.circuits}
+        if len(names) != len(self.circuits):
+            raise ValueError("use distinct light circuit IDs")
+        if len(self.light_slots) != sum(len(c.objects) for c in self.circuits):
+            raise ValueError("an emissive object can only use one circuit")
+        controls = {p.circuit for p in self.panels if p.circuit}
+        if controls - names:
+            raise ValueError(f"unknown panel circuit {sorted(controls - names)}")
+        for c in self.circuits:
+            if not c.objects and c.id not in controls:
+                raise ValueError(f"empty circuit {c.id}")
         return self
+
+    @property
+    def light_slots(self):
+        return {name: i for i, c in enumerate(self.circuits, 1) for name in c.objects}
+
+    def levels(self, frame, *, exposure=None):
+        return {c.id: c.level(frame, exposure=exposure) for c in self.circuits}
+
+
+PathCurve = Literal["pchip", "ease", "linear", "brake", "launch"]
 
 
 class Key(Pose):
     frame: Frame
+    curve: PathCurve = Field(
+        "pchip", exclude_if=lambda x: x == "pchip", description="Interpolation into this key."
+    )
 
 
 class PathMotion(Record):
@@ -150,7 +387,16 @@ class PathMotion(Record):
     def ordered(self):
         if any(a.frame >= b.frame for a, b in zip(self.keys, self.keys[1:])):
             raise ValueError("keyframes must increase strictly")
+        if self.keys[0].curve != "pchip":
+            raise ValueError("the first key has no incoming segment")
         return self
+
+
+class Axle(Record):
+    """Local X rotation from displacement along a moving parent's local +Z."""
+
+    type: Literal["axle"]
+    radius: float = Field(ge=0.005, le=10)
 
 
 class Spin(Record):
@@ -197,15 +443,67 @@ class Dock(Record):
         return self
 
 
+DryFinish = Literal[
+    "cast",
+    "enamel",
+    "steelwork",
+    "brass",
+    "copper",
+    "phenolic",
+    "concrete",
+    "masonry",
+    "ceramic",
+    "fascia",
+    "gum",
+    "zinc",
+    "plinth",
+    "textile",
+    "paver",
+    "quay",
+    "leather",
+    "livery",
+    "asphalt",
+    "carpaint",
+    "lacquer",
+    "porcelain",
+    "brightwork",
+    "vulcanized",
+    "cardstock",
+    "tinplate",
+    "hardwood",
+    "pressed",
+    "cedar",
+    "slate",
+    "loam",
+    "moss",
+    "reed",
+    "washi",
+    "roof_tile",
+    "stoneware",
+    "lime",
+]
+Industrial = DryFinish | Literal["puddle"]
+# Only opaque, non-emitting materials are interchangeable. A paint swap must
+# leave masks, cut-outs, glass, light emitters and the water pass intact.
+SourceFinish = (
+    DryFinish
+    | Literal["paint", "steel", "alloy", "chrome", "brush", "walnut", "felt", "coat", "fibre", "oxide"]
+)
+EdgeRadius = Annotated[float, Field(ge=0, le=50, strict=True)]
+FinishMap = Annotated[dict[SourceFinish, DryFinish], Field(max_length=32)]
+
+
 class Object(Pose):
     id: Name
     asset: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_.-]*@[1-9][0-9]*$")]
     params: dict = Field(default_factory=dict)
+    finish_map: FinishMap = Field(default_factory=dict, exclude_if=lambda m: not m)
+    edge_mm: EdgeRadius = Field(0.0, exclude_if=lambda x: x == 0)
     attach: Anchor | None = None
     seed: Annotated[int, Field(ge=0, le=4294967295)] | None = None
-    motion: Annotated[Dock | PathMotion | Spin | Oscillate | Roll, Field(discriminator="type")] | None = (
-        None
-    )
+    motion: (
+        Annotated[Dock | PathMotion | Spin | Oscillate | Roll | Axle, Field(discriminator="type")] | None
+    ) = None
     refs: list[RefId] = Field(default_factory=list)
 
 
@@ -219,14 +517,42 @@ class CameraKey(Record):
     focus_m: float | None = Field(None, gt=0.01, le=10000)
 
 
+class Travel(Record):
+    """Fraction of the shot occupied by a smooth camera movement."""
+
+    start: float = Field(ge=0, lt=1)
+    end: float = Field(gt=0, le=1)
+
+    @model_validator(mode="after")
+    def increasing(self):
+        if self.end <= self.start:
+            raise ValueError("camera travel must have a positive duration")
+        return self
+
+
+class Focus(Record):
+    """Follow a focus target or pull from one subject to another, in dioptres."""
+
+    target: Anchor
+    source: Anchor | None = Field(None, exclude_if=lambda x: x is None)
+    window: Travel | None = Field(None, exclude_if=lambda x: x is None)
+
+
 class Camera(Record):
+    focus: Focus | None = Field(None, exclude_if=lambda x: x is None)
     eye_on: Anchor | None = None
+    lock_eye_at: float | None = Field(None, ge=0, le=1, exclude_if=lambda x: x is None)
     aim_on: Anchor | None = None
     keys: list[CameraKey] = Field(min_length=2, max_length=64)
     iris_mm: float = Field(0, ge=0, le=240)
+    window: Travel | None = Field(None, exclude_if=lambda x: x is None)
 
     @model_validator(mode="after")
     def curve(self):
+        if self.focus and any(k.focus_m is not None for k in self.keys):
+            raise ValueError("use focus anchors or keyed focus_m, exclusively")
+        if self.lock_eye_at is not None and not self.eye_on:
+            raise ValueError("lock_eye_at needs an eye_on anchor")
         if (
             self.keys[0].t != 0
             or self.keys[-1].t != 1
@@ -267,9 +593,12 @@ class Emitter(Pose):
     wind: Point = (0, 0, 0)
     tint: Color | None = None
     warmup: float = Field(0, ge=0, le=30)
+    light_gain: float = Field(0, ge=0, le=64, exclude_if=lambda x: x == 0)
 
     @model_validator(mode="after")
     def valid(self):
+        if self.light_gain and self.kind != "sparks":
+            raise ValueError(f"{self.id}: only sparks can illuminate the scene")
         if self.stop <= self.start:
             raise ValueError(f"{self.id}: use start < stop, stop is exclusive")
         if min(self.extent) < 0 or max(self.extent) > 100:
@@ -310,6 +639,12 @@ class Scene(Record):
                 for ref in n.refs:
                     if ref not in self.references:
                         raise ValueError(f"{n.id} has unknown reference {ref}")
+        missing = self.environment.light_slots.keys() - {o.id for o in self.objects}
+        if missing:
+            raise ValueError(f"unknown circuit objects {sorted(missing)}")
+        for circuit in self.environment.circuits:
+            if circuit.keys and circuit.keys[-1].frame >= self.length:
+                raise ValueError(f"{circuit.id}: switch after the end of the scene")
         planet = self.environment.planet
         if planet:
             for ref in (planet.ground, planet.clouds):

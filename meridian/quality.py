@@ -109,6 +109,13 @@ def spatial(project, portrait=False, proximity=True):
     shots = []
     events = []
     aspects = 9 / 16 if portrait else 16 / 9
+    if p.scene.environment.runoff:
+        from .runoff import Runoff
+
+        try:
+            Runoff.from_rig(rig)
+        except ValueError as exc:
+            errors.append(str(exc))
     topology = {}
     moving = {}
     if proximity:

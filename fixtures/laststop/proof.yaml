@@ -1,0 +1,56 @@
+version: 1
+fps: 24
+frames: 288
+cuts: [72, 120, 168, 216]
+checks:
+  # Source motion, evaluated on the edited time line. Frames are zero-based, stop is exclusive.
+  - {id: anfahrt, kind: motion, metric: travel_m, target: pickup, start: 0, stop: 121, ground: true, minimum: 12.395, maximum: 12.405}
+  - {id: radweg, kind: motion, metric: turn_deg, target: front, relative_to: pickup, start: 0, stop: 121, minimum: 1919.9, maximum: 1920.5}
+  - {id: hinterachse, kind: motion, metric: turn_deg, target: rear, relative_to: pickup, start: 0, stop: 121, minimum: 1919.9, maximum: 1920.5}
+  - {id: stand, kind: motion, metric: travel_m, target: pickup, start: 120, stop: 288, maximum: 0.001}
+  - {id: radstillstand, kind: motion, metric: turn_deg, target: front, start: 120, stop: 288, maximum: 0.01}
+  - {id: parkposition, kind: motion, metric: distance_m, target: pickup, relative_to: super, start: 120, stop: 288, minimum: 2.85, maximum: 2.90, ground: true}
+  - {id: keine-trickblende, kind: motion, metric: travel_m, target: script, start: 168, stop: 288, maximum: 0.0001}
+  - id: stromkreis
+    kind: circuit
+    circuit: sign
+    start: 0
+    stop: 288
+    threshold: 0.5
+    sequence: [1, 0, 1, 0, 1, 0]
+    changes: [173, 176, 181, 183, 188]
+  # Decoded 8-bit SDR picture. The sign and its reflection must both switch at these exact frames.
+  - id: schrift
+    kind: picture
+    metric: red
+    region: [0.51, 0.16, 0.71, 0.365]
+    start: 168
+    stop: 216
+    percentile: 92
+    threshold: 0.28
+    sequence: [1, 0, 1, 0, 1, 0]
+    changes: [173, 176, 181, 183, 188]
+    hint: Prüfe die Leuchtröhren und den Schnitt ab Bild 168. Der erste Aussetzer muss auf Bild 173 beginnen.
+  - id: spiegelung
+    kind: picture
+    metric: red
+    region: [0.513, 0.827, 0.708, 0.988]
+    start: 168
+    stop: 216
+    percentile: 85
+    threshold: 0.19
+    sequence: [1, 0, 1, 0, 1, 0]
+    changes: [173, 176, 181, 183, 188]
+    hint: Prüfe Reflexion, Lichtkarte und Pfütze gemeinsam. Rot muss in denselben Einzelbildern wie die Schrift verlöschen.
+  - {id: wasser-dunkel, kind: picture, metric: red, region: [0.513, 0.827, 0.708, 0.988], start: 188, stop: 216, percentile: 95, maximum: 0.12}
+  - {id: dachlicht, kind: picture, metric: luma, region: [0.188, 0.215, 0.434, 0.345], start: 168, stop: 216, percentile: 98, minimum: 0.52}
+  # Visible subjects. Proxy masks anchor each test to a moving object in the matching full edit.
+  - {id: ankunft, kind: picture, metric: area, mask: pickup, start: 54, stop: 72, minimum: 0.014}
+  - {id: vorderrad, kind: picture, metric: area, mask: front, start: 72, stop: 120, minimum: 0.054}
+  - {id: chrom, kind: picture, metric: contrast, mask: front, start: 74, stop: 118, minimum: 0.15}
+  - {id: zaehlwerk, kind: picture, metric: area, mask: regular, start: 120, stop: 168, minimum: 0.18}
+  - {id: skala, kind: picture, metric: contrast, mask: regular, start: 122, stop: 166, minimum: 0.32}
+  - {id: wagen-dahinter, kind: picture, metric: area, mask: pickup, start: 120, stop: 168, minimum: 0.006}
+  - {id: tor, kind: picture, metric: area, mask: shop, start: 216, stop: 288, minimum: 0.24}
+  - {id: gegenblick, kind: picture, metric: area, mask: pickup, start: 216, stop: 288, minimum: 0.012}
+  - {id: lack, kind: picture, metric: luma, mask: pickup, start: 248, stop: 288, percentile: 75, minimum: 0.17}

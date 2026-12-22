@@ -1,0 +1,570 @@
+"""Data-only art direction. Vocabulary, reference observations and shot overrides.
+
+Words below name things that can actually be built. Unrecognised prose remains
+in the brief. Image semantics come from optional human or agent observations.
+No input ever selects an executable, template, Python module or remote service.
+"""
+
+import re
+import unicodedata
+from dataclasses import dataclass
+from typing import Annotated, Literal, get_args
+
+from pydantic import Field, model_validator
+
+from .layout import Pair, Zone
+from .spec import Anchor, Color, Name, Point, Record, Weather
+
+Unit = Annotated[float, Field(ge=0, le=1)]
+Setting = Literal["valley", "glasshouse", "workshop", "archive", "pump-room", "interior"]
+Light = Literal["dawn", "day", "dusk", "night", "storm"]
+Slot = Literal[
+    "wood",
+    "plaster",
+    "paper",
+    "roof",
+    "moss",
+    "leaf",
+    "soil",
+    "stone",
+    "water",
+    "frame",
+    "paint",
+    "clay",
+    "metal",
+    "leather",
+    "sky",
+]
+BASE = dict(
+    wood="825c42",
+    plaster="c4b390",
+    paper="d1c5a9",
+    roof="474e57",
+    moss="566631",
+    leaf="4b6738",
+    soil="644f40",
+    stone="786f60",
+    water="356462",
+    frame="41645c",
+    paint="49736c",
+    clay="ae6442",
+    metal="9a7541",
+    leather="734533",
+    sky="a9bacc",
+)
+SETTINGS = {
+    "valley": "bergdorf* bergdoerfer weiler holzhaus* holzhaeus* shrine* schrein schreine schreins torii* mountain-village village* minka* rural",
+    "glasshouse": "gewaechshaus* glashaus* greenhouse* glasshouse* orangerie* conservatory palmarium pflanzbank",
+    "pump-room": "pumpenraum* pumpenhalle* wasserwerk* pumpwerk* maschinenhalle* pumphouse waterworks pump-room",
+    "archive": "archiv* bibliothek* kartei* lesesaal buero* archive* library office study",
+    "workshop": "werkstatt* atelier* werkraum* schreinerei* garage* workshop* shop-floor werkbank* workbench*",
+    "interior": "zimmer* innenraum* haus raum apartment* room* interior* studio hut cabin hausinner*",
+}
+
+
+@dataclass(frozen=True)
+class Stock:
+    words: str
+    asset: str
+    colors: tuple = ()
+    # Leveled location, free floor or a finite surface.
+    support: str = "floor"
+    preset: tuple = ()
+
+
+STOCK = {
+    "chest": Stock("tansu holztruhe* truhen* chest chests", "rural.chest@1", ("wood",)),
+    "cushion": Stock(
+        "kissen* sitzkissen* bodenkissen* cushion* zabuton*", "rural.cushion@1", ("color:frame",)
+    ),
+    "house": Stock(
+        "haus haeuser* holzhaus* holzhaeus* bauernhaus* veranda* terrasse* schiebetuer* schiebewand* tatami* tuer* schwelle* dach daecher* ziegelda* minka house* porch doorway door* shoji* cottage* dwelling* roof*",
+        "rural.house@1",
+        ("wood", "plaster", "roof", "paper", "moss"),
+        "site",
+    ),
+    "shrine": Stock(
+        "schrein schreins schreine heiligtum* shrine* sanctuary*",
+        "rural.shrine@1",
+        ("wood", "roof", "moss"),
+        "site",
+    ),
+    "gate": Stock(
+        "torii* schreintor* shrine-gate torbogen*", "rural.gate@1", ("wood", "cap:roof", "moss"), "site"
+    ),
+    "lantern": Stock(
+        "steinlaterne* toro* stone-lantern* laterne* lantern*",
+        "rural.lantern@1",
+        ("color:stone", "moss"),
+        "site",
+    ),
+    "brook": Stock(
+        "bach* gewaesser* fluesschen fluss* stromschnelle* brook* river* creek* stream streams",
+        "land.brook@1",
+        ("color:water", "stone", "moss"),
+        "site",
+    ),
+    "bridge": Stock(
+        "steg* holzsteg* brueck* holzbrueck* bridge* footbridge*", "rural.bridge@1", ("wood",), "site"
+    ),
+    "forest": Stock(
+        "vegetation* wald* baeume* baum* unterholz* dschungel* jungle* forest* tree* grass* woodland* undergrowth*",
+        "land.flora@1",
+        ("leaf", "bark:wood", "grass:moss"),
+        "site",
+    ),
+    "ground": Stock(
+        "hang haenge boden waldboden weg weges pfad* trail* path* soil ground",
+        "land.ground@1",
+        ("soil", "moss", "trail:stone"),
+        "site",
+    ),
+    "rock": Stock(
+        "fels* stein steine steinen boulder* rock* stone stones",
+        "land.stone@1",
+        ("color:stone", "moss"),
+        "floor",
+    ),
+    "fern": Stock(
+        "farn* wedel* topfpflanz* pflanze pflanzen bracken fern ferns plant plants foliage monstera*",
+        "land.fern@1",
+        ("leaf", "color:clay"),
+        "floor",
+    ),
+    "leaves": Stock(
+        "laub* blaett* blatt* ranks* ranke* leaf leaves vine*", "ground.leaves@1", ("leaf:moss",), "site"
+    ),
+    "houseglass": Stock(
+        "gewaechsh* glash* treibha* orangerie* greenhouse* glasshouse* conservatory glass-roof glaskuppel* eisenbogen* eisenboegen*",
+        "garden.house@1",
+        ("frame", "wall:plaster", "leaf"),
+        "site",
+    ),
+    "table": Stock(
+        "tisch* holztisch* schreibtisch* pflanzbank* werkbank* bank arbeitstisch* desk* workbench* bench table* potting-bench*",
+        "set.table@1",
+        ("color:wood", "frame"),
+    ),
+    "stool": Stock("hocker* schemel* stool*", "set.stool@1", ("color:wood", "frame")),
+    "drawers": Stock(
+        "kartei* kommode* schublad* aktenschrank* schrank* schraenk* cabinet* drawer* chest-of-drawers",
+        "set.drawers@1",
+        ("color:paint",),
+    ),
+    "crate": Stock(
+        "kiste* holzkiste* obstkiste* crate* box boxes", "set.crate@1", ("color:wood", "bands:metal")
+    ),
+    "ledger": Stock(
+        "buch buecher* band baende* notizbuch* kladde* hauptbuch* kassenbuch* einband* book books ledger* journal* notebook*",
+        "set.ledger@1",
+        ("color:leather",),
+        "table",
+    ),
+    "crock": Stock(
+        "schale* tonschale* schuessel* keramikschale* bowl* dish*",
+        "set.crock@1",
+        ("color:clay",),
+        "table",
+        preset=(("shape", "bowl"),),
+    ),
+    "mug": Stock(
+        "becher* tasse* kaffeetasse* mug* cup cups",
+        "set.crock@1",
+        ("color:paper",),
+        "table",
+        preset=(("shape", "mug"), ("surface", "porcelain")),
+    ),
+    "jar": Stock(
+        "krug* dose dosen gefaess* einmachglas* jar* vase* jug*",
+        "set.crock@1",
+        ("color:clay",),
+        "table",
+        preset=(("shape", "jar"),),
+    ),
+    "pot": Stock(
+        "topf toepfe blumentopf* tontopf* flowerpot* pot pots",
+        "set.crock@1",
+        ("color:clay",),
+        "table",
+        preset=(("shape", "pot"),),
+    ),
+    "bottle": Stock(
+        "flasche* bottle*",
+        "set.crock@1",
+        ("color:frame",),
+        "table",
+        preset=(("shape", "bottle"), ("surface", "enamel")),
+    ),
+    "tap": Stock(
+        "hahn* wasserhahn* armatur* faucet* tap taps spigot*",
+        "set.tap@1",
+        ("color:metal", "handle:paint"),
+        "table",
+    ),
+    "lamp": Stock(
+        "lampe* tischlampe* schreibtischlampe* lamp lamps tasklight*",
+        "set.lamp@1",
+        ("color:frame",),
+        "table",
+    ),
+    "paper": Stock("zeitung* newspaper* zeitschrift*", "press.paper@1", (), "table"),
+    "pump": Stock(
+        "pumpe pumpen wasserpumpe* manometer* druckmesser* pump pumps gauge* motor*",
+        "works.pump@2",
+        ("color:paint",),
+    ),
+    "trolley": Stock("werkzeugwagen* rollwagen* trolley* cart", "works.trolley@1"),
+    "hose": Stock("schlauch* schlaeuche* hose hoses", "works.hose@1"),
+    "case": Stock("werkzeugkoffer* werkzeugkiste* metallkiste* toolbox* toolcase*", "works.case@2"),
+    "tools": Stock(
+        "werkzeug werkzeuge werkzeugen schraubenschluessel* wrenches wrench tools tool",
+        "works.tools@1",
+        (),
+        "table",
+    ),
+    "oil": Stock("oeldose* oelkanne* oilcan* oil-can*", "layby.oil@2", ("c:paint",), "table"),
+    "tyres": Stock("reifen* tyres tires", "layby.tyres@2"),
+    "suitcase": Stock("koffer* reisekoffer* luggage* suitcase*", "luggage.case@1"),
+    "bench": Stock("sitzbank* parkbank* park-bench*", "street.bench@1"),
+    "bin": Stock("papierkorb* muelltonne* dustbin* bin bins", "street.bin@1"),
+    "planter": Stock("blumenkuebel* blumen* planter* flowerbed*", "street.planter@1"),
+    "switchgear": Stock("schaltschrank* schaltanlage* switchgear*", "works.cabinet@1", ("color:frame",)),
+}
+
+
+class Sample(Record):
+    """Normalized [left, top, right, bottom] on the upright photograph."""
+
+    slot: Slot
+    rect: tuple[Unit, Unit, Unit, Unit] = (0, 0, 1, 1)
+    strength: Unit = 0.76
+
+    @model_validator(mode="after")
+    def ordered(self):
+        a, b, x, y = self.rect
+        if a >= x or b >= y:
+            raise ValueError("use a non-empty normalized rectangle")
+        return self
+
+
+UV = tuple[Unit, Unit]
+
+
+class Measure(Record):
+    """Approximate length from two nearby, equally foreshortened segments.
+
+    Endpoints are fractions of the upright image, measured in native pixels
+    before division. This never extrapolates depths from arbitrary points.
+    """
+
+    object: Name
+    field: Literal["width", "depth", "height", "length", "opening", "size"]
+    span: tuple[UV, UV]
+    baseline: tuple[UV, UV]
+    baseline_m: float = Field(ge=0.005, le=500)
+    assumption: str = Field(min_length=8, max_length=400)
+
+
+class Observation(Record):
+    source: str = Field(min_length=1, max_length=400)
+    subjects: list[Name] = Field(default_factory=list, max_length=32)
+    samples: list[Sample] = Field(default_factory=list, max_length=32)
+    measurements: list[Measure] = Field(default_factory=list, max_length=24)
+    note: str | None = Field(None, min_length=3, max_length=800)
+
+
+class Request(Record):
+    """Override a named suggestion or supply a versioned built-in recipe."""
+
+    kind: Name | None = None
+    asset: str | None = Field(None, max_length=120)
+    count: int | None = Field(None, ge=1, le=64, strict=True)
+    params: dict = Field(default_factory=dict)
+    color: Color | None = None
+    wear: Unit | None = None
+    on: Name | None = None
+    at: Pair | None = None
+    zone: Zone | None = None
+    yaw: float | None = Field(None, ge=-360, le=360)
+    pos: Point | None = None
+
+    @model_validator(mode="after")
+    def consistent(self):
+        if self.asset and self.kind:
+            raise ValueError("choose a stock kind or a versioned asset")
+        if sum(x is not None for x in (self.at, self.zone, self.pos)) > 1:
+            raise ValueError("choose one of at, zone, pos")
+        if (self.pos and self.on) or ((self.at or self.pos) and (self.count or 1) != 1):
+            raise ValueError("pin a single object, pos is in world coordinates")
+        return self
+
+
+class Framing(Record):
+    target: Anchor | None = None
+    mode: Literal["hold", "orbit", "approach", "depart", "cross", "crane"] | None = None
+    radius: float | None = Field(None, gt=0.001, le=280)
+    fill: float | None = Field(None, ge=0.1, le=0.98)
+    yaw: float | None = None
+    pitch: float | None = Field(None, ge=-86, le=86)
+    sweep: float | None = Field(None, ge=-270, le=270)
+    travel: float | None = Field(None, ge=0, le=4)
+    bias: Point | None = None
+    iris_mm: float | None = Field(None, ge=0, le=170)
+    arc: float | None = Field(None, ge=0, le=180)
+    pitch_arc: float | None = Field(None, ge=0, le=86)
+    fov: float | None = Field(None, ge=8, le=91)
+    must_see: list[Anchor] | None = Field(None, max_length=16)
+
+
+class Guide(Record):
+    version: Literal[1] = 1
+    setting: Setting | None = None
+    seed: int | None = Field(None, ge=0, le=4294967295, strict=True)
+    wear: Unit | None = None
+    wet: Unit | None = None
+    growth: Unit | None = None
+    light: Light | None = None
+    weather: Weather | None = None
+    density: Literal["bare", "sparse", "normal", "rich"] = "normal"
+    palette: dict[Slot, Color] = Field(default_factory=dict)
+    observations: list[Observation] = Field(default_factory=list, max_length=128)
+    exclude: list[Name] = Field(default_factory=list, max_length=100)
+    objects: dict[Name, Request] = Field(default_factory=dict, max_length=128)
+    shots: dict[Name, Framing] = Field(default_factory=dict, max_length=999)
+    room: tuple[float, float, float] | None = None
+    # Distinct locations may use the same setting. This string only salts the stable seed.
+    location: Name | None = None
+
+    @model_validator(mode="after")
+    def consistent(self):
+        if self.room and not all(lo <= n <= hi for n, lo, hi in zip(self.room, (6, 6, 3.4), (36, 40, 12))):
+            raise ValueError("room expects [width 6–36, depth 6–40, height 3.4–12] metres")
+        if self.room and self.setting == "valley":
+            raise ValueError("room dimensions apply to interiors")
+        if any(k not in STOCK for k in self.exclude):
+            raise ValueError("exclude accepts stock names. Inspect design-library")
+        for observation in self.observations:
+            for m in observation.measurements:
+                if m.object in self.exclude:
+                    raise ValueError(f"{m.object}: measured and excluded")
+        for key, entry in self.objects.items():
+            if entry.kind and entry.kind not in STOCK:
+                raise ValueError(f"{key}: unknown kind {entry.kind}. Inspect design-library")
+            if key in STOCK and (entry.asset or entry.kind and entry.kind != key):
+                raise ValueError(
+                    f"{key}: choose a new object id when substituting a different kind or asset"
+                )
+            if key in self.exclude or entry.kind in self.exclude:
+                raise ValueError(f"{key}: requested and excluded")
+        return self
+
+
+def library():
+    return dict(
+        settings=SETTINGS,
+        slots=list(get_args(Slot)),
+        objects={
+            k: dict(
+                words=p.words, asset=p.asset, defaults=dict(p.preset), channels=p.colors, support=p.support
+            )
+            for k, p in STOCK.items()
+        },
+    )
+
+
+def plain(s):
+    s = s.casefold().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue")
+    return "".join(ch for ch in unicodedata.normalize("NFKD", s) if not unicodedata.combining(ch))
+
+
+def words(text):
+    return re.findall(r"[a-z0-9]+(?:-[a-z]+)?|[,.;:!?\n]", plain(text))
+
+
+def matches(word, patterns):
+    return any((word.startswith(p[:-1]) if p.endswith("*") else word == p) for p in patterns.split())
+
+
+def seen(text, patterns):
+    return any(matches(k, patterns) for k in words(text))
+
+
+def clauses(text):
+    """Keep local negation and context. A negative shot does not erase another shot's subject."""
+    phrase, minus = [], False
+    for token in words(text):
+        if token in (".", ",", ";", ":", "!", "?", "\n", "aber", "sondern", "but", "with", "mit"):
+            phrase, minus = [], False
+            continue
+        if token in (
+            "ohne",
+            "without",
+            "kein",
+            "keine",
+            "keinen",
+            "keiner",
+            "keinem",
+            "keines",
+            "no",
+            "neither",
+            "nor",
+        ):
+            phrase, minus = [], True
+            continue
+        if minus and token in ("schnitt", "unterbrechung", "cut", "cuts", "cutting", "interruption"):
+            phrase, minus = [], False
+            continue
+        yield phrase[-4:], token, minus
+        phrase = [*phrase[-4:], token]
+
+
+def mentions(text):
+    hits, negative, modifiers = {}, {}, {}
+    for context, word, minus in clauses(text):
+        options = [k for k, item in STOCK.items() if matches(word, item.words)]
+        for k in options:
+            (negative if minus else hits).setdefault(k, word)
+            if not minus:
+                modifiers.setdefault(k, []).append(context[-3:])
+    return hits, negative, modifiers
+
+
+def location(text, explicit, hits):
+    if explicit:
+        return explicit
+    scores = {k: 0 for k in SETTINGS}
+    for _, token, minus in clauses(text):
+        if not minus:
+            for k, pattern in SETTINGS.items():
+                scores[k] += int(matches(token, pattern))
+    # A pump or a desk belongs in many places. A named setting outranks a single prop.
+    names = ("glasshouse", "pump-room", "archive", "workshop", "valley")
+    strongest = max(names, key=scores.get)
+    if scores[strongest]:
+        return strongest
+    if hits.keys() & {"gate", "shrine", "brook", "bridge", "forest"} or (
+        "house" in hits and seen(text, "japanisch* japanese tatami* schiebetuer* shoji*")
+    ):
+        return "valley"
+    if "pump" in hits:
+        return "pump-room"
+    if hits.keys() & {"case", "tools", "switchgear", "oil", "tyres"}:
+        return "workshop"
+    if "houseglass" in hits:
+        return "glasshouse"
+    if "ledger" in hits and "drawers" in hits:
+        return "archive"
+    if scores["interior"] or hits:
+        return "interior"
+    raise ValueError(
+        "no supported setting or object found. Choose setting or objects via --guide and design-library"
+    )
+
+
+def condition(text, guide):
+    tokens = [k for _, k, negative in clauses(text) if not negative]
+    denied = [k for _, k, negative in clauses(text) if negative]
+
+    def has(pattern):
+        return any(matches(k, pattern) for k in tokens)
+
+    age = 0.32
+    if has("alt alte alten altes alter altem old gebraucht* worn aged verwittert* weathered abgenutzt*"):
+        age = 0.59
+    if has("verlassen* zerfallen* rostig* abandoned derelict ruined decaying verwahrlost* verfall*"):
+        age = 0.81
+    if has("makellos* fabrikneu* nagelneu* spotless pristine brand-new unbenutzt*"):
+        age = 0.025
+    storm = has("gewitter* sommergewitter* sturm* thunderstorm* storm stormy lightning blitz blitze")
+    rain_terms = "regen regnet regnerisch* regenwetter* rain raining rainfall downpour"
+    rain = has(rain_terms)
+    dry_storm = not rain and any(matches(t, rain_terms) for t in denied)
+    wet = 0.94 if rain or storm else 0.72 if has("nass* feucht* beschlagen* damp wet dripping") else 0.06
+    if has("trocken* dry") and not storm and not rain:
+        wet = 0
+    growth = (
+        0.73
+        if has("ueberwucher* moos* vermoost* verwilder* overgrown moss* dschungel* jungle*")
+        else age * 0.36
+    )
+    light = "day"
+    for name, cue in (
+        ("dawn", "morgen* frueh* daemmer* sunrise dawn morning"),
+        ("dusk", "abend* sunset dusk"),
+        ("night", "nachts nacht nachtwache* midnight night nighttime"),
+        ("storm", "gewitter* sommergewitter* sturm* thunderstorm* storm*"),
+    ):
+        if has(cue):
+            light = name
+
+    def choose(key, fallback):
+        value = getattr(guide, key)
+        return value if value is not None else fallback
+
+    stopped = bool(
+        re.search(
+            r"(?:regen|rain).{0,55}(?:aufgehoert|stopped|ended)|(?:nach dem regen|after the rain)",
+            plain(text),
+        )
+    )
+    return dict(
+        wear=choose("wear", age),
+        wet=choose("wet", wet),
+        growth=round(choose("growth", growth), 4),
+        light=choose("light", light),
+        rain=(rain or storm) and not (stopped or dry_storm) and guide.wet != 0,
+        mist=has("nebel* bodennebel* dunst* fog* mist* haze*"),
+        storm=storm,
+        wind=storm or has("wind* breeze* luftzug* boee* gust*"),
+    )
+
+
+def describe(doc, text, guide):
+    # Exclude table header and time column. The parsed, verified beats carry the shot text.
+    prose = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("|"))
+    story = "\n".join([prose, *(b.text for b in doc.shots)])
+    found, negative, hints = mentions(story)
+    subjects = {}
+    for obs in guide.observations:
+        for subject in dict.fromkeys([*obs.subjects, *(m.object for m in obs.measurements)]):
+            if subject not in STOCK and subject not in guide.objects:
+                raise ValueError(f"{subject}: unknown observed subject. Define it in objects")
+            subjects.setdefault(subject, []).append(obs.source)
+    cues = {**found, **subjects, **guide.objects}
+    setting = location(story, guide.setting, cues)
+    if guide.room and setting == "valley":
+        raise ValueError("room dimensions apply to interiors")
+    names = {f"shot-{i:03}" for i in range(1, len(doc.shots) + 1)}
+    if extra := guide.shots.keys() - names:
+        raise ValueError(f"unknown shots in guide {sorted(extra)}")
+    suppress = set(guide.exclude) | (negative.keys() - found.keys() - guide.objects.keys())
+    for obs in guide.observations:
+        for m in obs.measurements:
+            if m.object in suppress:
+                raise ValueError(f"{m.object}: measured but suppressed by the storyboard")
+    rows, review = [], []
+    for i, b in enumerate(doc.shots, 1):
+        key = f"shot-{i:03}"
+        signals, omitted, _ = mentions(b.text)
+        if not signals and key not in guide.shots:
+            review.append(dict(shot=key, issue="no_subject_word", text=b.text))
+        if seen(b.text, "figur* mensch* person* woman man frau mann kind character*"):
+            if any(
+                not n and matches(t, "figur* mensch* person* woman man frau mann kind character*")
+                for _, t, n in clauses(b.text)
+            ):
+                review.append(dict(shot=key, issue="performance_requires_asset", text=b.text))
+        if seen(b.text, "tropfen* droplet* trifft* loest bewegt* zerbricht* faehrt* opens* oeffnet*"):
+            review.append(dict(shot=key, issue="confirm_action", text=b.text))
+        rows.append(dict(shot=key, words=signals, absent=list(omitted)))
+    return dict(
+        setting=setting,
+        condition=condition(story, guide),
+        words=found,
+        negatives=negative,
+        excluded=sorted(suppress),
+        modifiers=hints,
+        observations=subjects,
+        beats=rows,
+        review=review,
+    )

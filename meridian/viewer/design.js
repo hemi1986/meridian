@@ -1,0 +1,188 @@
+"use strict";
+const $=id=>document.getElementById(id);
+const {plan,doc,roles,credits}=JSON.parse($("data").textContent);
+const settings={valley:"Bergtal",glasshouse:"Gewächshaus",interior:"Innenraum","pump-room":"Maschinenhalle",archive:"Archiv",workshop:"Werkstatt"};
+const slots={wood:"Holz",plaster:"Putz",paper:"Papier",roof:"Dach",moss:"Moos",leaf:"Blatt",soil:"Erde",stone:"Stein",water:"Wasser",frame:"Rahmen",paint:"Lack",clay:"Ton",metal:"Metall",leather:"Leder",sky:"Himmel"};
+const methods={region:"Ausschnitt",nearest:"Farbannäherung",guide:"Regievorgabe",default:"Grundton"};
+const modes={orbit:"Bogen",hold:"Stativ",approach:"Annäherung",depart:"Rückfahrt",cross:"Querfahrt",crane:"Hub"};
+const issues={no_subject_word:"Kein bekanntes Motiv erkannt. Ziel kontrollieren.",confirm_action:"Ablauf und Zeitpunkt der Bewegung prüfen.",performance_requires_asset:"Für eine Figur wird eine eigene Aufnahme oder ein Modell benötigt.",outside_setting:"Das Motiv passt nicht zum gewählten Ort.",unsupported_count:"Menge außerhalb des unterstützten Bereichs.",implicit_fallback:"Vorgeschlagenes Ziel prüfen."};
+const sourceLabels={storyboard:"Storyboard",context:"Ausstattung",guide:"Regie",setting:"Ort",observation:"Bildstudie",support:"Unterbau"};
+function add(tag, box, text, cls){
+    const node=document.createElement(tag);
+    if(text!=null)node.textContent=String(text);
+    if(cls)node.className=cls;
+    box.append(node);
+    return node;
+}
+const fmt=(x,n=1)=>Number(x).toLocaleString("de-DE",{maximumFractionDigits:n});
+const pad=x=>String(x).padStart(2,"0");
+const pc=x=>fmt(100*x,0)+" %";
+const title=doc.title;
+$("title").textContent=title;
+document.title=title+" · Meridian";
+$("context").textContent=settings[plan.setting]+"   /   "+(plan.staged?"Kameraplan geprüft":plan.failure?"Aufbau blockiert":"Vorentwurf");
+for(const [v,k] of [[doc.shots.length,"Einstellungen"], [fmt(plan.frames/doc.fps,2)+" s",doc.fps+" Bilder/s"], [plan.stage?.objects??Object.keys(plan.objects).length,plan.staged?"Objekte":"Vorschläge"],[doc.studies.length,"Studien"]]){
+    const cell=add("div",$("stats"));
+    add("b",cell,v);
+    add("span",cell,k);
+}
+$("map").hidden=!plan.staged;
+$("preview").textContent=plan.views.length?
+    "CPU-Vorschau · Stichproben aus der gebauten Geometrie mit Filmkameras und vereinfachtem Licht. Regen, Tiefenschärfe, Glas und Wind erst im Film."+
+    (plan.skipped_views?" Für "+plan.skipped_views+" weitere Einstellungen liegt der Kameraplan vor.":""):
+    (plan.failure?"Der Kameraplan ist noch offen.":"Vorschau ausgelassen.");
+if(plan.failure||plan.analysis.review.length){
+    $("review").hidden=false;
+    add("b",$("review"),plan.failure?"Überarbeitung erforderlich":"Zur Sichtung");
+    if(plan.failure)add("p",$("review"),plan.failure.message);
+    for(const entry of plan.analysis.review){
+        add("p",$("review"),[entry.shot,entry.subject,issues[entry.issue]||entry.issue,entry.text].filter(Boolean).join(" · "));
+    }
+}
+const views=new Map(plan.views.map(v=>[v.shot,v]));
+const shots=doc.shots.map((s,i)=>({...s,id:plan.analysis.beats[i].shot}));
+let current=0;
+function select(buttons,idx){
+    for(let i=0;i<buttons.length;i++)buttons[i].setAttribute("aria-pressed",i===idx?"true":"false");
+    const {parentElement:p,offsetWidth:w}=buttons[idx];
+    const d=buttons[idx].getBoundingClientRect().left-p.getBoundingClientRect().left;
+    if(d<0||d+w>p.clientWidth)p.scrollLeft+=d-(p.clientWidth-w)/2;
+}
+function show(index){
+    current=Math.min(shots.length-1,Math.max(0,index));
+    const s=shots[current],v=views.get(s.id),lens=plan.lenses[s.id];
+    $("zoom").hidden=!v;
+    $("missing").hidden=!!v;
+    if(v){
+        $("image").src=$("zoom").href=v.file;
+        $("image").alt="Kamerabild "+v.frame+" · "+lens.target;
+    }else{
+        $("missing").textContent="Für diese Einstellung gibt es kein Vorschaubild.";
+    }
+    $("take").textContent="Einstellung "+pad(current+1);
+    $("time").textContent=s.frames.map(t=>fmt(t/doc.fps,3)).join(" – ")+" s";
+    $("text").textContent=s.text;
+    $("detail").replaceChildren();
+    for(const [k,value] of [["Kameraziel",lens.target],["Bewegung",modes[lens.mode||"orbit"]],["Bildwinkel",fmt(lens.fov??39)+"°"],["Bildbereich",s.frames[0]+" – "+(s.frames[1]-1)],["Stichprobe",v?.frame]]){
+        if(value==null)continue;
+        add("dt",$("detail"),k);
+        add("dd",$("detail"),value);
+    }
+    $("prev").disabled=current===0;
+    $("next").disabled=current===shots.length-1;
+    select($("strip").children,current);
+}
+shots.forEach((s,i)=>{
+    const v=views.get(s.id),btn=add("button",$("strip"));
+    if(v){
+        const img=add("img",btn);
+        img.alt="";
+        img.src=v.file;
+    }
+    add("span",btn,pad(i+1)+"  ·  "+plan.targets[s.id]);
+    btn.onclick=()=>show(i);
+});
+$("prev").onclick=()=>show(current-1);
+$("next").onclick=()=>show(current+1);
+document.addEventListener("keydown",e=>{
+    if(e.ctrlKey||e.altKey||e.metaKey||e.target.tagName==="INPUT"||$("stage").getBoundingClientRect().bottom<0)return;
+    if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+        e.preventDefault();
+        show(current+(e.key==="ArrowRight"?1:-1));
+    }
+});
+show(0);
+
+
+function mark(tag,attrs){
+    const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
+    for(const [k,v] of Object.entries(attrs))node.setAttribute(k,k==="stroke"?v:v*1000);
+    $("marks").append(node);
+}
+function inspect(i){
+    const im=doc.studies[i],role=roles[im.id],credit=credits.find(c=>c.id===im.id);
+    select($("gallery").children,i);
+    $("original").href=$("source").src=im.file;
+    $("source").alt=im.original;
+    $("role").textContent=role.role+"  /  "+im.size.join(" × ");
+    $("filename").textContent=im.original;
+    $("use").textContent=role.use;
+    $("samples").replaceChildren();
+    $("marks").replaceChildren();
+    for(const o of plan.observations.filter(o=>o.id===im.id)){
+        if(o.note)add("p",$("samples"),o.note);
+        if(o.subjects.length)add("p",$("samples"),o.subjects.join("  ·  "),"mono");
+        for(const m of o.samples){
+            const [x,y,a,b]=m.rect;
+            mark("rect",{x,y,width:a-x,height:b-y,stroke:"#ffc88c"});
+            const row=add("div",$("samples"),null,"entry");
+            add("i",row).style.backgroundColor="#"+m.sample;
+            add("span",row,slots[m.slot]+"  #"+m.sample+" · "+pc(m.strength));
+        }
+        for(const m of o.measurements){
+            for(const [[[x1,y1],[x2,y2]],stroke] of [[m.baseline,"#8effc0"],[m.span,"#ffab69"]]){
+                mark("line",{x1,y1,x2,y2,stroke});
+            }
+            add("p",$("samples"),m.object+"."+m.field+" ≈ "+fmt(m.value_m,3)+" m (orange) · Bezugsmaß "+fmt(m.baseline_m,3)+" m (grün)","mono");
+            add("p",$("samples"),m.assumption);
+        }
+    }
+    const used=Object.entries(plan.palette).filter(([,p])=>p.source===im.id&&p.method==="nearest").map(([k])=>slots[k]);
+    if(used.length)add("p",$("samples"),"Farbannäherung für "+used.join(", ")+".");
+    $("credit").textContent=role.credit+" ";
+    if(/^https?:\/\/[^\s]+$/i.test(credit?.url||"")){
+        const a=add("a",$("credit"),"Quelle ↗");
+        a.rel="noopener noreferrer";a.href=credit.url;a.target="_blank";
+    }
+}
+$("refCount").textContent=plan.observations.length+" Beobachtungen";
+$("refLink").hidden=$("studies").hidden=!doc.studies.length;
+doc.studies.forEach((s,i)=>{
+    const btn=add("button",$("gallery"));
+    const img=add("img",btn);
+    img.alt=s.original;
+    img.loading="lazy";
+    img.src=s.file;
+    add("span",btn,pad(i+1)+"  "+roles[s.id].role);
+    btn.onclick=()=>inspect(i);
+});
+if(doc.studies.length)inspect(Math.max(0,doc.studies.findIndex(m=>m.id===plan.observations[0]?.id)));
+const cond=plan.analysis.condition;
+for(const s of ["Alterung "+pc(cond.wear),"Bewuchs "+pc(cond.growth),"Nässe "+pc(cond.wet),cond.rain?"Regen":null,plan.weather?.wind?"Wind "+fmt(Math.hypot(...plan.weather.wind))+" m/s":null,...(plan.weather?.flashes||[]).map(v=>"Blitz bei "+fmt(v.at_s,3)+" s")]){
+    if(s)add("span",$("conditions"),s);
+}
+for(const [k,c] of Object.entries(plan.palette)){
+    const index=doc.studies.findIndex(m=>m.id===c.source);
+    const chip=add(index<0?"div":"button",$("chips"),null,"chip");
+    const bars=add("span",chip);
+    for(const v of [c.base,c.sample,c.color]){
+        const bar=add("i",bars);
+        bar.style.backgroundColor="#"+v;
+        bar.title="#"+v;
+    }
+    add("b",chip,slots[k]);
+    add("small",chip,"#"+c.color);
+    add("small",chip,methods[c.method]+(index<0?"":" · "+pad(index+1)));
+    if(index>=0)chip.onclick=()=>{
+        inspect(index);
+        $("inspect").scrollIntoView({block:"center"});
+    };
+}
+for(const [name,rec] of Object.entries(plan.objects)){
+    const detail=add("details",$("inventory"));
+    const row=add("summary",detail);
+    for(const s of [name+(rec.count>1?" × "+rec.count:""),rec.asset,(sourceLabels[rec.source]||rec.source)+(rec.cues?" · "+rec.cues:""),rec.support]){
+        add("span",row,s);
+    }
+    add("pre",detail,JSON.stringify(rec,null,2));
+}
+$("filter").oninput=()=>{
+    const s=$("filter").value.trim().toLowerCase();
+    for(const item of $("inventory").children)item.hidden=!item.textContent.toLowerCase().includes(s);
+};
+$("inventoryInfo").textContent="Namen und Rezeptversionen beziehen sich auf das gemeinsame Set. Eine Gruppe kann mehrere platzierte Objekte und viele geometrische Einzelteile enthalten.";
+for(const [path,name] of [["Storyboard.md","Storyboard"],["Brief.html","Auftrag"],["references.yaml","Bildnachweis"],["guide.yaml","Regie"],["venue.yaml","Set"],["board.yaml","Kameras"],["design.json","Entscheidungen"],["shoot/Plan.html","Raumplan"],["shoot/production.yaml","Produktion"]]){
+    if(!plan.staged&&path.startsWith("shoot/"))continue;
+    add("a",$("links"),name+" ↗").href=path;
+}
+$("signature").textContent="Seed "+plan.seed+(plan.stage?"   /   "+fmt(plan.stage.triangles,0)+" Dreiecke   /   "+plan.stage.signature:"");

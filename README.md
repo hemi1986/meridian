@@ -6,7 +6,7 @@ Meridian rendert lokal aus einer 3D-Szene und einem Kameraplan einen Film. Die S
 
 *ORBITAL, eine gerenderte Einstellung aus der enthaltenen [Raumstation](projects/orbital). [Bildquellen und Credits](docs/Quellen.md).*
 
-[Version 0.3.0](https://github.com/hemi1986/meridian/releases/tag/v0.3.0) · [Für Agenten](AGENTS.md) · [Licht und HDR](docs/Renderer.md) · [Aufnahmen und Figuren](docs/Figuren.md) · [Schnittstelle](docs/Vertraege.md)
+[Veröffentlichung 0.6.0](https://github.com/hemi1986/meridian/releases/tag/v0.6.0) · [Für Agenten](AGENTS.md) · [Licht und HDR](docs/Renderer.md) · [Aufnahmen und Figuren](docs/Figuren.md) · [Schnittstelle](docs/Vertraege.md)
 
 - Die Renderpipeline kombiniert vorberechnete indirekte Beleuchtung mit Strahlen für Schatten und Spiegelungen. Sie kann lineare EXR-Einzelbilder und Filme in SDR oder HDR10 ausgeben.
 - Für Quer- und Hochformat lassen sich eigene Kamerafahrten planen. Die Aufnahmezeit bleibt beim Formatwechsel erhalten.
@@ -14,9 +14,65 @@ Meridian rendert lokal aus einer 3D-Szene und einem Kameraplan einen Film. Die S
 
 **Das erste Projekt ist ORBITAL.** Ein Frachter und eine Fähre koppeln nacheinander an ein Ringhabitat über der Erde an. Die fünf Einstellungen teilen sich Raum, Zeit und Licht. **Stereo M** zeigt dieselbe Arbeitsweise in einem anderen Maßstab mit einer Bandmaschine in einem Aufnahmeraum. **Relay** entsteht aus einer [Bibliothek wiederverwendbarer Baugruppen](docs/Baugruppen.md). `fixtures/gauge.yaml` ist der kurze technische Funktionstest.
 
+## Wasser und Wetter in 0.6.0
+
+Der [Wasserlauf](docs/Wasserwerk.md) zeigt fließendes Wasser vom Standrohr bis zur Rinne. [LAST STOP](docs/LastStop.md) enthält regennasse Flächen, Pfützen, Reifenspuren und bewegte Lichtquellen. Für eine Waldszene gibt es jetzt einen [Bach mit Strömung](docs/Weltenbau.md), windbewegte Vegetation, Nebel und zeitlich gesetzte Blitze.
+
+```powershell
+.\studio.cmd stage fixtures/pump-water.yaml --out .work/lauf --json
+.\studio.cmd produce .work/lauf/production.yaml --out .work/lauf-film --profile preview --gpu-duty 20 --json
+```
+
+Der neue Befehl `design` ist eine Vorschau für den [automatischen Szenenbau](docs/Weltenbau.md). Er erzeugt aus einer Zeittabelle und optionalen lokalen Fotos ein bearbeitbares Set mit Kameraplan, Bildstudien und CPU-Vorschaubildern.
+
+```powershell
+.\studio.cmd design fixtures/valley/Storyboard.md --id ame --out .work/bergdorf --json
+```
+
+## Nachtfahrt im Regen
+
+[LAST STOP](docs/LastStop.md) führt von einem [Storyboard](fixtures/laststop/Storyboard.md) und sieben Bildstudien zu einem zwölfsekündigen Film. Ein alter Pickup fährt im Regen an eine Tankstelle. Beim Ausfall der Reklame verschwindet das Rot aus der Pfütze. Der letzte Blick führt durch die Werkstatt nach draußen. Eine weitere Kamera besucht später denselben Ort.
+
+```powershell
+.\studio.cmd stage fixtures/laststop/board.yaml --out .work/lark-plan --json
+.\studio.cmd proof .work/lark-plan/production.yaml --edit fixtures/laststop/proof.yaml --phase motion --out .work/lark-test --json
+.\studio.cmd produce .work/lark-plan/production.yaml --profile preview --out .work/lark-film --gpu-duty 30 --json
+```
+
+Das Set aktiviert mit `detail: {}` die [Formteile und Oberflächen](docs/Formteile.md). Das Studio misst den Aufbau, wechselt geeignete Modelle, belegt vorhandene Materialflächen und kontrolliert die Platzierung erneut. In der Nahaufnahme siehst du dadurch offene Radhäuser, geprägte Deckel und die Zählrollen der Zapfsäulen. Lösche die Zeile in einer Kopie des Sets für eine Vergleichsfassung. Die acht neuen `kit`-Rezepte lassen sich unabhängig vom Film verwenden. Im Setbesuch zeigt ein Klick das Material. Für Agenten gibt es [Einzelmessungen und Materialkarten](docs/Formteile.md#eine-stelle-im-bild-messen) mit `inspect --pixel` oder `--surface-map`.
+
+Die ersten beiden Schritte laufen auf der CPU. `stage` schlägt in `checklist.yaml` eigene Prüfungen aus dem Drehplan vor. Der zweite Befehl nutzt die unabhängigen Sollwerte der Beispielproduktion. Der letzte erzeugt einen stummen Probefilm. Für die [Abnahme](docs/Abnahme.md) mit Geräuschen, Messungen, Kontrollbildern und HDR gibt es einen getrennten Ablauf. Der Beispieldreh enthält alle benötigten Modelle und läuft offline. Die [Aufnahmen zur Recherche](fixtures/laststop/Bildnachweise.md) sind verlinkt.
+
+Für ein eigenes Projekt richtet `brief` die Zeitachse und lokale Bildstudien ein. Ein Agent wertet diese aus, schreibt die Baupläne und modelliert fehlende Formen. [Neue Requisiten](docs/Requisiten.md) lassen sich außerhalb des Studios bauen und in einer Szene als Daten laden. Meridian belegt Ablagen, prüft Kameras, berechnet Licht und Bewegung und misst die festgelegten Ziele. Eine inhaltliche und ästhetische Sichtung bleibt Teil der Regie.
+
+Mit [tour und reframe](docs/Setbesuch.md) kannst du dich im fertigen Set umsehen, einen Kamerastand speichern und ihn in einer separaten Fassung des Films ausprobieren. Die 3D-Ansicht liegt in einer einzigen HTML-Datei und läuft ohne Server.
+
+Schon vor dem Modellieren lässt sich aus einem Architekturfoto ein [begehbarer Rohbau](docs/Rohbau.md) gewinnen. Markiere dafür gerade Kanten und eine Höhe. `blockout` berechnet die Perspektive, bestimmt Maße und erzeugt einen eigenen Kameratest. Eine vollständig lokale Übung liegt bei.
+
+Mit einer [Bildstudie und zwölf markierten Punkten](docs/Kameraprobe.md) lässt sich die Perspektive des Blindversuchs neu bestimmen. Der Befehl `camera-fit` liefert Standort, Blickrichtung, Bildwinkel und Abweichungen für jeden Punkt.
+
+## Musik und Referenzpakete aus 0.4
+
+[NORDKAI](docs/Nordkai.md) verbindet eine alte Bahnsteighalle, einen einfahrenden Triebwagen und einen Schärfezug zum zurückgelassenen Gepäck. Die beiden Kameras teilen sich einen Zeitplan mit 20 Schlägen. [Frühschicht](fixtures/nordkai/early.yaml) verwendet dieselben Bauteile im Depot und auf einem Marktplatz. Die Szenen sind in Code und YAML gebaut. Der optionale Musterautor erzeugt Musik und Geräusche lokal.
+
+```powershell
+.\studio.cmd doctor --json
+.\studio.cmd cues fixtures/nordkai/arrival.yaml --json
+.\studio.cmd stage fixtures/nordkai/arrival.yaml --out .work/nord-plan --json
+.\studio.cmd proxy .work/nord-plan/production.yaml --edit --out .work/nord-probe --height 360 --gpu-duty 45 --json
+```
+
+Der letzte Befehl erzeugt eine schnelle, stumme Geometrieprobe. Für die beleuchtete Fassung mit WAV und HDR folge dem [vollständigen Beispiel](docs/Nordkai.md). Das [Referenzpaket](docs/Referenzpaket.md) liefert Kameras, metrische Tiefe, Bewegungsvektoren, Masken sowie Anfangs- und Endbilder für andere Werkzeuge. `compare` stellt sie in einem lokalen Player neben den Film. Mit `--measure` zeigt der Player die Tiefenskala und Bewegungsrichtungen und liest einzelne Bildpunkte aus. Über `probe` erhält ein Agent die Weltposition einer sichtbaren Fläche direkt als JSON. Meridian ruft keine Bild- oder Videomodelle auf.
+
+Mit dem [Fundus](docs/Fundus.md) findest du ein Modell anhand seiner Form, Abmessungen oder Anschlüsse. `.\studio.cmd catalog --out .work/fundus --json` zeichnet die Bauteile aus vier Blickwinkeln und liefert eine lokale Seite sowie JSON für Agenten.
+
 ## Eine neue Szene ohne GPU planen
 
 Ab Version 0.3.0 baut `stage` aus einem strukturierten Storyboard wiederverwendbare Drehorte. **RESTDRUCK** enthält zwei Räume eines Wasserwerks, ein bewegliches Ventil, ein Manometer, einen Leitstand und einen Dampfstoß. Eine zweite Folge übernimmt die Endstellungen der ersten. Der [Kontaktfehler](docs/Partikel.md) zeigt eine alternative Einstellung mit Funken und Rauch. Für die Beispiele sind keine externen Eingaben nötig.
+
+Die [detaillierte Pumpenhalle](docs/Szenenbau.md#details-im-wasserwerk) enthält verschraubte Gussgehäuse, ein Manometer hinter Glas und Drahtglasfenster. Im [Materialsystem](docs/Renderer.md#oberflächen-des-wasserwerks) bleiben Lackschäden und Kratzer bei einer Drehung am Werkstück. Die bisherigen Vorlagen mit `@1` lassen sich weiterhin laden.
+
+Der [sechssekündige Wasserlauf](docs/Wasserwerk.md) führt vom Standrohr bis zur Ablaufrinne. Drei Kameras teilen sich denselben Wasserstand. Dunst, gegenseitige Abschattung von Dampf und Rauch sowie Licht von fliegenden Funken lassen sich getrennt einschalten. Das Beispiel [pump-water.yaml](fixtures/pump-water.yaml) enthält Quer- und Hochformat.
 
 ```powershell
 .\studio.cmd doctor --cpu --json
@@ -88,6 +144,7 @@ Das ursprüngliche Projekt unter `projects/orbital` ist absichtlich auch ein gew
 | Ein neues Motiv, eine zweite Fassung, ein kompletter Durchlauf | [Ablauf](docs/Ablauf.md) |
 | Storyboard, Bodenvermessung, Farbproben, wiederkehrende Sets und Anschlüsse | [Szenenbau](docs/Szenenbau.md) |
 | Dampf, Rauch, Staub, Funken und ihre Sichtprüfung | [Partikeleffekte](docs/Partikel.md) |
+| Wasserlauf, Ablaufkante, Trittspuren und Dunst | [Wasserwerk](docs/Wasserwerk.md) |
 | Mehrere Sets, automatischer Schnitt und beide Bildrichtungen in einem Auftrag | [Produktion](docs/Produktion.md) |
 | Agenten, Referenzrollen, Aufnahmevorgaben, Promptbeispiele | [Referenzen](docs/Referenzen.md) |
 | Viele Objekte aus einer Bibliothek, Beschriftungen, Kabel und Abstände | [Baugruppen](docs/Baugruppen.md) |

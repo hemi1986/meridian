@@ -1,5 +1,6 @@
 """CPU-only contracts for storyboards, calibrated floor plans and measured camera constraints."""
 
+from dataclasses import replace
 from itertools import combinations
 from unittest.mock import patch
 
@@ -7,6 +8,7 @@ import numpy as np
 from PIL import Image
 from test_engine import Sandbox
 
+from meridian import catalog
 from meridian.geo import RZ
 from meridian.io import HOME, checksum, read, write_json, write_yaml
 from meridian.layout import Floor, Footprint, Survey, arrange, from_pixel, overlap
@@ -99,6 +101,89 @@ class StageTests(Sandbox):
         write_yaml(self.path, self.board)
         write_yaml(self.root / "deck.yaml", self.world)
         return self.cli(exitcode, "stage", self.path, *args)
+
+    def test_detail_locks_pivots_and_rechecks_the_new_footprint(self):
+        def replacement(size, **kw):
+            catalog.solid(size=(1.12, *size[1:]), **kw)
+
+        replacement.__module__ = catalog.__name__
+        wide = replace(catalog.recipe("kit.solid@1"), build=replacement)
+        self.world.update(detail={}, camera_inside=False)
+        self.world["floor"]["keep_clear"] = [(0.46, -6.0, 0.62, 6.0)]
+        self.prop.pop("at")
+        self.prop.update(yaw=0, zone="center")
+        with (
+            patch.dict(catalog.ASSETS, {"kit.solid@2": wide}),
+            patch.dict(catalog.REFINEMENTS, {"kit.solid@1": "kit.solid@2"}),
+        ):
+            error = self.run_board(2, "--out", self.out)["message"]
+            self.assertIn("locked detail pass failed", error)
+            self.assertIn("aisle", error)
+            self.assertFalse(self.out.exists())
+            self.world["detail"]["lock_layout"] = False
+            self.run_board(0, "--out", self.out)
+            report = read(self.previous)["sets"]["deck"]
+            fit = report["placements"]["case"]
+            self.assertTrue(fit["upper_m"][0] <= 0.38 or fit["lower_m"][0] >= 0.70)
+            np.testing.assert_allclose(
+                report["detail"]["translation_m"]["case"], [fit["center_m"][0], 0, fit["center_m"][1]]
+            )
+            # A large placeholder may not fit yet. An explicit refit can
+            # recover, but must never claim the original layout was kept.
+            self.prop["params"]["size"][0] = 15
+            self.run_board(0, "--out", self.root / "tighter")
+            detail = read(self.root / "tighter/stage.json")["sets"]["deck"]["detail"]
+            self.assertIn("fit", detail["source_layout_error"])
+            self.assertIsNone(detail["translation_m"])
+            # An explicit pin is still a pin, even during a refit.
+            self.prop.pop("zone")
+            self.prop["at"] = [0, 0]
+            self.assertIn("aisle", self.run_board(2, "--plan-only")["message"])
+
+    def test_clock_survives_a_rate_change_but_continuation_is_explicit(self):
+        self.world["environment"]["rain"] = dict(center=[0, 3, 0], size=[12, 6, 12], offset_s=1.5)
+        self.run_board(0, "--out", self.out)
+        first = read(self.previous)["sets"]["deck"]
+        self.assertEqual((first["rain_in_s"], first["rain_out_s"]), (1.5, 2.25))
+        self.board.update(fps=30, rain_after={"deck": 0.125})
+        self.run_board(2, "--plan-only")
+        self.run_board(2, "--plan-only", "--match", self.previous)
+        n = self.root / "next"
+        self.run_board(0, "--out", n, "--match", self.previous, "--carry")
+        later = read(n / "stage.json")["sets"]["deck"]
+        self.assertEqual((later["rain_in_s"], later["rain_out_s"]), (2.375, 2.975))
+        self.assertEqual(Project(n / "sets/deck").scene.environment.rain.offset_s, 2.375)
+        self.assertEqual(first["signature"], later["signature"])
+        del self.board["rain_after"]
+        reset = self.root / "reset"
+        self.run_board(0, "--out", reset, "--match", n / "stage.json", "--carry")
+        self.assertEqual(read(reset / "stage.json")["sets"]["deck"]["rain_in_s"], 1.5)
+
+    def test_do_not_guess_a_missing_weather_clock_or_silently_change_the_set(self):
+        self.run_board(0, "--out", self.out)
+        for option in ({"deck": -1}, {"deck": "1"}, {"deck": False}, {"other": 0}, {"deck": 0}):
+            self.board.update(rain_after=option)
+            self.run_board(2, "--plan-only", "--match", self.previous, "--carry")
+        for value in (True, -3, "0.5", 0.5):
+            data = read(self.previous)
+            data["sets"]["deck"]["rain_out_s"] = value
+            write_json(self.previous, data)
+            self.run_board(2, "--plan-only", "--match", self.previous, "--carry")
+
+    def test_exact_sound_and_single_delivery(self):
+        import wave
+
+        path = self.root / "storm.wav"
+        self.board.update(audio="storm.wav", deliver_portrait=False)
+        for frames, code in ((35985, 2), (36000, 0)):
+            with wave.open(str(path), "wb") as stream:
+                stream.setparams((2, 2, 48000, frames, "NONE", ""))
+                stream.writeframes(bytes(frames * 4))
+            self.run_board(code, "--out", self.out)
+        prod = read(self.out / "production.yaml")
+        self.assertFalse(prod["portrait"])
+        self.assertEqual(checksum(path), checksum(self.out / prod["audio"]))
+        self.assertEqual(read(self.previous)["audio_sha256"], checksum(path))
 
     def register(self, role, image):
         f = self.root / (role + ".png")

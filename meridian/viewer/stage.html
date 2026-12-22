@@ -49,6 +49,23 @@
   <output id="count"></output>
 </footer>
 <div class="fine"><span id="hint">Grundriss am Anfang der Szene · Kamerawege abgetastet · Zeitcode in Minuten, Sekunden und Bildern</span><span id="rate"></span></div>
+<details id="workshop" hidden>
+  <summary id="detailSummary"></summary>
+  <div class="detail-body">
+    <div class="detail-picker">
+      <label for="part">Bearbeitetes Bauteil</label>
+      <select id="part"></select>
+      <button id="locate">Im Grundriss zeigen</button>
+    </div>
+    <p id="reposition"></p>
+    <div id="parts">
+      <div id="stock"></div>
+      <div id="result"></div>
+    </div>
+    <p id="changes"></p>
+    <p class="fineprint">Lokale Maße in X, Y und Z einschließlich Überständen. Die Liste zeigt belegbare Oberflächen. Glas, Licht und bedruckte Bereiche können eigene Kanäle haben.</p>
+  </div>
+</details>
 <script id="data" type="application/json">/*DATA*/</script>
 <script>/*JS*/</script>
 </body>

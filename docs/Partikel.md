@@ -53,6 +53,14 @@ Für den [Kontaktfehler](../fixtures/pump-fault.yaml) bleibt der Leitstand an de
 - `warmup` erzeugt bei Beginn einen Altersmix wie nach der angegebenen Zahl von Sekunden. Bei bewegten Quellen gilt während des Vorlaufs die erste Pose. Für eine aufsteigende Wolke aus einem neu geöffneten Ventil bleibt der Wert null.
 - Bei kurzen Funkenstößen eine ausreichende Rate wählen. Für einen Ausstoß mit weniger als einem Teilchen im statistischen Mittel kann ein einzelner Durchlauf leer bleiben. Die Engine prüft eine konservative Obergrenze von 8192 gleichzeitig aktiven Teilchen und maximal 128 Quellen je Szene.
 
+## Licht von Funken und Schatten von Wolken
+
+Für einen Kurzschluss kann `light_gain` direkt auf einer Quelle vom Typ `sparks` stehen. Der Wert skaliert das Licht, das die Umgebung erreicht. Bei null bleiben nur die sichtbaren Funken. Im [Kontaktfehler](../fixtures/pump-fault.yaml) steht er auf 16. Prüfe mindestens ein Bild vor dem Ausstoß, ein Bild in der hellsten Phase und ein Bild nach dem Erlöschen. Eine zusätzliche, dauerhaft leuchtende Fläche am selben Kontakt kann das Ergebnis verfälschen.
+
+Meridian gewichtet die Quellen nach Farbe, Alter, Radius und optischer Dichte. Pro Zeitprobe tragen bis zu acht ausgewählte Funken zur Beleuchtung von Oberflächen und Teilchen bei. Jeder Lichtweg reicht bis zur jeweiligen Quelle. Die Auswahl erfolgt nach dem geschätzten Lichtanteil der Funken. Auch eine Quelle außerhalb des Kamerabilds kann eine sichtbare Fläche beleuchten.
+
+Mit `environment.medium_shadows: true` erhalten Dampf und Rauch für jede Zeitprobe eine gemeinsame räumliche Suchstruktur. Sie schwächen den Weg von Sonne, Flächenleuchten und Funken zu Oberflächen und anderen Teilchen. Die Schattenberechnung integriert die glatte Teilchendichte. Feine Wirbel werden auf dem Kamerastrahl ergänzt. Schwebstaub und Funken werfen keine eigenen Volumenschatten. Für eine begrenzte Schicht gleichmäßiger Luft im Gegenlicht verwende [haze](Wasserwerk.md).
+
 ## Rechenweg und Grenzen
 
 Die CPU wertet die Bewegung für den gewünschten Zeitpunkt einschließlich Bruchteilen von Bildern aus. Mit dem Austritt merken sich die Teilchen die aktuelle Lage und Richtung der Quelle. Der Weg folgt linearer Luftreibung, Auftrieb oder Schwerkraft und einer zeitabhängigen Auslenkung. Das erlaubt verteilte Einzelbilder, getrennte Hochformataufnahmen und die Wiederaufnahme einer Produktion.
@@ -61,4 +69,4 @@ Der Renderer ordnet die Teilchen je Linsenprobe nach Tiefe. Er integriert die Di
 
 Für die Kamerasuche verwendet Meridian eine vereinfachte Näherung derselben Dichte ohne Feinstruktur. Sie schätzt die Durchlässigkeit auf der Strecke zu `must_see`. Bei klarer Luft liegt sie bei 1. Ein Wert von 0,55 entspricht einer geschätzten Direktlichtdurchlässigkeit von 55 Prozent. Das ist keine Garantie für den Lesekontrast im fertigen Bild.
 
-Die Teilchen haben keine Strömungssimulation mit Festkörperkollisionen. Lege daher Quelle, Wind, Größe und Lebensdauer so fest, dass die Wolke nicht durch Wände reicht. Teilchen beleuchten die übrige Szene nicht, werfen keine eigenen Volumenschatten und tauchen in indirekten Spiegelstrahlen nicht auf. Überschneidungen mit Glas oder freigestellten Darbietungen werden nach der Tiefe der jeweiligen Mittelpunkte sortiert. Prüfe solche Übergänge gezielt im Bild. Für eine Aufnahme im Weltraum sind Auftrieb und Rauchverhalten dieser Voreinstellungen nur für einen Innenraum mit Luft sinnvoll.
+Die Teilchen haben keine Strömungssimulation mit Festkörperkollisionen. Lege daher Quelle, Wind, Größe und Lebensdauer so fest, dass die Wolke nicht durch Wände reicht. Die vorberechnete diffuse Beleuchtung und indirekte Spiegelstrahlen enthalten die Teilchen nicht. Überschneidungen mit Glas oder freigestellten Darbietungen werden nach der Tiefe der jeweiligen Mittelpunkte sortiert. Prüfe solche Übergänge gezielt im Bild. Für eine Aufnahme im Weltraum sind Auftrieb und Rauchverhalten dieser Voreinstellungen nur für einen Innenraum mit Luft sinnvoll.

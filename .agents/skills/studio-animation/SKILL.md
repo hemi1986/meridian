@@ -9,6 +9,8 @@ description: "Use for deterministic rigid-body motion, docking, roll rates, pivo
 
 Lege vor der Programmierung die beobachtbaren Zustände, Achsen, Abstände und Zeitpunkte fest. Lasse die Rate und die absoluten Framegrenzen durch `plan` oder `slots` anzeigen. Verwende ganzzahlige, nullbasierte Frame-Indizes für Objektereignisse. Beim Retiming eines CoreSlopper-Boards prüfe die aufgelösten Ereignisse erneut.
 
+Plane für eine Fahrt konkrete Hindernisse ein. `passage: {against: [gate, post]}` in einer Aktion liefert einen Vorschlag für `proof --phase motion`. `sweep` erfasst bei geraden Verschiebungen auch dünne Hindernisse zwischen Bildern. Für drehende Teile verwende `mode: samples` und passende `substeps`. Prüfe jedes angebundene Teil separat. Nutze den Grundriss und die Dreiecksnummern in `passage.witnesses`. Siehe `fixtures/laststop/passage.yaml` und `docs/Abnahme.md`.
+
 ## Wähle die Bewegung
 
 - `spin` dreht mit `degrees_sec` um `axis`. `oscillate` verwendet `amplitude` und `phase` in Grad, `hz` und optional einen Anteil `harmonic`. Für sichtbare Zeiger, die einen bestimmten Ton verfolgen müssen, setze die tatsächlich gemessenen Ereignisse als Pfad.
@@ -24,3 +26,15 @@ Lege vor der Programmierung die beobachtbaren Zustände, Achsen, Abstände und Z
 ```
 
 Prüfe für jedes Ereignis die vorherige, exakte und nächste Pose. Vergleiche seitlichen Versatz, Orientierung, Geschwindigkeit, Restabstand und anschließende Drift. Bei einem Dock kontrolliere `sweep_pairs` und `clear_pairs` sowie die Einfärbung der Anzeige in der Nahaufnahme. `inspect` gibt die Pose vor zeitlicher Belichtungsintegration zurück. Verwende `--shutter 0` für eine scharfe technische Einzelbildprobe.
+
+## Über Schnitte und in die nächste Folge
+
+Eine Bewegung, die zur Handlung einer Folge gehört, lässt sich direkt im Board festhalten. In `fixtures/laststop/board.yaml` beginnt der Wagen aus `initial.lark.pickup.pos`. Die erste Aktion fährt gleichmäßig, die zweite bremst über den Schnitt bis zur Zielpose. `actions` auf Boardebene nutzen absolute Filmbilder, `shots[].actions` relative Bilder. Die Endpunkte der Bewegungen sind sichtbar. Lasse keine Überlappungen für dasselbe Teil entstehen. Das bewegte Set muss während einer solchen Aktion durchgehend aktiv bleiben. Die Radrotation folgt der lokalen Z-Verschiebung einschließlich der Öffnungspose.
+
+Steht der Wagen in der Folge, lasse die Fahrt im neuen Board weg. Fordere die Pose mit `requires` und gegebenenfalls das Licht mit `requires_lights` an. Verwende `stage --match VORFOLGE/stage.json --carry`. Ein dauerhaft in der Setdatei festgelegter `motion`-Pfad würde seine eigene Uhr neu starten. Prüfe die letzte und erste Matrix und bei Rädern auch die Orientierung. `proof` kann Weg und Drehung relativ zum Fahrzeug über einen ganzen Abschnitt messen.
+
+## Fahrwege, Radsätze und Schaltpunkte
+
+Ein Zielschlüssel kann die eingehende Kurve mit `curve` festlegen. Wähle `brake` für gleichmäßiges Abbremsen, `launch` zum Anfahren, `ease` für zwei ruhende Enden und `linear` bei konstanter Geschwindigkeit. NORDKAI verwendet einen Z-Pfad und `motion: {type: axle, radius: .45}` für passend montierte Räder. Bei feststehenden Fahrzeugen entfällt die Bewegung. Platziere Leuchten in lokalen Koordinaten mit `environment.panels[].attach`. Prüfe, dass sie dem Wagen folgen und beim Vorbeifahren kein Licht im Hintergrund zurücklassen.
+
+Bei musikalischer Zeitbasis laufen die Objektaktionen auf der durchgehenden Uhr eines Sets. Prüfe nach `cues` mit `inspect` und einer Bewegungsprobe den Anfang, beide Seiten jedes Schnitts, die Endlage und das ruhende Folgeintervall. Der erste und letzte Zeitpunkt einer Aktion sind sichtbare Posen.

@@ -1,0 +1,155 @@
+"""Identify the substrate that an artist can change, using the actual set and film camera."""
+
+from collections import defaultdict
+
+import numpy as np
+
+from .catalog import recipe
+from .generators import finishes as ft
+from .generators import grove
+from .generators import hardware as hw
+from .geo import unit
+from .io import digest
+
+# These materials are meaningful to pick but aren't assignable via finish_map.
+PROTECTED = {
+    hw.FOIL: "foil",
+    hw.CELLS: "cells",
+    hw.GLASS: "glass",
+    hw.LIGHT: "light",
+    hw.INK: "ink",
+    hw.TILE: "tile",
+    hw.GRILLE: "grille",
+    hw.FLASH: "flash",
+    hw.PV_BACK: "pv_back",
+    hw.CABIN: "cabin",
+    hw.HOT: "hot",
+    hw.LABEL: "label",
+    hw.PADDED: "padded",
+    hw.ACCESS: "access",
+    hw.TITANIUM: "titanium",
+    hw.SIGNAL: "signal",
+    hw.PORTHOLE: "porthole",
+    hw.METER: "meter",
+    28: "plate",
+    grove.LEAF: "leaf",
+    grove.BARK: "bark",
+    hw.NEON: "neon",
+    ft.PRISM: "prism",
+    ft.DIAL: "dial",
+    ft.SCREED: "screed",
+    ft.PUDDLE: "puddle",
+    ft.SEALER: "sealer",
+    ft.CURRENT: "current",
+    ft.CANOPY: "canopy",
+}
+SLOTS = {number: name for name, number in ft.slots(range(ft.START + len(ft.DIFFUSE))).items()}
+
+
+def label(kind):
+    if ft.FIRST <= kind < ft.START:
+        return f"glTF[{kind - ft.FIRST}]"
+    return SLOTS.get(kind) or PROTECTED.get(kind) or f"material[{kind}]"
+
+
+def setup(p, frame, portrait, height):
+    from .render import Profile
+
+    if p.rig.actors or p.rig.plates:
+        raise ValueError(
+            "surface inspection requires a rigid set. Use proxy --guides and probe for deformed geometry"
+        )
+    w, h = Profile(height=height, portrait=portrait).size
+    poses = p.rig.matrices(frame)
+    camera = p.rig.camera(frame, portrait, matrices=poses)
+    return w, h, poses, camera
+
+
+def instances(p):
+    p.compile()
+    yield from p.nodes.items()
+    for _, _, key in p.rig.shoes:
+        yield key, p.draws[key]
+
+
+def slot_mesh(p, key, mesh):
+    """The displayed material can be the destination of several different bindings."""
+    obj = p.rig.ids.get(key)
+    if obj is None or recipe(obj.asset).family not in ("static", "prop"):
+        return None
+    if not obj.finish_map:
+        return mesh
+    args = p.rig.params[key].copy()
+    if recipe(obj.asset).family == "prop":
+        args.update(sha=p.refs[args["source"]]["sha256"])
+    seed = obj.seed if obj.seed is not None else int(digest(p.scene.seed, key)[:8], 16)
+    return p.mesh(obj.asset, args, seed, recipe(obj.asset).build, edge_mm=obj.edge_mm)
+
+
+def query(p, frame, portrait, height, pixels):
+    """Pinhole measurement at integer frame time. Exclude ink and printed overlays like the GI BVH."""
+    from .light import accel
+    from .scout import intersect
+
+    w, h, poses, camera = setup(p, frame, portrait, height)
+    if not 1 <= len(pixels) <= 256:
+        raise ValueError("choose 1 to 256 pixels per inspection")
+    if any(type(x) is not int or type(y) is not int or not (0 <= x < w and 0 <= y < h) for x, y in pixels):
+        raise ValueError(f"pixel outside {w} × {h}, origin is the top left")
+    # Choose the centre of each pixel before jitter, defocus and time sampling.
+    dx, dy = (np.asarray(pixels) + 0.5 - (w * 0.5, h * 0.5)).T * (
+        2 * np.tan(np.radians(camera.fov) * 0.5) / h
+    )
+    rays = unit(camera.ahead + dx[:, None] * camera.right - dy[:, None] * camera.up)
+    result = [dict(pixel=list(xy), object=None) for xy in pixels]
+    best = np.full(len(pixels), np.inf)
+    models = defaultdict(list)
+    for k, m in instances(p):
+        models[m.key].append((k, m))
+    for copies in models.values():
+        mesh = copies[0][1]
+        # The acceleration structure drops printed faces and reorders the others.
+        # Convert its local hit index back to the original recipe triangle.
+        kinds = mesh.v[mesh.f[:, 0], 11]
+        solid = np.flatnonzero((kinds != hw.INK) & (kinds != hw.LABEL))
+        if not len(solid):
+            continue
+        nodes, tris, order = accel(mesh, p.cache, p.materials, ordered=True)
+        for key, item in copies:
+            pose = poses[key]
+            rot = pose[:3, :3]
+            eye = (camera.eye - pose[:3, 3]) @ rot
+            info = np.full((len(rays), 3), -1.0)
+            distance, normals = intersect(eye.reshape(1, 3), rays @ rot, nodes, tris, info)
+            mask = (info[:, 0] >= 0) & (distance < best) & (distance * (rays @ camera.ahead) <= 1600)
+            if not np.any(mask):
+                continue
+            raw = slot_mesh(p, key, item)
+            for i in np.flatnonzero(mask):
+                index, u, v = info[i]
+                face = int(solid[order[int(index)]])
+                corner = int(item.f[face, 0])
+                kind = int(item.v[corner, 11])
+                weights = np.array([1 - u - v, u, v])
+                local = weights @ item.v[item.f[face], :3]
+                best[i] = distance[i]
+                result[i].update(
+                    object=key,
+                    asset=item.name,
+                    triangle=face,
+                    material=label(kind),
+                    material_id=kind,
+                    finish_slot=SLOTS.get(int(raw.v[corner, 11])) if raw else None,
+                    distance_m=distance[i],
+                    local_xyz_m=local,
+                    world_xyz_m=rot @ local + pose[:3, 3],
+                    normal_world=rot @ normals[i],
+                )
+    return dict(
+        size=[w, h],
+        frame=frame,
+        shot=camera.shot,
+        geometry=p.geometry,
+        method="rigid-substrate",
+        samples=result,
+    )

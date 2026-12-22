@@ -67,7 +67,7 @@ Für einen ganzen Schnitt plane alle Einstellungen mit [coverage](Kamerafolgen.m
 .\studio.cmd preview .work\fahrt --shots shot-004 --portrait --profile draft --cache projects\orbital\.meridian --out .work\fahrt-hoch.jpg --json
 ```
 
-Der Suchlauf probiert pro Format bis zu 27 Richtungen um den gewünschten Azimut. Er testet an höchstens sieben Zeitpunkten je 527 Strahlen gegen die realen Dreiecke, vergleicht sichtbare und verdeckte Motivfläche, schätzt die direkte Beleuchtung der Treffer und überprüft die besten Fahrten auf Hindernisse. Andere Teile des Motivs lassen sich mit `--include` in die Zielgruppe aufnehmen. Bei kleinen Details gib `--subject head:vu-l --radius 0.101` statt des gesamten Objekts an.
+Der Suchlauf probiert pro Format bis zu 27 Richtungen um den gewünschten Azimut. Er testet an höchstens sieben Zeitpunkten zunächst je 527 Strahlen gegen die realen Dreiecke, vergleicht sichtbare und verdeckte Motivfläche, schätzt die direkte Beleuchtung der Treffer und überprüft die besten Fahrten auf Hindernisse. Bei weniger als drei Treffern auf der unverdeckten Motivfläche folgt eine feinere Probe mit 4743 Strahlen. Andere Teile des Motivs lassen sich mit `--include` in die Zielgruppe aufnehmen. Bei kleinen Details gib `--subject head:vu-l --radius 0.101` statt des gesamten Objekts an.
 
 Die Ausgabedatei enthält einen Vorschlag für `takes`. `--variant` schreibt eine unabhängige aufgelöste Projektkopie. Der Agent wählt eine passende Variante nach Sichtung und kümmert sich um Bildrichtung, dramatische Wirkung, verdeckte Gesichter oder Zeichen und die Lage des Motivs im vorigen Schnitt. Ein gewünschter Schattenriss kann eine bewusste Abweichung vom Helligkeitskriterium erfordern. Für eine solche Fahrt sind explizite Keys geeignet.
 

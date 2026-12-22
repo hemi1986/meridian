@@ -132,8 +132,17 @@ const draw=()=>{
   if(framing)return field(shot,geo,geo.paths[shot.shot],lens,local,w,h);
   const mobile=w<492;
   const [width,depth]=venue.floor?.size||[0,0];
-  const items=Object.entries(geo.objects).sort((a,b)=>a[1].y-b[1].y);
+  // A convex hull around a yard, a roof or scenery can hide a whole set.
+  // Paint large outlines underneath small details, even above ground level.
+  const area=pts=>Math.abs(pts.reduce((s,[x,z],i)=>{
+    const [u,v]=pts[(i+1)%pts.length];
+    return s+x*v-z*u;
+  },0))*.5;
+  const items=Object.entries(geo.objects).map(([k,item])=>[k,item,area(item.xz)]);
+  items.sort((a,b)=>b[2]-a[2]||a[1].y-b[1].y);
   const box=path.flatMap(row=>[[row[1],row[3]],[row[4],row[6]]]);
+  const outline=marked&&geo.objects[marked]?.xz;
+  if(outline)box.push(...outline);
   if(close){
     const pad=Math.max(0.13,distance*.37);
     box.push([ax-pad,az-pad],[ax+pad,az+pad]);
@@ -175,10 +184,12 @@ const draw=()=>{
   const target=shot.target.split(':')[0];
   const group=Object.entries(venue.placements).find(([,v])=>v.members.includes(target));
   const names=new Set(group?.[1].members||[target]);
-  for(const [name,item] of items){
+  for(const [name,item,m2] of items){
     if(venue.floor&&item.asset==='room.works@1')continue;
     const active=names.has(name),tone=active?'#ffc078':'#7f969f';
-    const node=el('polygon',{points:item.xz.map(point).join(' '),fill:active?'#966b3c':'#344853',stroke:tone,'stroke-width':active?1.4:1,'fill-opacity':.86});
+    const coverage=m2*scale*scale/(w*h);
+    const opacity=(active?.81:.70)/(1+coverage*(active?1.2:5.5));
+    const node=el('polygon',{points:item.xz.map(point).join(' '),fill:active?'#966b3c':'#344853',stroke:tone,'stroke-width':active?1.4:1,'fill-opacity':opacity});
     el('title',{},name+' · '+item.asset,node);
   }
   const dx=ax-x,dz=az-z,r=Math.hypot(dx,dz),tan=Math.tan(fov*Math.PI/360)*(format==='16x9'?16/9:9/16);
@@ -192,21 +203,102 @@ const draw=()=>{
   el('circle',{cx:X(ax),cy:Z(az),r:2.5,fill:gold});
   const theta=Math.atan2(dz,dx)*180/Math.PI;
   el('path',{d:'M-8 -7 L-8 7 L10 0 Z',transform:'translate('+X(x)+' '+Z(z)+') rotate('+theta+')',fill:mint,stroke:'#0b2f2c','stroke-width':1.6});
-  function tag(x,y,label,cls,tone,right){
+  function tag(x,y,label,cls,tone,right,shift=0){
     const l=label.length*7+17, end=Math.max(l+6,Math.min(w-6,x+(right?l+22:-22)));
-    const u=end-l, v=Math.min(h-15,Math.max(15,y));
+    const u=end-l, v=Math.min(h-15,Math.max(15,y+shift));
     line(x,y,right?u:end,v,{stroke:tone});
     el('rect',{x:u,y:v-12,width:l,height:24,rx:5,stroke:tone,'stroke-opacity':.5,fill:'#0e1a20'});
     el('text',{x:u+8,y:v+4,class:cls},label);
+  }
+  if(outline){
+    const center=k=>outline.reduce((u,p)=>u+p[k],0)/outline.length;
+    const u=X(center(0)),v=Z(center(1));
+    const highlight=el('polygon',{points:outline.map(point).join(' '),fill:'#c8b3ff','fill-opacity':.26,stroke:'#d2baff','stroke-width':2,id:'picked'});
+    el('title',{},marked+' · Grundriss am Anfang',highlight);
+    el('circle',{cx:u,cy:v,r:14,fill:'none',stroke:'#d2baff','stroke-width':2});
+    const label=marked.length<=22?marked:marked.slice(0,19)+'…';
+    const rows=[-38,38,-74,74].filter(a=>v+a>=15&&v+a<=h-15);
+    const shift=rows.find(a=>Math.abs(v+a-Z(az))>27&&Math.abs(v+a-Z(z))>27)??rows[0];
+    tag(u,v,label,'violet','#d2baff',u<w/2,shift);
   }
   const label=shot.target.length<=22?shot.target:shot.target.slice(0,19)+'…';
   tag(X(ax),Z(az),label,'active',gold,X(ax)<w*.5);
   if(!mobile||Math.hypot(dx,dz)*scale>48)tag(X(x),Z(z),'CAM '+pad(index+1),'cyan',mint,X(x)<w*.5&&(Math.abs(Z(z)-Z(az))>28||X(ax)>w*.5));
 };
 
+const workshop=$('#workshop'),part=$('#part'),locate=$('#locate');
+let marked='',inspecting=null;
+
+function explain(){
+  marked='';
+  const choice=part.value;
+  locate.disabled=!Object.hasOwn(geometry[shots[index].world].objects,choice);
+  locate.textContent='Im Grundriss zeigen';
+  const info=inspecting.parts[choice];
+  $('#stock').replaceChildren();$('#result').replaceChildren();
+  $('#changes').textContent='';
+  if(!info)return;
+  for(const [block,title,recipe,triangles,metric] of [
+      [$('#stock'),'Vorher',info.source,info.before,info.stock],
+      [$('#result'),'Nachher',info.asset||info.source,info.after,info.result]]){
+    make('strong',block,title+' · '+recipe);
+    const size=metric.upper_m.map((v,k)=>number((v-metric.lower_m[k])*1000,2));
+    make('span',block,number(triangles,0)+' Dreiecke · '+size.join(' × ')+' mm');
+    const slots=Object.keys(metric.finish_slots).sort();
+    make('code',block,slots.length?slots.join(' · '):'Keine belegbaren Flächen');
+  }
+  const changes=[];
+  if(info.asset)changes.push('Rezeptwechsel mit eigenen Materialien');
+  if(info.edge_mm)changes.push('Kantenradius bis '+number(info.edge_mm,2)+' mm');
+  for(const [a,b] of Object.entries(info.finish_map||{}))changes.push(a+' → '+b);
+  $('#changes').textContent=changes.join(' · ');
+}
+
+function details(shot,venue){
+  const info=venue.detail;
+  marked='';
+  workshop.hidden=!info;
+  if(!info){inspecting=null;return}
+  const keys=Object.keys(info.parts);
+  if(inspecting!==info){
+    inspecting=info;
+    const entries=Object.entries(info.parts);
+    const gain=entries.reduce((n,[,v])=>n+v.after-v.before,0);
+    const text='Formteile und Materialien · '+keys.length+' von '+venue.objects+' Teilen bearbeitet';
+    $('#detailSummary').textContent=text+' · '+number(venue.triangles-gain,0)+' → '+number(venue.triangles,0)+' Dreiecke';
+    const moved=Object.entries(info.translation_m||{});
+    $('#reposition').textContent=info.translation_m===null
+      ? 'Neue Anordnung ohne Vergleich. '+info.source_layout_error
+      : moved.length?'Verschiebung in lokalen Millimetern · '+moved.map(([name,delta])=>name+' ['+delta.map(x=>number(x*1000,2)).join(' / ')+']').join(' · ')
+      :'Alle lokalen Objektursprünge blieben an ihren Positionen.';
+    part.replaceChildren();
+    $('.detail-picker').hidden=!entries.length;
+    $('#parts').hidden=!entries.length;
+    $('#workshop .fineprint').hidden=!entries.length;
+    entries.sort((a,b)=>(b[1].after-b[1].before)-(a[1].after-a[1].before));
+    for(const [id,v] of entries)make('option',part,id+' · '+(v.asset||v.source)).value=id;
+  }
+  const subject=shot.target.split(':')[0];
+  if(keys.includes(subject))part.value=subject;
+  explain();
+}
+part.onchange=()=>{explain();draw()};
+locate.onclick=()=>{
+  pause();
+  marked=marked?'':part.value;
+  locate.textContent=marked?'Markierung entfernen':'Im Grundriss zeigen';
+  if(marked)zoom(true);
+  setView(false);
+  if(marked)map.scrollIntoView({block:'center'});
+};
+workshop.ontoggle=()=>{
+  if(!workshop.open&&marked){marked='';locate.textContent='Im Grundriss zeigen';draw()}
+};
+
 function select(i){
   index=i;
   const shot=shots[i],venue=sets[shot.world], floor=venue.floor;
+  details(shot,venue);
   zoom(!!(floor&&shot.must_see.length));
   for(const [j,item] of [...$('nav').children].entries()){
     item.setAttribute('aria-current',String(i===j));
@@ -317,7 +409,7 @@ $('#zoom').onclick=()=>{zoom(!close);draw()};
 $('#prev').onclick=()=>jump(frame-1);
 $('#next').onclick=()=>jump(frame+1);
 document.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('#workshop'))return;
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
     e.preventDefault();
     jump(frame+(e.key==='ArrowRight'?1:-1));

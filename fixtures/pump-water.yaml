@@ -1,0 +1,56 @@
+version: 1
+id: pumpstation-water
+title: Restdruck – Auslauf W-06
+fps: 24
+sets:
+  intake-hall: pump-hall.yaml
+shots:
+  - shot: outlet
+    label: Standrohr
+    world: intake-hall
+    frames: 40
+    note: Am Standrohr läuft seit einigen Sekunden Wasser. Der Strahl spiegelt sich am Boden.
+    target: wash:spout
+    mode: cross
+    yaw: -25
+    pitch: 4
+    radius: 0.44
+    bias: [-0.185, -0.164, 0]
+    fill: 0.83
+    fov: 40
+    iris_mm: 8
+    travel: 0.14
+    arc: 6
+  - shot: grate
+    label: Rinne
+    world: intake-hall
+    frames: 44
+    note: Die erste Welle erreicht das Gitter vor der Pumpe.
+    target: rust
+    mode: approach
+    yaw: -7
+    pitch: 15
+    radius: 0.175
+    bias: [-0.22, 0.02, 0.029]
+    fill: 0.78
+    fov: 32
+    iris_mm: 5
+    travel: 0.14
+    arc: 4
+  - shot: impact
+    label: Restdruck
+    world: intake-hall
+    frames: 60
+    note: Der Zulauf endet. Die letzten Tropfen fallen noch und die Ringe laufen aus.
+    target: wash:impact
+    mode: cross
+    yaw: -53
+    pitch: 8
+    pitch_arc: 0
+    radius: 0.161
+    bias: [0, 0.1, 0]
+    fill: 0.79
+    fov: 29
+    iris_mm: 9
+    travel: 0.3
+    arc: 3

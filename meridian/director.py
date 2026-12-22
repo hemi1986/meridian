@@ -7,7 +7,7 @@ from pydantic import Field, model_validator
 
 from .assembly import Assembly
 from .io import local, read
-from .spec import Anchor, Camera, CameraKey, Name, Object, Record, RefId, Scene, Shot
+from .spec import Anchor, Camera, CameraKey, Focus, Name, Object, Record, RefId, Scene, Shot, Travel
 
 
 class Move(Record):
@@ -25,6 +25,15 @@ class Move(Record):
     travel: float = Field(0.42, ge=0, le=4)
     bias: tuple[float, float, float] = (0.0, 0.0, 0.0)
     iris_mm: float = Field(0.0, ge=0, le=170)
+    focus: Focus | None = Field(None, exclude_if=lambda x: x is None)
+    lock_eye_at: float | None = Field(
+        None,
+        ge=0,
+        le=1,
+        exclude_if=lambda x: x is None,
+        description="Freeze the camera base at this fraction of the shot, keeping its aim on the moving target.",
+    )
+    window: Travel | None = Field(None, exclude_if=lambda x: x is None)
 
 
 def compose(move, portrait=False):
@@ -51,7 +60,15 @@ def compose(move, portrait=False):
             for j in range(3)
         )
         keys.append(CameraKey(t=t, eye=eye, aim=move.bias, fov=fov, roll=move.roll))
-    return Camera(eye_on=move.target, aim_on=move.target, keys=keys, iris_mm=move.iris_mm)
+    return Camera(
+        eye_on=move.target,
+        aim_on=move.target,
+        keys=keys,
+        iris_mm=move.iris_mm,
+        window=move.window,
+        lock_eye_at=move.lock_eye_at,
+        focus=move.focus,
+    )
 
 
 class Beat(Record):

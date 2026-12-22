@@ -27,6 +27,7 @@ shots:
     effects:
       - id: discharge
         kind: sparks
+        light_gain: 16
         attach: "power-left:contact"
         pos: [0, 0, 0.006]
         start: 15

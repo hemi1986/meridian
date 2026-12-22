@@ -1,0 +1,71 @@
+version: 1
+seed: 92311
+floor: {size: [33.8,28.8], height: 12.5}
+environment:
+  sun: [.872,.408,.572]
+  sun_rgb: [3.87,2.328,1.242]
+  ambient: [.054,.064,.094]
+  fill: [.239,.279,.387]
+  sky: "b2c5d5"
+  exposure: -.32
+  bloom: .102
+  haze: {center: [0,5,-4], size: [45,22,44], extinction: .0152, anisotropy: .48, albedo: "e4dbcc"}
+  boot_trails:
+    - {start: [.164,-.201], end: [2.782,3.911], step_m: .447}
+    - {start: [-2.841,.241], end: [-3.942,5.267], step_m: .49}
+  panels:
+    - {attach: kiosk, pos: [0,2.063,1.35], aim: [0,1.36,.74], size: [2.41,.063], radiance: [10.22,7.833,3.51]}
+    - {attach: kiosk, pos: [0,1.899,.533], aim: [0,1.242,-.528], size: [1.32,.08], radiance: [5.26,3.856,1.75]}
+    - {pos: [-3.143,3.46,.437], aim: [-1.4,.51,1.41], size: [.45,.42], radiance: [5.223,3.12,1.012]}
+    - {pos: [-3.6,2.733,3.64], aim: [-1.46,.651,.663], size: [2.528,1.43], radiance: [.384,.267,.139]}
+    - {pos: [2.713,3.46,-5.431], aim: [2.3,.15,-3.22], size: [.38,.39], radiance: [6.232,3.71,1.51]}
+objects:
+  - {id: road, asset: kit.solid@1, pos: [0,-.243,0], params: {size: [103,.196,114], color: "504c46", surface: concrete}}
+  - {id: quay, asset: kit.solid@1, pos: [0,-.08,-1.7], params: {size: [18.2,.16,9.12], color: "988876", surface: quay}}
+  - {id: edge, asset: kit.solid@1, pos: [0,-.09,2.993], params: {size: [18.2,.177,.263], color: "b7ad9b", surface: concrete}}
+  - {id: line, asset: kit.solid@1, pos: [0,-.144,3.378], params: {size: [41,.003,.084], color: "d2be92", surface: enamel}}
+  - {id: rearwalk, asset: kit.solid@1, pos: [0,-.086,-13.6], params: {size: [48,.158,5.53], color: "8a7057", surface: paver}}
+  - {id: bakery, asset: city.shops@1, pos: [-4.47,-.011,-13.84], params: {bays: 6, floors: 3, wall: "a66543", trim: "d1b894", names: [BROTHAUS, FOTO ELLER, LESEHALLE], paint: ["5f3829","2e463e","483532"], closed: [1]}}
+  - {id: hotel, asset: city.shops@1, pos: [11.314,-.011,-13.83], params: {bays: 5, floors: 4, wall: "b99f77", trim: "e5cda9", canopies: false, names: [HOTEL AM KAI, SCHIRME], number: 15, paint: ["463529","644430"]}}
+  - {id: loft, asset: city.block@1, pos: [-10,-.146,-35.62], params: {bays: 14, floors: 6, wall: "644336", trim: "a58e78", canopies: false}}
+  - {id: corner, asset: city.shops@1, pos: [-17,-.146,-3.1], rot: [0,90,0], params: {bays: 7, floors: 4, wall: "705444", trim: "c2ac88", names: [ECKCAFE, WEINHAUS, FAHRRAEDER], number: 32, closed: [1,2], paint: ["592523","51382e","354540"]}}
+  - {id: school, asset: city.block@1, pos: [20,-.146,-2.16], rot: [0,-90,0], params: {bays: 7, floors: 2, wall: "9f8963", canopies: false}}
+  - {id: kiosk, asset: street.kiosk@1, pos: [0,0,-1.764], params: {frame: "234f49", title: MORGENPOST, wood: "813e24"}}
+  - {id: clock, asset: street.clock@1, pos: [2.904,3.014,-.823], rot: [0,-24,0], params: {hour: 6, minute: 5, frame: "233834"}}
+  - {id: hand, asset: street.second@1, attach: clock:hand, rot: [0,0,90], motion: {type: spin, axis: z, degrees_sec: -6}}
+  - {id: rear, asset: street.second@1, attach: clock:reverse, rot: [0,0,90], motion: {type: spin, axis: z, degrees_sec: -6}}
+  - {id: pier, asset: street.sign@1, pos: [-4.651,2.165,-4.026], params: {label: FAEHRE, width: 1.857, height: .371, arrow: left, reach: 2.165}}
+  - {id: sign, asset: street.sign@1, pos: [6.07,2.132,-2.764], params: {label: ZUR BAHN, width: 2.062, height: .425, arrow: right, reach: 2.132}}
+  - {id: rest, asset: street.bench@1, pos: [4.857,0,-.725], rot: [0,-7,0], params: {wood: "764427", arms: true}}
+  - {id: left, asset: street.bench@1, pos: [-5.064,0,-.654], rot: [0,13,0]}
+  - {id: case, asset: luggage.case@1, attach: rest:seat, pos: [-.523,.002,.003], rot: [0,-5,0], params: {color: "374b43"}}
+  - {id: press, asset: press.paper@1, attach: rest:seat, pos: [.396,.004,.014], rot: [0,9,0]}
+  - {id: news, asset: press.paper@1, attach: kiosk:counter, pos: [-.214,.016,-.016], rot: [0,-7,0], params: {issue: ERSTE FAHRT}}
+  - {id: basket, asset: street.bin@1, pos: [-3.95,0,-2.899], params: {metal: false}}
+  - {id: grit, asset: works.sweep@1, pos: [-1.782,0,.427], params: {width: 2.32, depth: 2.489, count: 113}}
+  - {id: loose, asset: works.sweep@1, pos: [0,0,2.548], params: {width: 15.97, depth: .537, count: 298}}
+  - {id: carrier, asset: luggage.cart@1, pos: [2.443,0,-2.933], rot: [0,33,0]}
+  - {id: parcel, asset: works.case@2, attach: carrier:deck, pos: [0,0,-.218], params: {tag: POST, color: "7b4631"}}
+  - {id: farwall, asset: city.block@1, pos: [-33.4,-.146,-29.4], rot: [0,31,0], params: {bays: 12, floors: 5, wall: "968467", trim: "bbab97"}}
+  - {id: parkway, asset: kit.solid@1, pos: [0,-.074,9.7], params: {size: [38,.15,7.23], color: "756d63", surface: paver}}
+  - {id: autumn, asset: street.tree@1, pos: [-6.11,0,-3.172], seed: 754, params: {height: 7.8, clearance: 2.162, leaves: 7200, radius: 2.637, leaf: "9b9135"}}
+  - {id: oak, asset: street.tree@1, pos: [5.146,0,-3.621], seed: 2096, params: {height: 9.2, clearance: 2.346, leaves: 8260, radius: 3.14, leaf: "737930"}}
+  - {id: plane, asset: street.tree@1, pos: [3.158,.001,8.305], seed: 9198, params: {height: 8.82, clearance: 2.37, leaves: 9800, radius: 3.26, leaf: "838231"}}
+  - {id: linden, asset: street.tree@1, pos: [-9.52,-.007,-11.762], seed: 2837, params: {height: 7.81, clearance: 2.43, leaves: 5460, radius: 2.172, leaf: "8a8142"}}
+  - {id: tub, asset: street.planter@1, pos: [-2.447,0,-.913], params: {paint: "496459", leaf: "5d6927", flower: "b84929"}}
+  - {id: tub2, asset: street.planter@1, pos: [1.894,0,-.464], params: {paint: "466457", flower: "f3c342"}}
+  - {id: tub3, asset: street.planter@1, pos: [3.636,0,-.868], params: {flower: "c44924"}}
+  - {id: tub4, asset: street.planter@1, pos: [-6.39,0,-.168], params: {flower: "ee9933"}}
+  - {id: fallen, asset: ground.leaves@1, pos: [-3.1,0,.472], params: {width: 4.77, depth: 2.82, count: 62}}
+  - {id: windfall, asset: ground.leaves@1, pos: [-.28,0,2.656], params: {width: 15.26, depth: .228, count: 289, leaf: "9a5829"}}
+  - {id: litter, asset: ground.leaves@1, pos: [4.57,0,-1.23], params: {width: 5.06, depth: 4.35, count: 114, leaf: "bc8532"}}
+  - {id: down, asset: ground.leaves@1, pos: [-6.326,0,-3.819], params: {width: 4.02, depth: 3.75, count: 149, leaf: "906330"}}
+assembly:
+  version: 1
+  libraries: [district,postrad]
+  placements:
+    - {id: post, type: single, prefab: roadster, pos: [-1.241,0,.514], rot: [0,16,0]}
+    - {id: kerb, type: grid, rows: 1, columns: 12, step: [1.476,1], skip: [6,7,8], prefab: terminal, pos: [0,0,2.601]}
+    - {id: lamps, type: grid, rows: 1, columns: 3, step: [5.446,1], prefab: lantern, pos: [-2.733,0,-5.431]}
+    - {id: west, type: single, prefab: lantern, pos: [-3.143,0,.24]}
+    - {id: stops, type: grid, rows: 1, columns: 5, step: [7.221,1], prefab: lantern, pos: [0,-.007,-11.495]}

@@ -1,0 +1,44 @@
+version: 1
+observations:
+  - source: 01-Hang.jpg
+    subjects: [house, forest, ground]
+    note: Die Dächer stehen auf kurzen, gegeneinander versetzten Terrassen. Höhere Bäume begrenzen die Gruppen.
+  - source: 02-Schwelle.jpg
+    subjects: [house]
+    note: Die Veranda ist ein erhöhtes Holzdeck. Geöffnete Papierflügel stehen hinter den äußeren Pfosten. Der schräge Blick eignet sich nicht für direkte Breitenmessungen.
+  - source: 03-Schrein.jpg
+    subjects: [gate, shrine]
+    note: Der Durchblick auf die kleine Halle bleibt zwischen den Holzpfosten offen.
+    measurements:
+      - object: gate
+        field: opening
+        span: [[0.247, 0.159], [0.929, 0.156]]
+        baseline: [[0.2, 0.062], [0.198, 0.86]]
+        baseline_m: 3.2
+        assumption: Der linke Pfosten bis unter die Abdeckung wird auf 3,20 m geschätzt. Die lichte Breite oben liegt annähernd in derselben Bildebene. Das ist ein Proportionsvorschlag.
+  - source: 04-Bach.jpg
+    subjects: [brook, forest]
+    note: Dichte, niedrig wachsende Farne am schmalen Lauf. Dunkle nasse Erde unter langen, fast astfreien Stämmen.
+    samples:
+      - {slot: leaf, rect: [0.443, 0.435, 0.585, 0.49], strength: 0.66}
+      - {slot: soil, rect: [0.696, 0.562, 0.812, 0.652], strength: 0.56}
+      - {slot: moss, rect: [0.106, 0.711, 0.152, 0.779], strength: 0.61}
+  - source: 05-Laternen.jpg
+    subjects: [lantern]
+    note: Moos sitzt vorwiegend auf den Köpfen. Der freie Stein im Weg gibt den etwas wärmeren Grundton vor.
+    samples:
+      - {slot: stone, rect: [0.48, 0.764, 0.7, 0.83], strength: 0.57}
+  - source: 06-Ziegel.jpg
+    subjects: [house, shrine]
+    note: Kühle glasierte Ziegel mit starken Lichtern. Nur die im Halbschatten liegenden Reihen für die Farbe verwenden.
+    samples:
+      - {slot: roof, rect: [0.211, 0.741, 0.309, 0.794], strength: 0.66}
+      - {slot: plaster, rect: [0.631, 0.717, 0.647, 0.803], strength: 0.39}
+  - source: 07-Haus.jpg
+    subjects: [house]
+    note: Ausgebleichte Schalbretter am Handlauf, dunkle Leisten unter dem Vordach. Das wettergeschützte und das exponierte Holz sollten verschieden altern.
+    samples:
+      - {slot: wood, rect: [0.348, 0.453, 0.483, 0.503], strength: 0.81}
+  - source: 08-Matten.jpg
+    subjects: [house]
+    note: Streulicht am Rand des Raumes, der niedrige Schirm und dunkle Stoßkanten geben den Matten Maßstab.

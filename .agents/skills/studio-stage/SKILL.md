@@ -7,6 +7,8 @@ description: "Build new reusable Meridian sets and a portable multi-shot product
 
 <!--STUDIO_ROOT-->
 
+Für die automatische Erstausstattung verwende `design` nach [Weltenbau](../../../docs/Weltenbau.md). Arbeite mit dem gelieferten `brief.json` oder dem zeitlich gegliederten Markdown. Nutze `--guide` für Aufstellorte, Materialproben und Messstrecken. Behalte das erzeugte `venue.yaml` für Folgeszenen und prüfe die Identität mit `stage --match`.
+
 Lies `docs/Szenenbau.md` und ein Beispiel aus `fixtures/pump-story.yaml`. Verwende im Studio-Stamm `.\studio.cmd` oder in der Python-3.12-Umgebung `python studio.py`. Arbeite bei einer Planungsaufgabe ausschließlich mit den Schritten ohne Bildausgabe.
 
 ## Auftrag in Szenendaten übersetzen
@@ -16,6 +18,20 @@ Lies `docs/Szenenbau.md` und ein Beispiel aus `fixtures/pump-story.yaml`. Verwen
 3. Verwende `studio-references`. Registriere Eingaben im Ordner der Setdatei. Benenne pro ungelöster Frage eine konkrete Ansicht. Miss bei bekanntem Rechteck vier Punkte derselben Bodenebene und setze `survey`. Verwende bei Farbe eine deckende sRGB-Probe mit `swatches`. Fotografien, extern erzeugte Medien und manuell gesetzte Annahmen bleiben unterscheidbar. Lass bei ungesicherten Maßen die Kalibrierung weg und dokumentiere die Schätzung.
 4. Lege je Schauplatz eine `venue`-Datei mit festem Seed, Umgebung, Abmessungen und ggf. Bibliotheken an. Fixiere handlungsrelevante Teile mit `at` oder `pixel`, reserviere Gänge und Grundflächen fester Hindernisse mit `keep_clear`. Setze variable Ausstattung über `zone` und `count`. Lege bewegliche Teile innerhalb ihrer Baugruppe an.
 5. Schreibe `sets` und `shots` in eine `stage`-Datei. Wähle überprüfbare Ziele und `must_see` auf sichtbaren Oberflächen. Lege die Handlungsziele in `actions` relativ zur Grundstellung an. Beim Gegenschnitt pausiert die Zeit des gerade unsichtbaren Sets. Nutze `studio-effects` für Partikel. Stimmen die Anschlüsse nur bei bestimmten Anfangswerten, schreibe `requires` und verwende `--match … --carry`.
+
+Falls das Foto einen eigenen [Rohbau](../../../docs/Rohbau.md) erlaubt, erzeuge mit `.\studio.cmd blockout .work\eingang\brief.json messung.yaml --out .work\bau --json` eine separate zweisekündige Probe. Betrachte sie von mehreren Seiten. Übernimm die sinnvollen Raumdaten ins Set des echten Auftrags. Bewahre dabei die Zeiten und Studienbindungen des Originalboards.
+
+## Set und einzelne Folgen trennen
+
+Das Ziel `subject-001` aus `brief` ist ein Platzhalter. Wähle einen echten Kataloganker oder einen eigenen Befestigungspunkt. Behalte `brief` im Board für die Prüfung von Quellen und Zeiten. Bei einer Vitrine, einem Regal oder einer Werkbank plane `surfaces` mit `studio-world` ein. Mehrere kleine Objekte auf einer Fläche brauchen keine Einzelkoordinaten.
+
+Halte einmalige Fahrten und Schalter im Board. Unter `initial` steht die anfängliche Abweichung von der Grundpose pro Set und Objekt. `actions` auf Boardebene haben `world` und absolute Filmbilder, im Shot gelten relative Bilder. Die Endpose ist in beiden Fällen ein absoluter Versatz im Objektkoordinatensystem. Ein Fahrzeug kann so über den Schnitt bremsen. `switches` stehen im Shot. Nenne für wichtige Bewegungen Hindernisse der Fahrt in `passage.against` an der Aktion. Überprüfe den daraus entstehenden Vorschlag mit `proof --phase motion`. Eine Folge kann `requires` und `requires_lights` fordern und mit `--match … --carry` öffnen. Benenne bei einem Schaltvorgang die ebene Spiegelfläche über `reflector: {receiver: road}` im Shot, wenn die Lichtquelle samt Widerschein sichtbar ist. Prüfe den Vorschlag `checklist.yaml` mit `studio-review`. Vergleiche `signature`, `state_out` und `lights_out` mit der Folge. Für Regen ohne Zeitsprung setze beim Folgeboard `rain_after: {lark: 0}` mit dem richtigen Setnamen. Gleiche `rain_out_s` des Vorgängers mit `rain_in_s` der Folge ab. Ohne diese Anforderung beginnt das Wetter wieder am lokalen Anfang. Daueranimationen aus der Setdatei und lokale Partikel beginnen je Produktion neu.
+
+## Aus dem Aufbau die Aufnahmefassung erzeugen
+
+Die [Formteile und Oberflächen](../../../docs/Formteile.md) lassen sich mit `detail: {}` in der Set-Datei einschalten. Der Plan hält die horizontalen Ursprünge der ersten Platzierung fest und prüft nach dem Modellwechsel die Abstände neu. Nutze `detail.keep` für vorgegebene Teile. Nenne in `keep` die expandierten IDs. Ändere `lock_layout` nur, wenn Umstellen zulässig ist.
+
+Vergleiche danach im neuen `stage.json` pro Ort `detail.parts`, `detail.translation_m`, `placements`, `surfaces` und die Schwenkbereiche. Prüfe bei sichtbaren Änderungen `parts.<id>.stock` und `result` auf lokale Überstände und tatsächlich belegbare `finish_slots`. Im `Plan.html` lassen sich die Maße unter **Formteile und Materialien** vergleichen und die Teile im Grundriss markieren. Bei `null` als Verschiebung steht der Grund unter `source_layout_error`. Die Ausgangsanordnung war nicht lösbar. Bei einem Vergleichsdreh prüfe zusätzlich Kamera, Schärfe, Handlungszeiten, Kreispegel und die Übergabe an den nächsten Dreh. Stimmen die Blickwinkel nicht überein, lege die geprüften Kameras explizit fest. Für einen Anschluss muss die Vergleichsvariante ihr eigenes `--match` bekommen.
 
 ## Prüfen und übergeben
 
@@ -29,3 +45,11 @@ Lies `docs/Szenenbau.md` und ein Beispiel aus `fixtures/pump-story.yaml`. Verwen
 - Prüfe Exitcode und `ok`. Bei 2 korrigiere die angegebene Eingabe. Bei 3 untersuche `blocked`, `report` oder `check`. Kontrolliere Orientierung, Anker, Platzbedarf, Bildrand, Verdeckungen und Bewegungsfreiheit. Verwirf eine Pflichtbedingung nur aus inhaltlichem Grund.
 - Öffne `Plan.html` lokal. Prüfe Wege, Wechsel, Endstellungen, beide Formate und die Lesbarkeit der Handlung. Vergleiche `stage.json` mit Brief, Referenzmaßen, Schnittlänge und Vorfolge. Bei einem neuen Build ein neues Ziel wählen. Arbeitsquellen getrennt von den aufgelösten Sets aufbewahren.
 - Übergebe Drehplan, `production.yaml`, Prüfbericht und Annahmen. Nenne fehlende Blickwinkel und ungesicherte Material- oder Größenangaben. Für eine Bildprüfung oder einen beauftragten Film wechsle zu `studio-render` und `studio-review`. Ein Plan trägt `rendered: false`.
+
+Für einen nassen Werkraum siehe `docs/Wasserwerk.md` und `fixtures/pump-water.yaml`. Plane die Sicht von Bodenhöhe aus mit `pitch_arc: 0`, wenn das Spiegelbild eine feste Blickhöhe erfordert. Verwende für die Nahaufnahme den Anker `wash:impact` auf der Standebene. Prüfe die Bodenfreiheit bei beiden Bildformaten. Der Fluss läuft auf der lokalen Set-Uhr, auch wenn die Kamera schneidet. Ein neuer Produktionsauftrag beginnt mit einer neuen Uhr. Lege die gewünschte Vorgeschichte über `start_s` fest.
+
+## Auf Musik schneiden
+
+- Nutze `schema score --json` und die Beispiele in `docs/Nordkai.md`. Verwende bestätigtes Tempo mit optionaler Startzeit oder `music.times_s` mit der letzten Grenze. Bei einer WAV ohne Raster liefert `rhythm mix.wav --fps 24 --json` eine Schätzung. Prüfe `detected`, `audio_fits`, Taktanfang und Halb- oder Doppeltempo. Übernimm den Vorschlag erst nach Sichtung. Die Audioangabe ist relativ zum Storyboard.
+- Zähle pro Einstellung `beats`. Schreibe Bewegungen über Schnitte hinweg in `music.actions` mit absoluten Beatnummern. Halte das zugehörige Set durchgängig aktiv. Schreibe Fahrfenster, Fokuswechsel und Emissionsgrenzen relativ zum Beginn der Einstellung. `life` und `warmup` bleiben Sekunden.
+- Vergleiche `cues BOARD --json` mit dem Schnitt, anschließend `stage.json` und den Stand vor und nach jedem Übergang. Der letzte Bewegungszeitpunkt muss ein sichtbares Bild sein. `stage` kopiert eine passende Tonspur in den Drehplan.

@@ -1,0 +1,17 @@
+version: 1
+stage: Drehplan
+film: Film
+views:
+  16x9: {reference: Referenz, mask: Maske, anchors: Anker}
+  9x16: {reference: Referenz-Hoch, mask: Maske-Hoch, anchors: Anker-Hoch}
+marks:
+  power: Einschalten
+  smoke: Depot
+  dawn: Postrad
+  press: Morgenpost
+links:
+  Raumplan: Drehplan/Plan.html
+  Filmansicht: Film/Studio.html
+  Partitur: Partitur/early.yaml
+  Musik: Partitur/music.wav
+  Geräusche: Partitur/foley.wav

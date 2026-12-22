@@ -1,0 +1,49 @@
+version: 1
+fps: 24
+frames: 288
+cuts: [72, 120, 168, 216]
+# Coverage is the share of the sampled patch exposed to the sky along the fall direction.
+checks:
+  - id: werkbank
+    kind: rain
+    start: 0
+    stop: 288
+    center: [0.59, 1.4, -9.60]
+    size: [3.4, 1.6]
+    grid: [17, 8]
+    maximum: 0
+  - id: vordach
+    kind: rain
+    start: 0
+    stop: 288
+    center: [0, 1.56, 0]
+    size: [9, 5.4]
+    grid: [45, 27]
+    maximum: 0
+  - id: wasser
+    kind: rain
+    start: 0
+    stop: 288
+    center: [6.55, 0.07, 12.70]
+    size: [2.4, 1.4]
+    grid: [24, 14]
+    minimum: 1
+  - id: durchfahrt
+    kind: rain
+    start: 0
+    stop: 100
+    center: [-8.50, 0.06, 1.175]
+    size: [1.1, 0.9]
+    grid: [11, 9]
+    threshold: 0.5
+    sequence: [1, 0, 1]
+    hint: Auf der Zufahrt soll der Wagen die Regentropfen abfangen und den Platz danach freigeben.
+  - id: hof
+    kind: rain
+    start: 0
+    stop: 288
+    center: [0, 0.38, 1.75]
+    size: [34, 30]
+    grid: [80, 72]
+    minimum: 0.50
+    maximum: 0.90

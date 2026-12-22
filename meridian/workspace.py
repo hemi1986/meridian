@@ -102,11 +102,11 @@ def ingest(project, args):
             raise ValueError("plate requires a local .mplate and no time window")
         meta = Plate(source).describe()
     elif args.role == "mesh":
-        from .glb import Model
+        from .forge import load_mesh
 
         if not source or args.window:
-            raise ValueError("mesh requires a local GLB and no time window")
-        meta = Model(source).describe()
+            raise ValueError("mesh requires a local GLB or .mprop and no time window")
+        meta = load_mesh(source).describe()
     else:
         meta = probe(source, args.window, args.role == "texture") if source else dict(kind="link-only")
     h = checksum(source) if source else None
@@ -186,6 +186,103 @@ def ingest(project, args):
             else "Add this entry to studio/scene.yaml under references, then include its ID in the relevant object or shot refs."
         ),
     )
+
+
+def freeze_props(p, folder):
+    """Snapshot ordinary code-built meshes with local mounts, keeping the rig editable.
+
+    Keep special behaviours and externally supplied sources with their
+    original adapters and metadata. No renderer extension is loaded from
+    the output. Verify the resolved buffers before making it visible.
+    """
+    import tempfile
+
+    import numpy as np
+
+    from .catalog import recipe
+    from .forge import save
+    from .project import Project
+
+    folder = Path(folder).expanduser().resolve()
+    if folder.exists() or folder == p.root:
+        raise ValueError("freeze --props needs a new directory")
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    p.compile()
+    with tempfile.TemporaryDirectory(prefix=".props-", dir=folder.parent) as temp:
+        tmp = Path(temp)
+        base = tmp / "source"
+        freeze(p, base)
+        doc = read(base / "studio/scene.yaml")
+        index = base / "references.yaml"
+        refs = read(index) if index.exists() else dict(version=1, references=[])
+        bound = doc.setdefault("references", {})
+        objects = {}
+        kept = {}
+        for obj in doc["objects"]:
+            name, asset = obj["id"], obj["asset"]
+            spec = recipe(asset)
+            if spec.family != "static" or spec.glazing:
+                kept[name] = asset
+                continue
+            mesh = p.nodes[name]
+            anchors = spec.anchors(spec.schema.model_validate(obj.get("params", {})))
+            target = tmp / (name + ".mprop")
+            save(target, mesh.v, mesh.f, title=asset, anchors=anchors)
+            sha = checksum(target)
+            key = "r" + sha[:16]
+            if key not in bound:
+                rel = "assets/references/" + key + ".mprop"
+                dest = local(base, rel)
+                if dest.exists():
+                    raise ValueError(f"{name}: packed file collision")
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                target.rename(dest)
+                refs["references"].append(
+                    dict(
+                        id=key, kind="other", title=asset, added=datetime.date.today().isoformat(), file=rel
+                    )
+                )
+                bound[key] = dict(
+                    origin="supplied",
+                    credit="Meridian · " + asset,
+                    role="mesh",
+                    rights="project",
+                    sha256=sha,
+                    use="Resolved geometry for this project only.",
+                )
+            elif bound[key].get("sha256") != sha or bound[key].get("role") != "mesh":
+                raise ValueError(f"{name}: packed reference collision")
+            objects[name] = dict(asset=asset, source=key)
+            # The new mesh already contains the resolved material identifiers.
+            obj.pop("finish_map", None)
+            obj.pop("edge_mm", None)
+            obj.update(asset="library.prop@1", params=dict(source=key))
+
+        write_yaml(index, refs)
+        write_yaml(base / "studio/scene.yaml", doc)
+        frozen = Project(base, tmp / "cache")
+        frozen.compile()
+        for name in objects:
+            old, new = p.nodes[name], frozen.nodes[name]
+            if not np.array_equal(old.v, new.v) or not np.array_equal(old.f, new.f):
+                raise ValueError(f"{name}: a mesh changed during packing")
+            old_mounts, new_mounts = p.rig.anchors[name], frozen.rig.anchors[name]
+            if old_mounts.keys() != new_mounts.keys() or any(
+                not np.array_equal(a, new_mounts[key]) for key, a in old_mounts.items()
+            ):
+                raise ValueError(f"{name}: a socket changed during packing")
+        summary = freeze(frozen, tmp / "result")
+        report = dict(original=p.identity, packed=objects, kept=kept)
+        write_json(tmp / "result/props.json", report)
+        manifest = tmp / "result/snapshot.json"
+        data = read(manifest)
+        data["files"]["props.json"] = checksum(manifest.parent / "props.json")
+        write_json(manifest, data)
+        (tmp / "result").rename(folder)
+    summary.update(
+        folder=folder, files=len(data["files"]), props=folder / "props.json", packed=len(objects), kept=kept
+    )
+    return summary
 
 
 def freeze(p, folder):

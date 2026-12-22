@@ -1,0 +1,13 @@
+version: 1
+fps: 24
+frames: 288
+cuts: [72, 120, 168, 216]
+# Geometric diameter of a point in pixels at a nominal image height of 1080.
+checks:
+  - {id: pfuetze, kind: focus, target: road:puddle, start: 0, stop: 72, threshold: 1, sequence: [0, 1]}
+  - {id: vordach, kind: focus, target: shelter:threshold, start: 0, stop: 72, threshold: 1, sequence: [1, 0]}
+  - {id: ende-anfahrt, kind: focus, target: shelter:threshold, start: 27, stop: 72, maximum: 0.10}
+  - {id: zahlenglas, kind: focus, target: regular:window, metric: plane_error_m, start: 120, stop: 168, maximum: 0.001}
+  - {id: werkbank, kind: focus, target: shop:desk, start: 216, stop: 288, threshold: 1, sequence: [0, 1]}
+  - {id: kabine, kind: focus, target: pickup:cab, start: 216, stop: 288, threshold: 1, sequence: [1, 0]}
+  - {id: letzte-sekunde, kind: focus, target: pickup:cab, start: 264, stop: 288, maximum: 0.10}

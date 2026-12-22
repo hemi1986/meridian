@@ -1,6 +1,6 @@
 #version 430
 uniform sampler2D hdr;
-uniform float bloom,grain;
+uniform float bloom,grain,denoise,sampleCount;
 uniform uint frame;
 uniform vec2 size;
 in vec2 st;
@@ -24,24 +24,44 @@ uint hash(uint a) {
     a^=a>>16u; a*=0x7feb352du; a^=a>>15u;
     a*=0x846ca68bu; a^=a>>16u; return a;
 }
-vec3 develop(vec3 x){
-    // Device response with a soft shoulder and a neutral highlight roll-off.
-    float luma=dot(x,vec3(.2126,.7152,.0722));
-    x=mix(x,vec3(luma),.078+.223*smoothstep(1.48,5.,luma));
-    x=(x*(2.43*x+.106))/(x*(2.472*x+.806)+.274);
-    x=max(vec3(.0),x-.00052);
-    return mix(12.92*x,1.055*pow(x,vec3(1./2.4))-.055,step(.0031308,x));
-}
+#include "display.glsl"
 vec3 tent(vec2 q,float l){
     vec2 h=exp2(l)*.496/size;
     return .25*(textureLod(hdr,q+h,l).rgb+textureLod(hdr,q-h,l).rgb
           +textureLod(hdr,q+vec2(h.x,-h.y),l).rgb+textureLod(hdr,q+vec2(-h.x,h.y),l).rgb);
 }
+const vec3 Y=vec3(.2126,.7152,.0722);
+float variance(vec4 x){
+    // Estimated variance of the pixel mean, including shutter and aperture samples.
+    return max(0.,(sampleCount*x.a-dot(x.rgb*x.rgb,Y))/(sampleCount-1.));
+}
+vec3 reconstruct(ivec2 pixel){
+    vec4 center=texelFetch(hdr,pixel,0);
+    float v=variance(center);
+    vec3 flux=vec3(0.);
+    for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){
+        if(x==0&&y==0)continue;
+        ivec2 q=pixel+ivec2(x,y);
+        if(any(lessThan(q,ivec2(0)))||any(greaterThanEqual(q,ivec2(size))))continue;
+        vec4 tap=texelFetch(hdr,q,0);
+        float var=v+variance(tap);
+        vec3 delta=tap.rgb-center.rgb;
+        float contrast=dot(delta*delta,Y);
+        // Symmetric pairwise exchange preserves total energy. Differing colour
+        // alone cannot trigger the filter. Noise must explain that difference.
+        float signal=dot(center.rgb+tap.rgb,Y)+.014;
+        float uncertain=smoothstep(.00017,.0031,var/(signal*signal));
+        float match=1.-smoothstep(.76,5.7,contrast/(var+1.e-10));
+        float weight=exp(-.405*float(x*x+y*y))*uncertain*match;
+        flux+=weight*delta;
+    }
+    return center.rgb+flux*(denoise/7.49);
+}
 void main(){
     vec2 offset=st-.5;
     float r=dot(offset,offset);
     vec2 uv=st;
-    vec3 raw=textureLod(hdr,uv,0).rgb;
+    vec3 raw=denoise>0.&&sampleCount>1.?reconstruct(ivec2(gl_FragCoord.xy)):textureLod(hdr,uv,0).rgb;
     float level=clamp(log2(size.y/480.),.0,2.4);
     vec3 veiling=(tent(uv,level+1.01)*.444+tent(uv,level+2.32)*.287
            +tent(uv,level+3.46)*.153+tent(uv,level+4.57)*.082+tent(uv,level+5.73)*.034);

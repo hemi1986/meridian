@@ -1,8 +1,9 @@
 version: 1
 seed: 6317
 floor: {size: [8, 9], height: 3.8, gap: 0.1}
-hall: {stripe: "403f42", wall: "867951", windows: false}
+hall: {asset: room.works@2, stripe: "403f42", wall: "867951", windows: false}
 environment:
+  medium_shadows: true
   sun: [-0.85, 0.33, 0.26]
   ambient: [0.014, 0.018, 0.029]
   panels:
@@ -11,5 +12,5 @@ environment:
 libraries: [waterworks]
 place:
   - {id: power, prefab: breaker, at: [0, -2.35]}
-  - {id: bench, asset: works.case@1, count: 3, zone: back-left}
-  - {id: kit, asset: works.case@1, zone: back-right, yaw: -24}
+  - {id: bench, asset: works.case@2, count: 3, zone: back-left}
+  - {id: kit, asset: works.case@2, zone: back-right, yaw: -24}

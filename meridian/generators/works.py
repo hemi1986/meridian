@@ -1,5 +1,7 @@
 """Municipal waterworks. Nominal room dimensions are clear spans, floor level is y=0."""
 
+from typing import NamedTuple
+
 from .hardware import *
 
 SHAFT = (0, 0.966, 0.487)
@@ -7,11 +9,16 @@ GAUGE = (0.32, 1.318, 0.351)
 VENT = (-0.32, 1.161, 0.322)
 
 
-def hall(width, depth, height, wall, frame, stripe, windows):
-    w, d, h = width / 2, depth / 2, height
-    # The reveal and service racks are outboard of the clear rectangle.
-    nx, nz = ceil(width / 1.8), ceil(depth / 1.8)
-    dx, dz = width / nx, depth / nz
+class Linings(NamedTuple):
+    upper: int = PAINT
+    lower: int = PAINT
+    framing: int = ALLOY
+    doors: int = PAINT
+    pipes: int = PAINT
+
+
+def slabs(w, d, nx, nz, dx, dz):
+    width, depth = 2 * w, 2 * d
     box([0, -0.15, 0], [width + 1.6, 0.184, depth + 1.6], PAINT, "393b3b")
     for x in range(nx):
         for z in range(nz):
@@ -22,18 +29,26 @@ def hall(width, depth, height, wall, frame, stripe, windows):
                 colorvar("7c7b74", 0.062),
                 step=0.46,
             )
+
+
+def hall(width, depth, height, wall, frame, stripe, windows, *, floor=slabs, lining=Linings()):
+    w, d, h = width / 2, depth / 2, height
+    # The reveal and service racks are outboard of the clear rectangle.
+    nx, nz = ceil(width / 1.8), ceil(depth / 1.8)
+    dx, dz = width / nx, depth / nz
+    floor(w, d, nx, nz, dx, dz)
     for side in (-1, 1):
         with tr([0, 0, side * (d + 0.25)], RY(pi if side == 1 else 0)):
-            box([0, h / 2, -0.1], [width + 1.1, h, 0.2], PAINT, wall, step=0.5)
-            box([0, 0.65, 0.011], [width + 0.94, 1.30, 0.022], PAINT, stripe, step=0.35)
-            box([0, 1.34, 0.005], [width + 0.94, 0.026, 0.01], PAINT, frame)
+            box([0, h / 2, -0.1], [width + 1.1, h, 0.2], lining.upper, wall, step=0.5)
+            box([0, 0.65, 0.011], [width + 0.94, 1.30, 0.022], lining.lower, stripe, step=0.35)
+            box([0, 1.34, 0.005], [width + 0.94, 0.026, 0.01], lining.pipes, frame)
             for x in [-1.125, 1.125]:
-                box([x, 1.33, 0.086], [0.13, 2.66, 0.14], ALLOY, frame)
-            box([0, 2.69, 0.086], [2.38, 0.16, 0.18], ALLOY, frame)
+                box([x, 1.33, 0.086], [0.13, 2.66, 0.14], lining.framing, frame)
+            box([0, 2.69, 0.086], [2.38, 0.16, 0.18], lining.framing, frame)
             box([0, 1.318, 0.045], [2.16, 2.636, 0.04], ALLOY, GRAPHITE)
             for s in (-1, 1):
                 with tr([s * 0.531, 1.292, 0.09]):
-                    casing(O, [1.052, 2.581, 0.049], PAINT, colorvar(stripe), 0.02, 0.008)
+                    casing(O, [1.052, 2.581, 0.049], lining.doors, colorvar(stripe), 0.02, 0.008)
                     vent([0, -0.868, 0.034], 0.68, 0.30)
                     rod(
                         [-s * 0.38, -0.32, 0.078],
@@ -48,7 +63,7 @@ def hall(width, depth, height, wall, frame, stripe, windows):
             stamp([0.531, 1.813, 0.115], "P - 04" if side < 0 else "EXIT", 0.148, CHALK)
             lamp([0, 2.72, 0.183], 0.095, WARM)
             for x in [-w * 0.77, w * 0.77]:
-                rod([x, 0, 0.128], [x, h, 0.128], 0.067, PAINT, frame, 20)
+                rod([x, 0, 0.128], [x, h, 0.128], 0.067, lining.pipes, frame, 20)
                 for y in [0.34, 1.30, 2.38, h - 0.45]:
                     rod([x, y, 0.128], [x, y + 0.048, 0.128], 0.088, ALLOY, LEAD, 16, caps=True)
     bays = max(3, round(depth / 2.8))
@@ -56,14 +71,16 @@ def hall(width, depth, height, wall, frame, stripe, windows):
     sill, lintel = 1.49, h - 0.60
     for side in (-1, 1):
         with tr([side * (w + 0.48), 0, 0], RY(-side * pi / 2)):
-            box([0, 0.745, -0.094], [depth + 0.5, 1.49, 0.188], PAINT, stripe, step=0.36)
-            box([0, h - 0.30, -0.094], [depth + 0.5, 0.60, 0.188], PAINT, wall, step=0.36)
-            box([0, sill, 0.015], [depth + 0.5, 0.065, 0.31], ALLOY, frame)
+            box([0, 0.745, -0.094], [depth + 0.5, 1.49, 0.188], lining.lower, stripe, step=0.36)
+            box([0, h - 0.30, -0.094], [depth + 0.5, 0.60, 0.188], lining.upper, wall, step=0.36)
+            box([0, sill, 0.015], [depth + 0.5, 0.065, 0.31], lining.framing, frame)
             for i in range(bays):
                 x = (i + 0.5) * pitch - d
                 height = lintel - sill
                 if not windows:
-                    box([x, (sill + lintel) / 2, -0.08], [pitch, height, 0.16], PAINT, wall, step=0.5)
+                    box(
+                        [x, (sill + lintel) / 2, -0.08], [pitch, height, 0.16], lining.upper, wall, step=0.5
+                    )
                 else:
                     # High openings have actual bars and offset shadow-casting drip caps.
                     for t in range(1, 6):
@@ -75,31 +92,31 @@ def hall(width, depth, height, wall, frame, stripe, windows):
                         )
                     for t in range(1, 4):
                         box([x, sill + t * height / 4, 0.003], [pitch, 0.044, 0.044], STEEL, frame)
-                    box([x, lintel, -0.17], [pitch - 0.02, 0.055, 0.46], ALLOY, frame)
+                    box([x, lintel, -0.17], [pitch - 0.02, 0.055, 0.46], lining.framing, frame)
                 box([x, 0.72, 0.002], [pitch - 0.17, 0.048, 0.004], PAINT, wall)
             for i in range(bays + 1):
                 x = i * pitch - d
                 for z in (0.006, 0.172):
-                    box([x, h / 2, z], [0.186, h, 0.016], ALLOY, frame)
-                box([x, h / 2, 0.089], [0.026, h, 0.15], ALLOY, frame)
+                    box([x, h / 2, z], [0.186, h, 0.016], lining.framing, frame)
+                box([x, h / 2, 0.089], [0.026, h, 0.15], lining.framing, frame)
                 box([x, 0.11, 0.094], [0.266, 0.22, 0.225], ALLOY, LEAD)
                 for y in (0.31, 1.34, sill + 0.16, lintel - 0.08):
                     with tr([x, y, 0.18]):
                         fixes(0.113, 0.066, 0, 0.014)
                 box([x, 0.886, 0.248], [0.077, 0.50, 0.152], STEEL, LEAD)
             for y, r, tone in [(0.75, 0.075, "915b40"), (1.014, 0.055, "536567")]:
-                rod([-d - 0.12, y, 0.338], [d + 0.12, y, 0.338], r, PAINT, tone, 20, caps=True)
+                rod([-d - 0.12, y, 0.338], [d + 0.12, y, 0.338], r, lining.pipes, tone, 20, caps=True)
                 for x in np.linspace(-d, d, bays + 1):
                     rod([x - 0.028, y, 0.338], [x + 0.028, y, 0.338], r + 0.014, ALLOY, LEAD, 18, caps=True)
-    box([0, h + 0.16, 0], [width + 1.4, 0.31, depth + 1.2], PAINT, wall, step=0.56)
+    box([0, h + 0.16, 0], [width + 1.4, 0.31, depth + 1.2], lining.upper, wall, step=0.56)
     for j in range(bays + 1):
         z = j * pitch - d
         for y in [h - 0.04, h - 0.41]:
-            box([0, y, z], [width + 0.86, 0.052, 0.154], ALLOY, frame)
+            box([0, y, z], [width + 0.86, 0.052, 0.154], lining.framing, frame)
         for i in range(nx * 2):
             x = i * dx / 2 - w
             y, u = (h - 0.41, h - 0.04) if i % 2 else (h - 0.04, h - 0.41)
-            beam([x, y, z], [x + dx / 2, u, z], 0.05, 0.05, ALLOY, frame)
+            beam([x, y, z], [x + dx / 2, u, z], 0.05, 0.05, lining.framing, frame)
         if j == bays:
             continue
         for x in (-w * 0.5, w * 0.5):

@@ -14,6 +14,7 @@ from meridian.deformation import Deformed
 from meridian.glb import Model
 from meridian.io import write_yaml
 from meridian.project import Project
+from meridian.proxy import Raster, correspondences
 from meridian.quality import spatial
 from meridian.render import Profile, Renderer
 from meridian.skin import ActorSpec, Player
@@ -469,6 +470,20 @@ class SkinTests(unittest.TestCase):
             create_model(self.file, edit)
             with self.assertRaises(ValueError):
                 Model(self.file)
+
+    @unittest.skipUnless(os.environ.get("MERIDIAN_GPU_TESTS") == "1", "GPU opt-in")
+    def test_proxy_follows_deforming_vertices_in_a_stationary_rig(self):
+        project = Project(self.root)
+        with Raster(project, Profile(height=144), range(25), True) as raster:
+            a, b = raster.frame(0), raster.frame(1)
+            flow, valid = correspondences(a, b)
+            self.assertTrue(valid[72, 150])
+            self.assertTrue(valid[72, 90])
+            self.assertLess(flow[72, 150, 1], -1.0)
+            self.assertLess(abs(flow[72, 90, 1]), 0.4)
+            self.assertFalse(flow[~valid].any())
+            self.assertNotEqual(raster.frame(24).image, a.image)
+            np.testing.assert_array_equal(a.delta, raster.frame(0).delta)
 
     @unittest.skipUnless(os.environ.get("MERIDIAN_GPU_TESTS") == "1", "GPU opt-in")
     def test_render_two_independent_rigs_at_different_times(self):

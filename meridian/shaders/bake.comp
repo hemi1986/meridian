@@ -10,7 +10,13 @@ uniform int first, endNode;
 uniform uint start, pass, samples;
 uniform vec3 sun, sunlight, fillDir, fill, ambient;
 uniform float edge;
-shared vec4 sRGB[64];
+#ifndef CIRCUITS
+#define CIRCUITS 0
+#endif
+// Radiance is linear in source intensity. Trace each path once, separate its
+// light by circuit, then combine the resulting bases at every shutter sample.
+const int bands=CIRCUITS+1;
+shared vec4 sRGB[64*bands];
 
 void main(){
     uint local=gl_LocalInvocationID.x;
@@ -23,7 +29,8 @@ void main(){
     float s1=fract(float(bitfieldReverse(sampleId))*i32+float(hash(target))*i32);
     vec3 d=cosineDir(pt.n.xyz,s0,TAU*s1);
     vec3 origin=pt.pos.xyz+pt.n.xyz*.0011;
-    vec3 sum=vec3(0.), weight=vec3(1.);
+    vec3 sum[bands], weight=vec3(1.);
+    for(int i=0;i<bands;i++)sum[i]=vec3(0.);
     float ao=1.;
     for(int k=0;k<=2;k++) {
         float t=512.;
@@ -32,37 +39,37 @@ void main(){
         if(j==-1) {
             float hemi=dot(fillDir,d);
             vec3 env=ambient+fill*smoothstep(edge-.012,edge+.012,hemi);
-            sum+=weight*env;
+            sum[0]+=weight*env;
             break;
         }
         Primitive hit=faces[j];
         vec3 n=faceNormal(hit);
         if(dot(n,d)>0.)n=-n;
         vec3 a=coating(hit);
-        if(a.r<0.){sum+=weight*abs(a);break;}
+        if(a.r<0.){sum[circuitOf(j)]+=weight*abs(a);break;}
         if(k==2)break;
         origin+=t*d+n*.00086;
         weight*=a;
         float nl=dot(sun,n);
         if(nl>0.){
             float testT=512.;
-            if(traceMesh(first,endNode,origin,sun,true,testT)<0)sum+=weight*sunlight*nl;
+            if(traceMesh(first,endNode,origin,sun,true,testT)<0)sum[0]+=weight*sunlight*nl;
         }
         for(int i=0;i<cardCount;i++){
             vec3 ln;float dist;
             vec3 energy=cardSample(origin,i,vec2(rand(),rand()),ln,dist);
             float cosine=max(0.,dot(n,ln));
             if(cosine>0.&&traceMesh(first,endNode,origin,ln,true,dist)<0)
-                sum+=weight*energy*cosine;
+                sum[int(cards[i].emission.w)]+=weight*energy*cosine;
         }
         if(max(weight.r,max(weight.g,weight.b))<.002)break;
         d=cosineDir(n,rand(),rand()*TAU);
     }
-    sRGB[local]=vec4(sum,ao);
+    for(int i=0;i<bands;i++)sRGB[local+64*i]=vec4(sum[i],i==0?ao:0.);
     barrier();
     for(uint step=32u;step!=0u;step/=2u){
-        if(local<step) sRGB[local]+=sRGB[local+step];
+        if(local<step)for(int i=0;i<bands;i++) sRGB[local+64*i]+=sRGB[local+64*i+step];
         barrier();
     }
-    if(local==0u)light[gl_WorkGroupID.x]=sRGB[0]*(1./64.);
+    if(local==0u)for(int i=0;i<bands;i++)light[gl_WorkGroupID.x*bands+i]=sRGB[64*i]*(1./64.);
 }

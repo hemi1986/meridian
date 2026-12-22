@@ -1,0 +1,19 @@
+# Nine hand-marked points from docs/lark.png. The last three are independent checks.
+version: 1
+source: rcc5e7d959bcf
+frame: 170
+target: pylon:tubes
+max_error_px: 5
+points:
+  - {id: back, on: rear:outer, pixel: [619, 535]}
+  - {id: headlight, on: pickup:headlamp, pixel: [888, 511]}
+  - {id: star, on: script, pos: [-1.118, 0.75, 0.028], pixel: [996, 183]}
+  - {id: stroke, on: script, pos: [1.458, 0.892, 0.028], pixel: [1419, 110]}
+  - {id: arrow, on: script, pos: [-1.782, -0.85, 0.028], pixel: [908, 423]}
+  - {id: post, on: pylon, pos: [0.534, 0.12, 0], pixel: [1242, 643]}
+  - {id: front-left, on: shelter, pos: [-4.605, 3.687, 3.058], pixel: [380, 284]}
+  - {id: front-right, on: shelter, pos: [1.55, 3.687, 3.058], pixel: [735, 231]}
+  - {id: inner, on: shelter, pos: [-4.605, 3.687, 0.16], pixel: [561, 315]}
+  - {id: front-hub, on: pickup:hub, pixel: [806, 545], check: true}
+  - {id: centre, on: shelter, pos: [-1.55, 3.687, 3.058], pixel: [534, 261], check: true}
+  - {id: star-tip, on: script, pos: [-1.118, -0.49, 0.028], pixel: [996, 369], check: true}

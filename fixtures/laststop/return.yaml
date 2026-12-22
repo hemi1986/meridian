@@ -1,0 +1,55 @@
+version: 1
+id: after-hours
+title: Lark Bend · Die Kasse
+fps: 24
+sets:
+  lark: lark.yaml
+deliver_portrait: false
+requires:
+  lark:
+    pickup:
+      pos:
+      - 0
+      - 0
+      - 0
+rain_after:
+  lark: 0
+requires_lights:
+  lark:
+    sign: 0
+shots:
+- shot: kasse
+  world: lark
+  frames: 72
+  label: Hinter der Kasse
+  note: Aus der Vitrine zwischen den Waren zum geparkten Wagen. Die Leuchtreklame bleibt aus.
+  target: pickup:cab
+  include:
+  - super
+  - shop
+  refs:
+  - r5400530620e2
+  - r7e95e4c9571b
+  - rdcb5757e2f15
+  radius: 1.9950284
+  bias:
+  - 0.0
+  - -0.43
+  - 0.0
+  fill: 0.75
+  yaw: 55.06807
+  pitch: 4.6955579
+  arc: 0
+  pitch_arc: 0
+  mode: cross
+  travel: 0.175
+  fov: 31
+  iris_mm: 8
+  portrait:
+    radius: 1.56019016
+  focus:
+    source: merch-2-left-002
+    target: pickup:cab
+    window:
+      start: 0.071
+      end: 0.514

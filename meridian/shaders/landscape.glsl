@@ -1,0 +1,152 @@
+// Landscape materials. Cross-stream uv.x is in metres. The downstream
+// coordinate is cumulative transit time, integrated along the actual bed.
+const int CEDAR=193, SLATE=194, LOAM=195, MOSS=196, REED=197, WASHI=198;
+const int TILE_ROOF=199, CURRENT=200, CANOPY=201, STONEWARE=202, LIME=203;
+
+void landscapeFinish(inout vec3 a,vec3 G,inout float rough,inout float metal,
+                     inout vec2 bump,inout float patina,inout float cavity,inout float water){
+    metal=0.;
+    vec2 p2=vec2(dot(localPoint,vec3(.54,.42,-.713)),dot(localPoint,vec3(.408,.61,.741)));
+    vec4 patchwork=texture(randomMap,.1137*p2+.02);
+    vec4 m=texture(randomMap,.643*p2+patchwork.zw*.1);
+    vec4 pores=texture(randomMap,p2*6.72);
+    float px=max(length(dFdx(p)),length(dFdy(p)));
+    if(kind==CURRENT){
+        vec2 st=vec2(uv.x,uv.y-fieldTime);
+        // A broad travelling wave and finer advection with distinct phase.
+        vec4 swell=texture(randomMap,st*vec2(.233,.362));
+        vec4 wave=texture(randomMap,st*vec2(.634,.927)+.139*swell.xy);
+        vec4 crest=texture(randomMap,st*vec2(1.71,2.1)+wave.zw*.274);
+        float obstacle=smoothstep(.319,.818,tint.y);
+        float breakup=smoothstep(.32,.68,.39*swell.x+.43*wave.w+.24*crest.z);
+        float web=1.-smoothstep(.025,.109+px,abs(wave.x+crest.z*.184-.549));
+        float foam=clamp(obstacle*(.21+.88*smoothstep(.26,.61,breakup+.09*crest.y))
+                       + .59*web*sqrt(obstacle)*smoothstep(.41,.66,crest.w),0.,1.);
+        float run=sin(st.y*19.31+st.x*5.7+swell.y*4.6);
+        float fine=1.-smoothstep(.006,.068,px);
+        bump=(swell.yz-.5)*.179+(wave.yz-.5)*.133+vec2(.022*run,.068*run)*fine;
+        bump+=fine*(crest.yz-.5)*(.062+.174*foam);
+        rough=mix(.086+.044*wave.z,.338,foam);
+        water=1.-.85*foam;
+        // The deep tint and foam mask are authored independently of the sky.
+        a=mix(min(a,vec3(.031,.083,.073))*(.68+.46*swell.w),vec3(.57,.609,.55),foam);
+        patina=.19*(wave.x-.5);
+    }else if(kind==STONEWARE){
+        // Iron freckles, throwing lines and runs in an uneven fired glaze.
+        // Object-space heights are shared across the chip and the turned body.
+        vec2 pot=vec2(localPoint.x+localPoint.z*.632,localPoint.y);
+        vec4 iron=texture(randomMap,pot*vec2(4.712,1.27)+.013*m.xy);
+        vec4 speck=texture(randomMap,p2*22.2);
+        float grains=smoothstep(.676,.83,.66*speck.a+.49*speck.r);
+        float runs=smoothstep(.4,.678,.62*iron.z+.31*pores.y+.15*iron.y);
+        float grooves=sin(localPoint.y*1263.+3.91*iron.x+2.6*pores.w)*exp(-px*381.);
+        float lip=smoothstep(.101,.104,localPoint.y+.00073*(iron.z-.5));
+        a=mix(a,a*vec3(.43,.29,.232),.61*runs);
+        a+=vec3(.067,.041,.018)*smoothstep(.42,.9,iron.x);
+        a=mix(a,vec3(.064,.031,.019),grains*.84);
+        a*=1.-.33*lip;
+        rough=.189+.149*iron.z+.23*grains;
+        patina+=.21*(iron.y-.5)+.063*grooves+.226*(pores.a-.5);
+        bump+=vec2(.041*(iron.w-.5),.016*grooves)+.027*(speck.xy-.5);
+    }else if(kind==LIME){
+        vec2 wall=vec2(localPoint.x+.791*localPoint.z,localPoint.y);
+        vec4 waterline=texture(randomMap,wall*vec2(.51,.21)+.165*m.zx);
+        vec4 bloom=texture(randomMap,wall*vec2(2.84,.491)+.137*waterline.xy);
+        float salt=smoothstep(.403,.761,waterline.g*.51+bloom.x*.43+.12*pores.w);
+        float damp=smoothstep(.3,.72,waterline.y*.64+.38*bloom.z-.125*localPoint.y+.16);
+        float edge=smoothstep(.48,.97,.611*m.w+.47*bloom.w+.21*pores.a);
+        a=mix(a,a*vec3(.46,.395,.326),damp*.759+salt*.23);
+        a=mix(a,vec3(.141,.112,.067),edge*edge*.49);
+        patina+=.23*(pores.w-.5)+.31*(m.w-.5);
+        rough=.762+.196*bloom.y;
+        bump+=.17*(pores.rg-.5)+.14*(m.xy-.5);
+        cavity*=1.-.25*edge;
+    }else if(kind==CEDAR){
+        // Fibres follow each board's long axis, even across a sloping eave.
+        vec4 warp=texture(randomMap,uv*vec2(.36,.163)+.12);
+        vec2 timber=uv+vec2(.011*(warp.z-.5)+.018*(m.x-.5),0.);
+        vec4 bands=texture(randomMap,timber*vec2(3.21,.059)+.713);
+        vec4 fibres=texture(randomMap,timber*vec2(14.03,.39)+.03);
+        float grain=smoothstep(.45,.751,.52*bands.r+.54*fibres.y);
+        float checks=smoothstep(.578,.83,.31*m.r+.53*bands.x+.29*fibres.z);
+        float grey=smoothstep(.371,.74,.58*patchwork.z+.44*m.y);
+        a=mix(a,vec3(dot(a,vec3(.33,.56,.11)))*vec3(.84,.923,.89),grey*.71);
+        patina+=.39*(fibres.w-.5)+.47*(warp.y-.5)-.28*grain-.517*checks;
+        bump=vec2(.141*(bands.y-.5)+.143*(fibres.z-.5),.05*(pores.a-.5));
+        cavity*=1.-.51*checks;
+        rough=.49+.24*bands.w;
+    }else if(kind==REED || kind==WASHI){
+        float width=kind==REED?.0044:.00088;
+        float fibres=sin(uv.x*6.28318/width+pores.r)*exp(-px/width);
+        float warp=sin(uv.y*6.28318/.023)*exp(-px/.023);
+        patina+=.041*warp+.089*fibres+.089*(pores.g-.5);
+        if(kind==REED){
+            vec4 dirt=texture(randomMap,localPoint.xz*.462+.041*m.rg);
+            float wetEdge=smoothstep(.608,.728,.53*patchwork.a+.426*dirt.y+.17*pores.w);
+            patina+=.244*(dirt.z-.5)-.295*wetEdge;
+            a*=mix(vec3(1.),vec3(.67,.684,.39),wetEdge);
+        }else{
+            float spots=smoothstep(.66,.823,.392*m.w+.512*patchwork.x+.243*pores.y);
+            a*=mix(vec3(1.),vec3(.672,.437,.39),spots);
+        }
+        bump+=vec2(.105*fibres,.073*warp);
+        rough=kind==REED?.67:.88;
+    }else if(kind==TILE_ROOF){
+        float lichen=smoothstep(.617,.766,.512*patchwork.y+.423*m.y+.193*pores.z);
+        a=mix(a,vec3(.119,.122,.059),lichen*.69);
+        bump+=.11*(m.gb-.5)+.121*(pores.yz-.5);
+        patina+=.44*(patchwork.b-.5)+.21*(m.r-.5);
+        rough=.304+.24*patchwork.x+lichen*.17;
+    }else if(kind==CANOPY){
+        float delta=abs(uv.x-.5);
+        float spine=(1.-smoothstep(.009,.029+fwidth(delta),delta))*(1.-smoothstep(.05,.21,fwidth(delta)));
+        float veins=sin((uv.y-.493*delta)*(45.+12.*uv.y))*(1.-smoothstep(.023,.132,fwidth(uv.y)));
+        a*=vec3(.959,1.17,.828);
+        patina+=.26*spine+.062*veins+.131*(m.y-.5);
+        bump=vec2(.13*spine*sign(uv.x-.5),.023*veins);
+        rough=.36+.202*m.a;
+    }else{
+        // Fine fracture lines and clumps break up a much longer bedding scale.
+        vec4 fault=texture(randomMap,p2*1.76+.193*m.rg);
+        float crack=(1.-smoothstep(.002,.056,abs(fault.x-.52)))*smoothstep(.36,.61,m.x);
+        float mineral=smoothstep(.548,.82,.39*m.z+.39*patchwork.y+.31*pores.w);
+        float scatter=.68*(fault.y-.5)+.49*(pores.w-.5)+.43*(m.x-.5);
+        bump+=.23*(pores.yz-.5)+.216*(fault.yz-.5)+.15*(m.xy-.5);
+        patina+=scatter-.572*crack;
+        cavity*=1.-.448*crack;
+        // Use the surface normal for the second texture projection. This
+        // breaks the long streaks that one planar mapping leaves on rocks.
+        vec2 face=vec2(dot(localPoint,vec3(-.801,.331,.505)),
+                       dot(localPoint,vec3(.127,.92,-.263)));
+        vec4 grit=texture(randomMap,face*3.23+patchwork.zx*.014);
+        vec4 lichen=texture(randomMap,face*.387+grit.ra*.092);
+        float felt=smoothstep(.405,.679,dot(vec3(m.w,lichen.w,pores.w),vec3(.29,.57,.287)));
+        float leaflets=smoothstep(.387,.644,grit.x*.57+.323*pores.x+.12*lichen.r);
+        float damp=smoothstep(.344,.663,.75*lichen.r+.29*patchwork.x);
+        if(kind==MOSS){
+            a*=vec3(.92+.188*pores.w,1.13,.77);
+            a=mix(a*vec3(.39,.49,.59),a*(1.17+.38*leaflets),.62*felt+.38*leaflets);
+            a*=1.-.41*damp;
+            patina+=.475*(pores.x-.5)+.46*(grit.w-.5);
+            rough=.857+.1*felt;
+            bump=bump*1.42+.368*(grit.gb-.5);
+        }else if(kind==SLATE){
+            float bed=localPoint.y+.1*localPoint.x+.11*localPoint.z;
+            float speck=sin(bed*168.+1.64*fault.x+3.9*lichen.a)*exp(-px*76.);
+            a+=vec3(.046,.029,.018)*mineral;
+            a=mix(a,vec3(.097,.108,.036),felt*smoothstep(-.4,.74,G.y)*.71);
+            a*=1.-.38*damp;
+            patina+=.14*speck+.47*(grit.w-.5)+.41*(lichen.w-.5);
+            rough=.59+.137*m.r-.18*damp;
+            bump+=.24*(grit.yz-.5);
+        }else{
+            float pebble=smoothstep(.49,.74,fault.z*.73+.36*pores.w);
+            patina+=.177*pebble+.617*(grit.x-.5);
+            a*=mix(vec3(1.),vec3(.51,.705,.367),felt*.91);
+            a+=vec3(.036,.024,.016)*smoothstep(.64,.794,grit.w);
+            a*=1.-.34*damp;
+            rough=.79+.11*patchwork.w;
+            bump=bump*1.21+.34*(grit.xy-.5);
+        }
+    }
+}

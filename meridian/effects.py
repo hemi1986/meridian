@@ -179,16 +179,29 @@ class Source:
         return data
 
 
-def transmittance(particles, eye, points):
+def transmittance(particles, eye, points, haze=None):
     """Approximate visibility along finite segments before small-scale density variation.
 
     The shader uses the same compact kernel. Exclude additive sparks. A parcel
-    bisected by the target contributes only its near portion.
+    bisected by the target contributes only its near portion. Clip homogeneous
+    air to the camera-to-landmark segment, including axis-parallel rays.
     """
     rays = np.atleast_2d(points) - eye
     distance = np.linalg.norm(rays, axis=1)
-    if not len(particles):
-        return np.ones(len(rays))
+    air = np.ones(len(rays))
+    if haze is not None:
+        origin = np.asarray(eye) - haze.center
+        half = np.asarray(haze.size) * 0.5
+        parallel = np.abs(rays) < 1e-12
+        inv = 1.0 / np.where(parallel, 1.0, rays)
+        a, b = (-half - origin) * inv, (half - origin) * inv
+        entry = np.where(parallel, 0.0, np.minimum(a, b)).max(axis=1).clip(0, 1)
+        exit = np.where(parallel, 1.0, np.maximum(a, b)).min(axis=1).clip(0, 1)
+        outside = (parallel & (np.abs(origin) > half)).any(axis=1)
+        path = distance * np.where(outside, 0, np.maximum(0, exit - entry))
+        air = np.exp(-haze.extinction * path)
+    if particles is None or not len(particles):
+        return air
     data = particles[particles[:, 14] == 0]
     center = data[:, :3] - eye
     radius = data[:, 3]
@@ -206,7 +219,37 @@ def transmittance(particles, eye, points):
 
     tau = integral(hi[hit]) - integral(lo[hit])
     sums = np.bincount(i[hit], np.maximum(0.0, tau) * 0.9375 * data[j[hit], 7], minlength=len(rays))
-    return np.exp(-sums)
+    return air * np.exp(-sums)
+
+
+LIGHTS = 8
+
+
+def shadow_field(data):
+    """Threaded bounds for the full, camera-independent smoke and steam field."""
+    from .bvh import build_bvh
+
+    dense = data[(data[:, 12] > 0) & (data[:, 7] > 0), :8]
+    if not len(dense):
+        return None
+    c, r = dense[:, :3], dense[:, 3:4]
+    nodes, order = build_bvh(c - r, c + r)
+    return nodes, dense[order]
+
+
+def spark_energy(data, gain):
+    """Projected emission divided by pi. Integrate the particle shader's
+    alpha over a unit disc using four samples in squared radius.
+    """
+    opacity = np.zeros(len(data), dtype=np.float64)
+    for r2, w in (
+        (0.06943184, 0.17392742),
+        (0.33000948, 0.32607258),
+        (0.66999052, 0.32607258),
+        (0.93056816, 0.17392742),
+    ):
+        opacity += w * (-np.expm1(-data[:, 7] * (1.0 - r2) ** 2.5))
+    return data[:, 4:7] * (gain * data[:, 14] * data[:, 3] ** 2 * opacity)[:, None]
 
 
 class Particles:
@@ -220,12 +263,42 @@ class Particles:
             source = Source(rig, e, initial)
             self.sources[e.id] = source
             changes.extend(((e.start, source.capacity), (source.until, -source.capacity)))
+        self.emitters = [s for s in self.sources.values() if s.spec.light_gain]
         self.capacity = live = 0
         for _, delta in sorted(changes):
             live += delta
             self.capacity = max(self.capacity, live)
         if self.capacity > MAX_LIVE:
             raise ValueError(f"particle budget {self.capacity} exceeds {MAX_LIVE}. Reduce rate or life")
+
+    def lights(self, frame, stratum):
+        """Real spark positions, never the camera-clipped packet. Stratified
+        importance sampling bounds the number of visibility rays per sample.
+        """
+        positions, powers = [], []
+        for s in self.emitters:
+            data = s.packet(frame)
+            if len(data):
+                positions.append(data[:, :4])
+                powers.append(spark_energy(data, s.spec.light_gain))
+        if not positions:
+            return None
+        pos = np.concatenate(positions)
+        energy = np.concatenate(powers)
+        flux = energy.max(axis=1)
+        keep = flux > 1e-14
+        if not keep.any():
+            return None
+        pos, energy, flux = pos[keep], energy[keep], flux[keep]
+        if len(pos) > LIGHTS:
+            cdf = np.cumsum(flux)
+            # One position per equal-power interval. The ratio compensates
+            # for the selection probability even for strongly coloured sparks.
+            xi = (np.arange(LIGHTS) + stratum) * (cdf[-1] / LIGHTS)
+            idx = np.searchsorted(cdf, xi)
+            pos = pos[idx]
+            energy = energy[idx] * (cdf[-1] / LIGHTS / flux[idx])[:, None]
+        return pos, energy.astype("f4")
 
     def all(self, frame):
         packets = [s.packet(frame) for s in self.sources.values() if s.spec.start <= frame < s.until]
@@ -236,9 +309,10 @@ class Particles:
             raise ValueError("invalid particle packet")
         return data
 
-    def packet(self, frame, eye, ahead):
+    def packet(self, frame, eye, ahead, data=None):
         """Back to front. Stable source IDs break ties independently of the input order."""
-        data = self.all(frame)
+        if data is None:
+            data = self.all(frame)
         depth = (data[:, :3] - eye) @ ahead
         indices = np.argsort(-depth, kind="stable")
         return data[indices[depth[indices] + data[indices, 3] > 0]]
@@ -254,6 +328,8 @@ class Particles:
                 origin_m=source.transform(frame)[:3, 3],
             )
             if len(data):
+                if source.spec.light_gain:
+                    row["projected_emission"] = spark_energy(data, source.spec.light_gain).sum(0)
                 row.update(
                     centroid_m=data[:, :3].mean(axis=0),
                     lower_m=(data[:, :3] - data[:, 3:4]).min(axis=0),

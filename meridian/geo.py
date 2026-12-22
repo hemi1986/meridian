@@ -4,6 +4,7 @@ All calls inside one build run on a single thread. Workers own separate processe
 
 import contextlib
 import random
+from contextvars import ContextVar
 from functools import lru_cache
 from math import *
 
@@ -399,12 +400,66 @@ def cube():
     )
 
 
+# A zero radius keeps both geometry and the random stream of older recipes.
+# The token must be restored even when a nested template raises.
+_edge_policy = ContextVar("meridian_edge_policy", default=None)
+
+
+@contextlib.contextmanager
+def finish_edges(millimetres, surfaces):
+    token = _edge_policy.set((millimetres * 0.001, surfaces) if millimetres else None)
+    try:
+        yield
+    finally:
+        _edge_policy.reset(token)
+
+
+@lru_cache(maxsize=256)
+def _blank(dim, r):
+    """Project the six faces onto the Minkowski sum of a smaller box and a ball.
+
+    The central faces retain their exact planes, with circular edge fillets
+    and spherical corners. Adjacent patches meet with equal analytic normals.
+    """
+    half = np.array(dim) * 0.5
+    inner = half - r
+    k = 2 if r > 0.0035 else 1
+    stations = []
+    for h, t in zip(half, inner):
+        outer = np.linspace(t, h, k + 1)
+        mid = [0.0] if t > 0.35 else []
+        stations.append(np.r_[-outer[::-1], mid, outer])
+    out = []
+    for j in range(3):
+        a, b = (j + 1) % 3, (j + 2) % 3
+        u, v = np.meshgrid(stations[a], stations[b])
+        for sign in (-1, 1):
+            q = np.empty((*u.shape, 3))
+            q[:, :, j] = half[j] * sign
+            q[:, :, a] = u * sign
+            q[:, :, b] = v
+            spine = np.clip(q, -inner, inner)
+            n = unit(q - spine)
+            pts = spine + r * n
+            uv = np.stack([pts[:, :, a] * sign + half[a], pts[:, :, b] + half[b]], axis=-1)
+            out.append((pts, n, uv))
+    return out
+
+
 def box(center, size, m, c=WHITE, scale=1.0, step=0, axis=1, uv0=None, skip=""):
     if step or skip:
         return grid_box(center, size, m, c, scale, step, axis, uv0, skip)
     p, n, f, uv, ab = cube()
     dim = np.asarray(size)
     origin = uv0 if uv0 is not None else (rr(0, 1), rr(0, 1))
+    policy = _edge_policy.get()
+    if policy and m in policy[1] and uv0 is None and np.min(dim) >= 0.004:
+        # Keep a generous flat even on thin sheet stock. Explicit UVs,
+        # missing faces, stepped panels and non-solid materials are excluded.
+        r = min(policy[0], float(np.min(dim)) * 0.18)
+        for pts, nn, st in _blank(tuple(dim), r):
+            grid(np.asarray(center) + pts, m, c, st / scale + origin, nn)
+        return
     emit(np.asarray(center) + dim * p, f, n, m, c, uv * dim[ab] / scale + origin)
 
 

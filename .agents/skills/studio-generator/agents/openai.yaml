@@ -1,4 +1,4 @@
 interface:
-  display_name: "Meridian · Generatorentwicklung"
-  short_description: "Neue Bauteile mit festem Parameterschema entwickeln"
-  default_prompt: "Nutze $studio-generator, um einen fehlenden wiederverwendbaren 3D-Generator mit Tests zu ergänzen."
+  display_name: "Meridian · Requisiten und Generatoren"
+  short_description: "Neue Modelle als Projektdatei oder Katalogteil bauen"
+  default_prompt: "Nutze $studio-generator, um die fehlende Requisite mit den nötigen Ankern im Projekt zu bauen und im Gegenblick zu prüfen."

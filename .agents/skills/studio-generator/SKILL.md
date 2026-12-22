@@ -1,11 +1,31 @@
 ---
 name: studio-generator
-description: "Use for engine development when the Meridian catalog has no suitable geometry generator, primitive assembly or import route. Add a reusable versioned asset with typed parameters, anchors, deterministic geometry and tests."
+description: "Build missing rigid Meridian props from code as project-local .mprop files, or extend the versioned studio catalog for engine development. Nutze diesen Skill, wenn die Szene ein neues, in Code gebautes Modell braucht."
 ---
 
 # Meridian · Generatorentwicklung
 
 <!--STUDIO_ROOT-->
+
+## Zuerst eine Form aus Maßen prüfen
+
+Öffne `docs/Formteile.md` und `describe`. Prüfe für ein Gehäuse `kit.press@1` oder `kit.punch@1`, für einen Körper mit wechselnden Querschnitten `kit.loft@1`, für ein Drehteil `kit.turn@1` und für einen Riemen `kit.belt@1`. `kit.letters@1` bildet erhabene Buchstaben und `kit.neon@1` eine gebogene Röhre mit Halterungen. `kit.slab@1` liefert eine Platte mit Gebrauchsspuren. Verwende gemeinsam bekannte Maßbezüge und prüfe aus der Rückansicht, ob eine Öffnung wirklich frei ist.
+
+Bringt ein neuer Generator ein vorhandenes Rezept auf einen höheren Detailstand, gib ihm eine eigene Version. Registriere eine automatische Ersetzung in `catalog.REFINEMENTS` nur bei übereinstimmenden Parametern, Ankern und Bewegungsachsen. Prüfe Platzierung, Kollisionen, Licht und beide Seiten einer Schnittstelle. Ergänze die Builder-Abhängigkeiten für die Cache-Identität und einen Test für das alte Rezept.
+
+## Eigenes Modell für einen Film
+
+Ein unbekannter Gegenstand kann als starre Projektdatei hinzukommen. Prüfe Katalog, verfügbare Baugruppen und Maße. Sind die passenden Formen neu, zeichne sie außerhalb des Studio-Pakets mit `meridian.geo` und `meridian.generators.hardware`. `tools/make_oiler.py` zeigt eine geschlossene Dose mit Schrift und zwei Ankern. Verwende den Studio-Interpreter und lege das Autorenmodul in deinem Projekt ab. Übergib `forge.make` die Baufunktion, einen festen Seed und die Anker in lokalen Metern und Grad. Halte den Quelltext neben dem Projekt. Nur dessen Datenausgabe geht an den Renderer.
+
+```powershell
+.\.venv\Scripts\python.exe -m tools.make_oiler .work\oiler.mprop
+.\studio.cmd study .work\oiler.mprop --json
+.\studio.cmd ref-add .work\quelle .work\oiler.mprop --role mesh --origin authored --rights own --credit "Eigener Bau aus dem Studio-Beispiel" --use "Öldose auf der Werkbank" --bind --json
+```
+
+Setze im Set `asset: library.prop@1`. Verwende die erhaltene ID als `params.source` und in `refs`. Prüfe mit `compile` und `inspect` die Maße, Materialnummern, Vorderseite und Anker. Löse fahrende oder drehbare Teile als eigene Objekte mit `attach`. Teste eine Nahaufnahme und die Rückseite. Verwende für ein fremdes GLB mit Texturen `studio-assets`. Details stehen in `docs/Requisiten.md`.
+
+## Wiederverwendbare Rezepte im Studio
 
 Arbeite am Quellcode des Studios, wenn eine benötigte Funktion als wiederverwendbares Bauteil sinnvoll ist. Prüfe vorher `catalog`, `describe`, die Möglichkeiten einer Baugruppe aus vorhandenen Bauteilen und den Import nach `studio-assets`. Für die Änderung muss der Auftrag die Weiterentwicklung des Studios umfassen.
 

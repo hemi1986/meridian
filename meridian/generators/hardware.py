@@ -237,6 +237,8 @@ def high_gain(r=1.0):
 
 LABEL, PADDED, ACCESS, TITANIUM, SIGNAL, PORTHOLE = range(16, 22)
 OXIDE, WALNUT, BRUSH, CHROME, METER, FELT = range(22, 28)
+# 28 is reserved for video plates, 29/30 for the grove. glTF begins at 32.
+NEON = 31
 
 
 def label(p, index, width, angle=0, c=WHITE):

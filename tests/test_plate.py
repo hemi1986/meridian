@@ -13,6 +13,7 @@ from PIL import Image
 from meridian.io import checksum, write_yaml
 from meridian.plate import Header, Plate, PlateSpec, Playback, Surface, pack, response
 from meridian.project import Project
+from meridian.proxy import Raster, correspondences
 from meridian.quality import spatial
 from meridian.render import Profile, Renderer
 
@@ -290,6 +291,22 @@ class PlateTests(unittest.TestCase):
             self.assertTrue(np.isfinite(lut).all() and np.all(np.diff(lut) > 0))
             self.assertEqual(lut[0], 0)
         self.assertAlmostEqual(response("srgb")[128], 0.21586, places=4)
+
+    @unittest.skipUnless(os.environ.get("MERIDIAN_GPU_TESTS") == "1", "GPU opt-in")
+    def test_proxy_plate_coverage_without_inventing_correspondences(self):
+        project = Project(self.root)
+        with Raster(project, Profile(height=144), range(4), True) as raster:
+            a, b, _, end = [raster.frame(i) for i in range(4)]
+            self.assertEqual(a.ids[72, 128], raster.tags["film"])
+            self.assertGreater(a.z[72, 128], 0)
+            self.assertFalse(a.ids[:, :40].any())
+            self.assertFalse(end.ids.any())
+            self.assertNotEqual(a.image, b.image)
+            self.assertNotEqual(a.z[72, 128], b.z[72, 128])
+            flow, valid = correspondences(a, b)
+            self.assertFalse(valid.any())
+            self.assertFalse(flow.any())
+            np.testing.assert_array_equal(a.ids, raster.frame(0).ids)
 
     @unittest.skipUnless(os.environ.get("MERIDIAN_GPU_TESTS") == "1", "GPU opt-in")
     def test_gpu_alpha_occlusion_seek_and_instances(self):

@@ -8,13 +8,13 @@ from numba import njit
 
 from .director import Move, compose
 from .light import accel
-from .motion import Lens
+from .motion import BehindLens, Lens
 from .quality import clearance
 
 
 @njit(cache=True)
-def intersect(origins, rays, nodes, tris):
-    """First hit of each ray in one rigid BVH. Both sides of a triangle occlude."""
+def intersect(origins, rays, nodes, tris, hit=None):
+    """Two-sided rigid BVH hits. Optionally store the sorted triangle index and barycentrics."""
     result = np.full(len(rays), 1e20)
     normals = np.zeros((len(rays), 3))
     for r in range(len(rays)):
@@ -60,6 +60,8 @@ def intersect(origins, rays, nodes, tris):
                 distance = (fx * qx + fy * qy + fz * qz) / det
                 if 0.0001 < distance < near:
                     near = distance
+                    if hit is not None:
+                        hit[r, 0], hit[r, 1], hit[r, 2] = t, u, v
                     nx = ey * fz - ez * fy
                     ny = ez * fx - ex * fz
                     nz = ex * fy - ey * fx
@@ -216,10 +218,15 @@ class Scout:
 
         add(np.tile(self.sun, (len(points), 1)), np.full(len(points), 1.0e9), np.mean(env.sun_rgb))
         for panel in env.panels:
-            v = np.asarray(panel.pos) - points
+            center = np.asarray(panel.pos)
+            light_axis = center - np.asarray(panel.aim)
+            if panel.attach:
+                m = poses[panel.attach]
+                center = m[:3, :3] @ center + m[:3, 3]
+                light_axis = m[:3, :3] @ light_axis
+            v = center - points
             d = np.maximum(np.linalg.norm(v, axis=1), 1.0e-6)
             directions = v / d[:, None]
-            light_axis = np.asarray(panel.pos) - np.asarray(panel.aim)
             emission = np.clip(directions @ (light_axis / np.linalg.norm(light_axis)), 0.0, 1.0)
             solid_angle = np.minimum(1.0, np.prod(panel.size) / d**2 / math.pi)
             add(directions, d, emission * solid_angle * np.mean(panel.radiance))
@@ -227,27 +234,41 @@ class Scout:
 
     def probe(self, move, portrait):
         """Separate the target's unoccluded silhouette from its visible sensor coverage."""
-        lens = Lens(compose(move, portrait))
+        lens = Lens(compose(move, portrait), self.p.rig, self.shot)
         aspect = 9 / 16 if portrait else 16 / 9
         nx, ny = (17, 31) if portrait else (31, 17)
-        x, y = np.meshgrid(np.linspace(-0.97, 0.97, nx), np.linspace(-0.97, 0.97, ny))
-        x, y = x.reshape(-1, 1) * aspect, y.reshape(-1, 1)
         views, lighting = [], []
+        grids = {}
+        refined = 0
         for i in self.frames:
             self.pose_trees(i)
             c = self.camera(lens, i)
-            rays = c.ahead + (x * c.right + y * c.up) * math.tan(math.radians(c.fov) / 2)
-            rays /= np.linalg.norm(rays, axis=1, keepdims=True)
             matrices = self.pose[i]
-            surface = np.full(len(rays), 1e20)
-            normals = np.zeros_like(rays)
-            for k, tree in self.subjects.items():
-                z, n = trace(tree, matrices[k], c.eye, rays, True)
-                closer = z < surface
-                normals[closer] = n[closer]
-                surface[closer] = z[closer]
-            possible = surface < 1.0e18
-            if possible.sum() < 3:
+            # A narrow detail can fall between probe rows, especially after
+            # reframing for portrait. Retest its *unoccluded* footprint first.
+            # Occlusion, clearance and the visible fraction still use the same
+            # geometry and limits. Never zoom a subject to make it pass.
+            for scale in (1, 3):
+                if scale not in grids:
+                    x, y = np.meshgrid(
+                        np.linspace(-0.97, 0.97, nx * scale), np.linspace(-0.97, 0.97, ny * scale)
+                    )
+                    grids[scale] = x.reshape(-1, 1) * aspect, y.reshape(-1, 1)
+                x, y = grids[scale]
+                rays = c.ahead + (x * c.right + y * c.up) * math.tan(math.radians(c.fov) / 2)
+                rays /= np.linalg.norm(rays, axis=1, keepdims=True)
+                surface = np.full(len(rays), 1e20)
+                normals = np.zeros_like(rays)
+                for k, tree in self.subjects.items():
+                    z, n = trace(tree, matrices[k], c.eye, rays, True)
+                    closer = z < surface
+                    normals[closer] = n[closer]
+                    surface[closer] = z[closer]
+                possible = surface < 1.0e18
+                if possible.sum() >= 3:
+                    refined += int(scale > 1)
+                    break
+            else:
                 return None
             expected = surface[possible]
             aimed = rays[possible]
@@ -276,24 +297,31 @@ class Scout:
             visible_mean=reach.mean(),
             screen_mean=area.mean(),
             light_score=np.mean(lighting),
+            refined_frames=refined,
         )
 
-    def search(self, base, arc, portrait, *, limit=3, accepts=None):
+    def search(self, base, arc, portrait, *, limit=3, accepts=None, pitch_arc=17):
         rejected = Counter()
         options = []
+        probes = 0
         delta = (
             [0.0]
             if arc == 0
             else [0, -arc * 0.25, arc * 0.25, -arc * 0.5, arc * 0.5, -arc * 0.75, arc * 0.75, -arc, arc]
         )
         for offset in dict.fromkeys(delta):
-            for pitch in (0, -17, 17):
+            for pitch in dict.fromkeys((0, -pitch_arc, pitch_arc)):
                 values = base.model_dump()
                 values.update(pitch=base.pitch + pitch, yaw=base.yaw + offset)
                 if abs(values["pitch"]) > 86:
                     continue
                 move = Move.model_validate(values)
-                result = self.probe(move, portrait)
+                probes += 1
+                try:
+                    result = self.probe(move, portrait)
+                except BehindLens:
+                    rejected["focus_behind_camera"] += 1
+                    continue
                 if result is None or result["visible_min"] < 0.18:
                     rejected["obscured_or_small"] += 1
                     continue
@@ -301,12 +329,16 @@ class Scout:
                 options.append((result, move))
         ranked = []
         for result, move in sorted(options, key=lambda pair: -pair[0]["score"]):
-            lens = Lens(compose(move, portrait))
-            if accepts is not None and not accepts(lens):
-                rejected["framing_or_screen_order"] += 1
-                continue
-            if not self.path(lens, portrait):
-                rejected["travel_or_clearance"] += 1
+            lens = Lens(compose(move, portrait), self.p.rig, self.shot)
+            try:
+                if accepts is not None and not accepts(lens):
+                    rejected["framing_or_screen_order"] += 1
+                    continue
+                if not self.path(lens, portrait):
+                    rejected["travel_or_clearance"] += 1
+                    continue
+            except BehindLens:
+                rejected["focus_behind_camera"] += 1
                 continue
             ranked.append(
                 dict(
@@ -316,14 +348,26 @@ class Scout:
             )
             if len(ranked) == limit:
                 break
-        return dict(
-            probed=len(options) + rejected["obscured_or_small"], rejected=dict(rejected), ranked=ranked
-        )
+        return dict(probed=probes, rejected=dict(rejected), ranked=ranked)
 
 
-def scout(project, shot, subject, *, mode="orbit", radius=None, bias=None, include=(), arc=100, **options):
+def scout(
+    project,
+    shot,
+    subject,
+    *,
+    mode="orbit",
+    radius=None,
+    bias=None,
+    include=(),
+    arc=100,
+    pitch_arc=17,
+    **options,
+):
     if shot not in project.rig.spans:
         raise ValueError("unknown shot")
+    if not 0 <= pitch_arc <= 86:
+        raise ValueError("use a vertical search arc of 0 to 86 degrees")
     if not (0 <= arc <= 180) or not all(math.isfinite(v) for v in options.values()):
         raise ValueError("use a search arc of 0 to 180 degrees and finite camera values")
     search = Scout(project, shot, subject, include)
@@ -335,14 +379,15 @@ def scout(project, shot, subject, *, mode="orbit", radius=None, bias=None, inclu
         bias=bias if bias is not None else ([0, 0, 0] if radius is not None else center),
         **options,
     )
-    wide = search.search(move, arc, False)
-    tall = search.search(move, arc, True)
+    wide = search.search(move, arc, False, pitch_arc=pitch_arc)
+    tall = search.search(move, arc, True, pitch_arc=pitch_arc)
     result = dict(
         ok=bool(wide["ranked"] and tall["ranked"]),
         shot=shot,
         subject=subject,
         targets=search.targets,
         rays_per_view=527,
+        extra_rays_if_small=4743,
         sampled_frames=search.frames,
         landscape=wide,
         portrait=tall,

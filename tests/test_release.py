@@ -53,10 +53,92 @@ class Distribution(Sandbox):
         self.assertIn("meridian/shaders/plate.frag", files)
         self.assertIn("meridian/skin.py", files)
         self.assertIn("docs/Figuren.md", files)
+        for name in (
+            "docs/lark.png",
+            "docs/LastStop.md",
+            "docs/Abnahme.md",
+            "docs/Kameraprobe.md",
+            "docs/Rohbau.md",
+            "docs/Setbesuch.md",
+            "meridian/checklist.py",
+            "meridian/mirror.py",
+            "meridian/pathmap.py",
+            "meridian/ruler.py",
+            "meridian/blockout.py",
+            "meridian/shelter.py",
+            "fixtures/laststop/shelter.yaml",
+            "fixtures/laststop/focus.yaml",
+            "fixtures/laststop/cashier.yaml",
+            "meridian/tour.py",
+            "meridian/viewer/tour.html",
+            "meridian/viewer/tour.js",
+            "meridian/viewer/tour.glsl",
+            "meridian/viewer/tour.css",
+            "meridian/viewer/blockout.html",
+            "meridian/viewer/blockout.js",
+            "meridian/viewer/blockout.css",
+            "fixtures/laststop/blockout.yaml",
+            "fixtures/laststop/lights.yaml",
+            "meridian/passage.py",
+            "fixtures/laststop/passage.yaml",
+            "fixtures/laststop/return.yaml",
+            "docs/Requisiten.md",
+            "fixtures/laststop/Storyboard.md",
+            "fixtures/laststop/board.yaml",
+            "fixtures/laststop/proof.yaml",
+            "fixtures/laststop/camera-fit.yaml",
+            "tools/laststop.py",
+            "tools/make_oiler.py",
+            "meridian/alignment.py",
+            "meridian/resection.py",
+            "meridian/dressing.py",
+            "meridian/forge.py",
+            "meridian/rain.py",
+            "meridian/generators/layby.py",
+            "meridian/shaders/wet.glsl",
+            "meridian/briefing.py",
+            "meridian/proof.py",
+            "docs/Nordkai.md",
+            "docs/Fundus.md",
+            "tools/nordkai.py",
+            "tools/postrad.py",
+            "tools/early-compare.yaml",
+            "tools/nordkai-compare.yaml",
+            "fixtures/nordkai/early.yaml",
+            "fixtures/nordkai/studio/prefabs/postrad.yaml",
+            "meridian/generators/rail.py",
+            "meridian/generators/grove.py",
+            "meridian/generators/frontage.py",
+            "meridian/score.py",
+            "meridian/shaders/proxy.vert",
+            "meridian/shaders/proxy.frag",
+            "meridian/indexer.py",
+            "meridian/viewer/indexer.html",
+            "meridian/viewer/indexer.css",
+            "meridian/viewer/indexer.js",
+            "meridian/viewer/compare.html",
+            "meridian/viewer/compare.css",
+            "meridian/viewer/compare.js",
+            "meridian/viewer/compare.measure.js",
+            "meridian/measure.py",
+            "tests/test_measure.py",
+        ):
+            self.assertIn(name, files)
         self.assertFalse(any(name.endswith((".mp4", ".mplate")) for name in files))
         self.assertFalse(any(".work/" in name or ".meridian/" in name for name in files))
         self.assertIn("LICENSE", files)
         self.assertIn("schemas/coreslopper/LICENSE", files)
+
+    def test_public_archive_roundtrip(self):
+        items = studio_files()
+        output = self.root / "archive.zip"
+        pack(items, "studio", output)
+        with ZipFile(output) as z:
+            self.assertEqual(len(z.namelist()), len(items) + 1)
+            for name in PUBLIC_MEDIA:
+                self.assertEqual(hashlib.sha256(z.read("studio/" + name)).hexdigest(), PUBLIC_MEDIA[name])
+            index = z.read("studio/SHA256SUMS.txt").decode("utf-8").splitlines()
+            self.assertEqual(index, [f"{checksum(items[k])}  {k}" for k in sorted(items)])
 
     def test_release_refuses_replaced_and_extra_media(self):
         files = studio_files()

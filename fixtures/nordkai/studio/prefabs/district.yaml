@@ -1,0 +1,46 @@
+version: 1
+prefabs:
+  # Narrow distribution board. The root is at the centre of the enclosure.
+  feeder:
+    - {id: body, asset: works.cabinet@1, params: {size: [1.12,1.86,.52], surface: steelwork, color: "60695e"}}
+    - id: board
+      asset: works.fascia@1
+      attach: body:face
+      pos: [0,.342,.006]
+      params:
+        size: [.966,.777,.012]
+        surface: fascia
+        color: "252b30"
+        labels:
+          - {at: [0,.297], text: "FAHRSTROM  /  04", height: .046}
+          - {at: [-.215,.127], text: "3A", height: .044}
+          - {at: [.215,.127], text: "3B", height: .044}
+          - {at: [0,-.284], text: "750 V", height: .032}
+    - {id: switch, asset: works.selector@2, attach: board:face, pos: [-.215,-.089,0]}
+    - {id: isolator, asset: works.selector@2, attach: board:face, pos: [.215,-.089,0]}
+    - {id: lever, asset: works.lever@2, attach: switch:spindle, rot: [0,0,-58], params: {color: "d34124"}}
+    - {id: standby, asset: works.lever@2, attach: isolator:spindle, params: {color: "c59b54"}}
+    - {id: lamp, asset: works.pilot@2, attach: board:face, pos: [0,.101,0]}
+    - {id: grille, asset: works.louver@1, attach: body:face, pos: [0,-.506,.005], params: {size: [.832,.384,.021]}}
+  # Cylinders have a local Z axle. Offsets below are relative to the upright plinth.
+  lantern:
+    - {id: foot, asset: kit.solid@1, pos: [0,.096,0], params: {shape: casing, size: [.476,.192,.476], surface: concrete, color: "796959"}}
+    - {id: bell, asset: kit.solid@1, attach: foot, pos: [0,.164,0], rot: [-90,0,0], params: {shape: cylinder, size: [.345,.345,.157], surface: cast, color: "2f413a"}}
+    - {id: post, asset: kit.solid@1, attach: foot, pos: [0,.584,0], rot: [-90,0,0], params: {shape: cylinder, size: [.207,.207,.764], surface: cast, color: "293936"}}
+    - {id: cuff, asset: kit.solid@1, attach: foot, pos: [0,.965,0], rot: [-90,0,0], params: {shape: torus, size: [.206,.206,.038], surface: brass, color: "a47a4e"}}
+    - {id: shoulder, asset: kit.solid@1, attach: foot, pos: [0,.995,0], params: {shape: ellipsoid, size: [.204,.284,.204], surface: cast, color: "2f433e"}}
+    - {id: stem, asset: kit.solid@1, attach: foot, pos: [0,2.079,0], rot: [-90,0,0], params: {shape: cylinder, size: [.116,.116,2.053], surface: steelwork, color: "43564d"}}
+    - {id: cup, asset: kit.solid@1, attach: foot, pos: [0,3.073,0], params: {shape: ellipsoid, size: [.302,.275,.302], surface: cast, color: "35483e"}}
+    - {id: ring, asset: kit.solid@1, attach: foot, pos: [0,3.139,0], rot: [-90,0,0], params: {shape: torus, size: [.313,.313,.033], surface: brass, color: "b29053"}}
+    - {id: globe, asset: kit.solid@1, attach: foot, pos: [0,3.367,0], params: {shape: ellipsoid, size: [.462,.554,.462], surface: light, color: "ffb25e"}}
+    - {id: hat, asset: kit.solid@1, attach: foot, pos: [0,3.581,0], params: {shape: ellipsoid, size: [.492,.151,.492], surface: zinc, color: "33463f"}}
+    - {id: edge, asset: kit.solid@1, attach: foot, pos: [0,3.562,0], rot: [-90,0,0], params: {shape: torus, size: [.483,.483,.026], surface: cast, color: "263533"}}
+    - {id: finial, asset: kit.solid@1, attach: foot, pos: [0,3.684,0], params: {shape: ellipsoid, size: [.081,.154,.081], surface: brass, color: "c29b5d"}}
+    - {id: cage, asset: kit.cable@1, attach: foot, params: {points: [[-.132,3.14,0],[-.231,3.358,0],[-.208,3.557,0]], radius: .0095, color: "413c31", surface: steel}}
+    - {id: rib, asset: kit.cable@1, attach: foot, params: {points: [[.132,3.14,0],[.231,3.358,0],[.208,3.557,0]], radius: .0095, color: "413c31", surface: steel}}
+  terminal:
+    - {id: base, asset: kit.solid@1, pos: [0,.084,0], rot: [-90,0,0], params: {shape: cylinder, size: [.252,.252,.165], surface: cast, color: "333b39"}}
+    - {id: pillar, asset: kit.solid@1, attach: base, pos: [0,0,.346], params: {shape: cylinder, size: [.144,.144,.573], surface: steelwork, color: "343532"}}
+    - {id: cap, asset: kit.solid@1, attach: base, pos: [0,0,.662], params: {shape: ellipsoid, size: [.19,.19,.162], surface: cast, color: "333331"}}
+    - {id: band, asset: kit.solid@1, attach: base, pos: [0,0,.543], params: {shape: cylinder, size: [.154,.154,.074], surface: enamel, color: "bea97c"}}
+    - {id: heel, asset: kit.solid@1, attach: base, pos: [0,0,.104], params: {shape: torus, size: [.137,.137,.037], surface: brass, color: "95774e"}}

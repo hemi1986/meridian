@@ -1,6 +1,7 @@
 """Resolve a reusable location, fit measured groups on its floor, and track their identities."""
 
 import math
+import random
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
@@ -9,11 +10,12 @@ from pydantic import Field, model_validator
 
 from .assembly import Assembly, _angles, load_prefabs
 from .catalog import EngineHall, HallFinish, recipe
+from .detail import Detail
 from .geo import RY
-from .io import local, read
+from .io import digest, local, read
 from .layout import EPS, Floor, Footprint, Pair, Zone, arrange, from_pixel, overlap
 from .motion import Rig, pose
-from .spec import Environment, Name, Object, Record, Reference, RefId
+from .spec import Anchor, EdgeRadius, Environment, FinishMap, Name, Object, Point, Record, Reference, RefId
 
 Pixel = Annotated[int, Field(ge=0, strict=True)]
 
@@ -40,6 +42,8 @@ class Place(Record):
     id: Name
     asset: str | None = None
     params: dict = Field(default_factory=dict)
+    finish_map: FinishMap = Field(default_factory=dict, exclude_if=lambda m: not m)
+    edge_mm: EdgeRadius = Field(0.0, exclude_if=lambda x: x == 0)
     prefab: Name | None = None
     count: int = Field(1, ge=1, le=512, strict=True)
     zone: Zone = "any"
@@ -47,15 +51,33 @@ class Place(Record):
     pixel: Pair | None = None
     yaw: float = Field(0, ge=-360, le=360)
     refs: list[RefId] = Field(default_factory=list)
+    yaw_jitter: float = Field(0, ge=0, le=180)
 
     @model_validator(mode="after")
     def consistent(self):
-        if (self.asset is None) == (self.prefab is None) or (self.prefab and self.params):
+        if (self.asset is None) == (self.prefab is None) or (
+            self.prefab and (self.params or self.finish_map or self.edge_mm)
+        ):
             raise ValueError(f"{self.id}: choose an asset with params or one prefab")
         if self.at is not None or self.pixel is not None:
             if self.count != 1 or self.zone != "any" or (self.at is not None and self.pixel is not None):
                 raise ValueError(f"{self.id}: pin one item by either at or pixel, without a zone")
         return self
+
+
+class Surface(Floor):
+    """A usable rectangle in the local frame of a worktop, shelf or socket."""
+
+    on: Anchor
+    origin: Point | None = None
+    gap: float = Field(0.012, ge=0, le=20)
+    items: list[Place] = Field(min_length=1, max_length=512)
+
+
+class Hall(HallFinish):
+    """Choose a hall without changing the construction of existing sets."""
+
+    asset: Literal["room.works@1", "room.works@2"] = "room.works@1"
 
 
 class Venue(Record):
@@ -67,20 +89,25 @@ class Venue(Record):
     references: dict[RefId, Reference] = Field(default_factory=dict)
     swatches: list[Swatch] = Field(default_factory=list, max_length=128)
     floor: Floor | None = None
-    hall: HallFinish | None = None
+    hall: Hall | None = None
     camera_inside: bool = True
+    detail: Detail | None = Field(None, exclude_if=lambda x: x is None)
     objects: list[Object] = Field(default_factory=list, max_length=512)
     assembly: Assembly | None = None
     libraries: list[Name] = Field(default_factory=list, max_length=32)
     place: list[Place] = Field(default_factory=list, max_length=512)
+    surfaces: dict[Name, Surface] = Field(default_factory=dict, max_length=128)
 
     @model_validator(mode="after")
     def valid(self):
+        if any(c.keys for c in self.environment.circuits):
+            raise ValueError("put switches in the storyboard. Only set initial circuit levels in a venue")
         if (self.place or self.hall) and not self.floor:
             raise ValueError("automatic placements and the hall need a floor")
         if not (self.place or self.objects or self.assembly or self.hall):
             raise ValueError("empty set")
-        if len({p.id for p in self.place}) != len(self.place):
+        placements = self.place + [p for deck in self.surfaces.values() for p in deck.items]
+        if len({p.id for p in placements}) != len(placements):
             raise ValueError("duplicate placement name")
         if len({(s.object, s.field) for s in self.swatches}) != len(self.swatches):
             raise ValueError("use a single swatch per object and colour field")
@@ -98,29 +125,44 @@ class Group:
     name: str
     instruction: Place
     ids: list[str]
+    surface: str | None = None
 
 
 def expand(venue, root):
     objects = list(venue.objects)
     if venue.hall:
         width, depth = venue.floor.size
-        hall = EngineHall(width=width, depth=depth, height=venue.floor.height, **venue.hall.model_dump())
-        objects.append(Object(id="hall", asset="room.works@1", params=hall.model_dump()))
+        hall = EngineHall(
+            width=width, depth=depth, height=venue.floor.height, **venue.hall.model_dump(exclude={"asset"})
+        )
+        objects.append(Object(id="hall", asset=venue.hall.asset, params=hall.model_dump()))
     if venue.assembly:
         objects.extend(venue.assembly.instantiate(venue.seed, root, 512 - len(objects)))
     library = load_prefabs(root, venue.libraries)
     groups = []
-    for item in sorted(venue.place, key=lambda p: p.id):
+    batch = [(None, item) for item in venue.place]
+    batch.extend((name, item) for name, surface in venue.surfaces.items() for item in surface.items)
+    for surface, item in sorted(batch, key=lambda pair: pair[1].id):
         if item.prefab:
             if item.prefab not in library:
                 raise ValueError(f"{item.id}: missing prefab {item.prefab}")
             parts = library[item.prefab]
         else:
-            parts = [Object(id=item.id, asset=item.asset, params=item.params)]
+            parts = [
+                Object(
+                    id=item.id,
+                    asset=item.asset,
+                    params=item.params,
+                    finish_map=item.finish_map,
+                    edge_mm=item.edge_mm,
+                )
+            ]
         if len(parts) * item.count + len(objects) > 512:
             raise ValueError(f"{item.id}: maximum 512 objects after expansion")
         for index in range(item.count):
             key = item.id if item.count == 1 else f"{item.id}-{index + 1:03}"
+            rng = random.Random(digest("yaw", venue.seed, key))
+            angle = item.yaw + rng.uniform(-item.yaw_jitter, item.yaw_jitter)
             names = {p.id: (key if i == 0 else f"{key}-{p.id}") for i, p in enumerate(parts)}
             for part in parts:
                 if recipe(part.asset).family in ("plate", "actor", "dock"):
@@ -133,11 +175,18 @@ def expand(venue, root):
                 else:
                     if part.motion:
                         raise ValueError(f"{key}: anchor the placed base and move a child")
-                    rotation = RY(math.radians(item.yaw))
+                    rotation = RY(math.radians(angle))
                     data["rot"] = _angles(rotation @ pose(part)[:3, :3])
                     data["refs"] = list(dict.fromkeys([*part.refs, *item.refs]))
                 objects.append(Object.model_validate(data))
-            groups.append(Group(key, item, list(names.values())))
+            groups.append(
+                Group(
+                    key,
+                    item.model_copy(update={"yaw": (angle + 180) % 360 - 180}) if item.yaw_jitter else item,
+                    list(names.values()),
+                    surface,
+                )
+            )
     used = {name for group in groups for name in group.ids}
     for obj in objects:
         if obj.id not in used and obj.attach and obj.attach.partition(":")[0] in used:
@@ -151,10 +200,11 @@ def bindings(root, venue, objects, shots):
     needed = {r for item in [*objects, *shots] for r in item.refs}
     needed.update(s.source for s in venue.swatches)
     for obj in objects:
-        if recipe(obj.asset).family in ("glb", "plate", "actor"):
+        if recipe(obj.asset).family in ("glb", "plate", "actor", "prop"):
             needed.add(recipe(obj.asset).schema.model_validate(obj.params).source)
     if p := venue.environment.planet:
         needed.update((p.ground, p.clouds))
+    needed.update(s.survey.source for s in venue.surfaces.values() if s.survey)
     if venue.floor and venue.floor.survey:
         needed.add(venue.floor.survey.source)
     index = local(root, "studio/studies.json")
@@ -223,7 +273,11 @@ def extents(project, groups, carried):
         # Layout is measured at the authored rest pose even when the previous
         # episode left an asymmetric or sliding assembly open.
         neutral = [
-            o.model_copy(update={"motion": None}) if o.id in carried else o for o in project.scene.objects
+            o.model_copy(update={"motion": None})
+            if o.id in carried
+            or (o.motion and o.motion.type == "axle" and o.attach.partition(":")[0] in carried)
+            else o
+            for o in project.scene.objects
         ]
         rest = Rig(project.scene.model_copy(update={"objects": neutral}), project.models).matrices(0)
     else:
@@ -252,8 +306,9 @@ def extents(project, groups, carried):
     return initial_bounds, limits
 
 
-def settle(venue, project, groups, carried=()):
+def settle(venue, project, groups, carried=(), *, locked=None):
     """Keep the original base position stable when an attached part moves between cuts."""
+    groups = [g for g in groups if not g.surface]
     floor = venue.floor
     matrix = calibration(floor, project)
     placements = {}
@@ -271,6 +326,11 @@ def settle(venue, project, groups, carried=()):
             raise ValueError(f"{g.name}: {size[1]:.3f} m exceeds the ceiling")
         item = g.instruction
         at = item.at if item.pixel is None else from_pixel(matrix, item.pixel, floor.size)
+        if locked is not None:
+            # Re-measure the upgraded mesh around the original authored
+            # pivot, including any off-centre handles or attachments.
+            delta = np.subtract(locked[g.name].pos, project.rig.ids[g.name].pos)
+            at = tuple((delta + (low + high) * 0.5)[[0, 2]])
         footprints.append(Footprint(g.name, (float(size[0]), float(size[2])), item.zone, at))
     centers = arrange(floor, footprints, venue.seed)
     result = {obj.id: obj for obj in project.scene.objects}
@@ -291,6 +351,11 @@ def settle(venue, project, groups, carried=()):
         obstructions[g.name] = box
         base = result[g.name]
         result[g.name] = base.model_copy(update={"pos": tuple(map(float, offset + base.pos))})
+        if locked is not None:
+            pos = locked[g.name].pos
+            result[g.name] = result[g.name].model_copy(
+                update={"pos": (pos[0], result[g.name].pos[1], pos[2])}
+            )
         placements[g.name] = dict(
             members=g.ids,
             center_m=[x, z],

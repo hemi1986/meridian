@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:; media-src 'self' file:; frame-src 'self' file:">
+<title>Meridian · Regie</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="i-start" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z" fill="currentColor"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M7.5 4v16m9-16v16" stroke-width="4"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5v14l11-7Z M19 5v14"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5v14L8 12Z M5 5v14"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z M16 9q2 3 0 6 M19 5q6 7 0 14"/></symbol>
+<symbol id="i-silent" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z M16 9l6 6m-6 0 6-6"/></symbol>
+<symbol id="i-repeat" viewBox="0 0 24 24"><path d="M16 3l3 3-3 3M5 13v-3q0-4 4-4h10 M8 21l-3-3 3-3m11-4v3q0 4-4 4H5"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6"/></symbol>
+</defs></svg>
+<main id="review">
+<header>
+ <div class="brand"><svg aria-hidden="true" viewBox="0 0 42 32"><path d="M1 30V2h6l14 18L35 2h6v28h-6V12L21 30 7 12v18Z" fill="currentColor"/></svg>
+ <span>Meridian <small>Regie</small></span></div>
+ <h1 id="title"></h1>
+ <nav id="formats" aria-label="Bildformat"></nav>
+</header>
+<section id="deck">
+ <section id="player" aria-label="Sichtung">
+  <div id="mat"><div id="stage">
+   <video id="main" playsinline preload="auto" disablepictureinpicture></video>
+   <video id="layer" playsinline preload="auto" muted disablepictureinpicture hidden></video>
+   <div id="boundary" hidden></div>
+   <div id="reticle" hidden></div>
+   <div id="sample" hidden><div id="xy"></div><strong id="object"></strong><div id="readout"></div></div>
+   <button id="splash" type="button" aria-label="Abspielen"><svg class="icon"><use href="#i-start"/></svg></button>
+  </div></div>
+  <audio id="audio" preload="auto"></audio>
+  <div id="error" role="alert" hidden></div>
+  <div id="transport">
+   <button id="back" title="Ein Bild zurück (←)" aria-label="Ein Bild zurück"><svg class="icon"><use href="#i-prev"/></svg></button>
+   <button id="toggle" title="Abspielen (Leertaste)" aria-label="Abspielen"><svg class="icon"><use href="#i-start"/></svg></button>
+   <button id="next" title="Ein Bild vor (→)" aria-label="Ein Bild vor"><svg class="icon"><use href="#i-next"/></svg></button>
+   <output id="tc">00:00:00</output><span id="frames"></span>
+   <span class="space"></span>
+   <button id="loop" title="Aktuelle Einstellung wiederholen (L)" aria-label="Einstellung wiederholen" aria-pressed="false"><svg class="icon"><use href="#i-repeat"/></svg></button>
+   <button id="mute" title="Ton aus (M)" aria-label="Ton aus"><svg class="icon"><use href="#i-sound"/></svg></button>
+   <button id="fullscreen" title="Vollbild (F)" aria-label="Vollbild"><svg class="icon"><use href="#i-full"/></svg></button>
+  </div>
+ </section>
+ <aside>
+  <div class="scope">
+   <h2>Bildvergleich <button id="probe" title="Messpunkt setzen (P)" aria-pressed="false" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M1 10h5m8 0h5M10 1v5m0 8v5"/></svg>Messpunkt</button></h2>
+   <nav id="modes" aria-label="Bildkanal"></nav>
+   <div id="blend" hidden><label for="mix"><span id="fromName"></span><span id="toName"></span></label>
+    <input type="range" min="0" max="100" step="1" value="55" id="mix" aria-label="Anteil des Vergleichsbilds">
+   </div>
+   <div id="range" hidden><div id="ramp"></div><div><span id="near"></span><span id="mid"></span><span id="far"></span></div></div>
+   <div id="compass" hidden aria-label="Richtung der Bewegung"><span>→</span><span>↓</span><span>←</span><span>↑</span></div>
+   <p id="legend"></p>
+  </div>
+  <article>
+   <h2><span id="shotIndex"></span><span id="shotDuration"></span></h2>
+   <h3 id="shotLabel"></h3>
+   <p id="note"></p>
+   <dl>
+    <div><dt>Fokus</dt><dd id="focus"></dd></div>
+    <div><dt>Bildwinkel ↕</dt><dd id="fov"></dd></div>
+    <div><dt>Bildrate</dt><dd id="fps"></dd></div>
+   </dl>
+   <nav class="filelinks" id="ends" aria-label="Einzelbilder"></nav>
+  </article>
+ </aside>
+</section>
+<section id="timing">
+ <div id="cueRow"><h2 id="beats"></h2><nav id="cues" aria-label="Zeitmarken"></nav></div>
+ <div id="strip">
+  <svg id="wave" viewBox="0 0 1440 62" preserveAspectRatio="none" aria-hidden="true"></svg>
+  <div id="pins"></div>
+  <div id="progress"></div>
+  <input id="seek" type="range" min="0" step="1" value="0" aria-label="Abspielposition">
+ </div>
+ <nav id="shots" aria-label="Einstellungen"></nav>
+</section>
+<footer>
+ <nav class="filelinks" id="files" aria-label="Daten"></nav>
+ <span class="hint">Leertaste · Start und Pause &nbsp; ← → · Einzelbild &nbsp; 1–5 · Kanal</span>
+</footer>
+</main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>/*JS*/</script>
+</body>
+</html>

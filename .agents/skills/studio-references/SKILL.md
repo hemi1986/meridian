@@ -7,7 +7,24 @@ description: "Use when planning, collecting, generating, inspecting or registeri
 
 <!--STUDIO_ROOT-->
 
+Bei `design` dürfen externe Agenten Beobachtungen gemäß `schema design --json` liefern. Rechtecke und Messstrecken beziehen sich auf das aufrecht angezeigte Bild. Nenne die genaue Datei oder ihre Studien-ID, ihre Rolle und die Annahme für den Maßstab. Prüfe in `Design.html` die markierte Fläche und den verwendeten Farbwert. [Anleitung und Beispiel](../../../docs/Weltenbau.md).
+
 Lies `docs/Referenzen.md` im Studio-Stamm für Aufnahmepläne, Beispielprompts, Quellenangaben und die Aufteilung von realen und erzeugten Studien.
+
+Bei geradliniger Architektur ohne Modell nutze [blockout](../../../docs/Rohbau.md). Bevorzuge einen vollständigen, schrägen Blick auf zwei Fassaden mit sichtbaren Fußpunkten. Markiere pro horizontaler Raumrichtung mehrere lange parallele Kanten. Miss eine eindeutige Senkrechte im Bild. Unterscheide `measured` und `assumed`. Behalte mehrere voneinander unabhängige Bildpunkte für `checks` zurück. Ein Stilfoto ohne eine plausible Geometrie bleibt eine Stilvorlage.
+
+Wenn eine Vorlagenperspektive erhalten bleiben soll, sammle das vollständige, möglichst unverzerrte Einzelbild. Halte den Bezug einzelner Punkte zu feststehenden Teilen im Set fest. Bewahre Bildmaße, Beschnitt und bekannten vertikalen Bildwinkel. Der Skill `studio-camera` erklärt die Prüfung mit `camera-fit`. Bei rein stilistischen Vorlagen genügt eine begründete freie Kamera.
+
+## Getaktetes Storyboard mit lokalen Bildern
+
+Verwende `brief`, wenn die Schnittzeiten feststehen. Überführe frei formulierte Zeiten bei Bedarf in eine separate UTF-8-Kopie mit einer Markdown-Tabelle. Zwei Spalten tragen die Zeitspanne und das Bild. Beginne bei 0, schließe die Abschnitte lückenlos an und verwende die vereinbarte Bildrate. Beispiel für eine Zeile ist `| 0–2,5 | Die Hallentür schließt. |`.
+
+```powershell
+.\studio.cmd schema credit --json
+.\studio.cmd brief eingang\Storyboard.md --images eingang\Bilder --credits eingang\quellen.yaml --id mein-film --fps 24 --out .work\quelle --json
+```
+
+`--credits` ist optional und ordnet jedem Dateinamen eine Studienrolle, Herkunft, Nutzung und Quellenangabe zu. Prüfe `Brief.html` und die Fotos in Originalgröße. Die Farbstatistik beschreibt das sichtbare Bild einschließlich seiner Belichtung. Nutze eine geeignete Fläche für Materialfarbe und vermesse nur bekannte Ebenen. Weise den Inhalts-IDs in `brief.json` konkrete `refs` zu. Begründe unpassende Bilder in `board.yaml` unter `omit_studies`. Bearbeite `board.yaml` und `venue.yaml`, halte die Originale und `brief.json` unverändert. Bei einem neuen Timing oder Ersatzfoto erzeuge einen neuen Eingang. Beispiele für die Zuordnung stehen in `docs/LastStop.md`.
 
 ## Formuliere den Zweck vor der Suche
 

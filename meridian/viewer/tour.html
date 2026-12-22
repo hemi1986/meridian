@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'">
+<title>Meridian · Am Set</title>
+<style>@@CSS@@</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true"><defs>
+<path id="playIcon" d="M7 4 20 12 7 20Z" fill="currentColor" stroke="none"/>
+<path id="pauseIcon" d="M6 4H10V20H6ZM14 4H18V20H14Z" fill="currentColor" stroke="none"/>
+<path id="wideIcon" d="M3 9V4H9M15 4H21V9M3 15V20H9M15 20H21V15"/>
+<path id="saveIcon" d="M12 3V15L7 10M12 15L17 10M4 16V20H20V16"/>
+<g id="helpIcon"><circle cx="12" cy="12" r="9"/><path d="M9 9A3 3 0 1 1 13 12Q12 12 12 14M12 17V17.1"/></g>
+<path id="backIcon" d="M6 5V19M18 5 9 12 18 19Z"/>
+<path id="rightIcon" d="M18 5V19M6 5 15 12 6 19Z"/>
+<g id="camIcon"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10 6-4v12l-6-4"/></g>
+<path id="flyIcon" d="m3 12 18-9-9 18-1-8Z"/>
+<path id="closeIcon" d="m5 5 14 14m0-14L5 19"/>
+</defs></svg>
+<header>
+<div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1V31M1 16H31M6 6 26 26M6 26 26 6M16 1Q16 16 31 16Q16 16 16 31Q16 16 1 16Q16 16 16 1Z"/></svg><strong>MERIDIAN</strong><span>Am Set</span></div>
+<div class="modes" role="group" aria-label="Kamera">
+<button id="lens" aria-pressed="true" title="Zur Filmkamera (R)"><svg viewBox="0 0 24 24"><use href="#camIcon"/></svg>Filmkamera</button>
+<button id="free" aria-pressed="false" title="Frei bewegen (F)"><svg viewBox="0 0 24 24"><use href="#flyIcon"/></svg>Freiflug</button>
+</div>
+<div class="tools">
+<button id="save" title="Kamera als Meridian-JSON speichern (K)" aria-label="Kamera speichern"><svg viewBox="0 0 24 24"><use href="#saveIcon"/></svg><span>Kamera</span></button>
+<button id="help" class="icon" title="Bedienung und Grenzen (H)" aria-label="Bedienung und Grenzen"><svg viewBox="0 0 24 24"><use href="#helpIcon"/></svg></button>
+<button id="wide" class="icon" title="Vollbild" aria-label="Vollbild umschalten"><svg viewBox="0 0 24 24"><use href="#wideIcon"/></svg></button>
+</div>
+</header>
+<main id="stage">
+<canvas id="canvas" tabindex="0" aria-label="Freie räumliche Ansicht des Sets. Ziehen zum Umsehen. Mit WASD bewegen und per Klick messen."></canvas>
+<div id="inside">
+<div id="slate"><strong id="project"></strong><small id="shot"></small></div>
+<div id="info"><span id="look"></span><small id="eye"></small></div>
+<div id="pin" hidden></div>
+<div id="readout" aria-live="polite" hidden><div id="picked"></div><div id="finish"></div><div id="coords"></div></div>
+<div id="hint">Ziehen zum Umsehen <b>·</b> WASD bewegen <b>·</b> Klick für Material und Maße</div>
+<div class="touch"><button id="rise" aria-label="Höher">＋</button><button id="forward" aria-label="Vorwärts">↑</button><button id="sink" aria-label="Tiefer">−</button><button id="left" aria-label="Links">←</button><button id="back" aria-label="Rückwärts">↓</button><button id="right" aria-label="Rechts">→</button></div>
+</div>
+<div id="wait" role="status"><div id="progress"></div><div id="status">Set wird geladen …</div></div>
+</main>
+<footer>
+<div class="timebar">
+<button class="icon" id="prev" title="Ein Bild zurück" aria-label="Ein Bild zurück"><svg viewBox="0 0 24 24"><use href="#backIcon"/></svg></button>
+<button class="icon" id="play" aria-label="Abspielen" title="Abspielen (Leertaste)"><svg viewBox="0 0 24 24"><use href="#playIcon"/></svg></button>
+<button class="icon" id="next" title="Ein Bild weiter" aria-label="Ein Bild weiter"><svg viewBox="0 0 24 24"><use href="#rightIcon"/></svg></button>
+<output id="tc" for="seek"></output>
+<div id="rail"><div id="line"><i id="pos"></i></div><input id="seek" type="range" min="0" value="0" step="1" aria-label="Filmbild"></div>
+<output id="number" for="seek"></output>
+</div>
+<nav id="shots" aria-label="Zu einer Einstellung springen"></nav>
+<div class="legend"><span id="geometry"></span><span id="bake"></span><span id="size"></span></div>
+</footer>
+<dialog id="manual">
+<div class="top"><div class="eyebrow">MERIDIAN &nbsp; / &nbsp; 3D-PROBE</div><button id="close" class="icon" aria-label="Schließen"><svg viewBox="0 0 24 24"><use href="#closeIcon"/></svg></button></div>
+<h1>Regie am Set</h1>
+<p>Die Filmkamera folgt den gespeicherten Blicken. Ziehen oder Bewegen löst sie am aktuellen Bild. Im Freiflug bleibt die Perspektive auch beim Springen durch die Zeit erhalten. Mit einem Klick auf den Namen einer Einstellung steigst du wieder in die Filmkamera ein.</p>
+<dl>
+<dt>W A S D</dt><dd>Horizontal fliegen. Umschalt beschleunigt.</dd>
+<dt>Q / E</dt><dd>Absteigen und aufsteigen</dd>
+<dt>Ziehen</dt><dd>Umsehen. Das Mausrad ändert den Bildwinkel.</dd>
+<dt>Klick</dt><dd>Rezept, Material und Position unter der Beschriftung ablesen. Für eine Strecke den zweiten Punkt mit Umschalt anklicken.</dd>
+<dt>← / →</dt><dd>Ein Bild zurück oder vor</dd>
+<dt>Leertaste</dt><dd>Zeit starten oder anhalten</dd>
+<dt>F / R</dt><dd>Freiflug oder Filmkamera</dd>
+<dt>K</dt><dd>Aktuelle Sicht als feste Kamera für eine Szene speichern</dd>
+<dt>Tab</dt><dd>Bedienelemente per Tastatur erreichen</dd>
+</dl>
+<h2>Auflösung</h2>
+<div id="scale" class="modes"><button data-px="832" aria-pressed="false">Sparsam</button><button data-px="1440" aria-pressed="true">Normal</button><button data-px="2160" aria-pressed="false">Fein</button></div>
+<p class="minor">Geometrie, starre Bewegungen, Schaltzeiten und Kameras stammen aus dem Set. Die Echtzeitansicht vereinfacht Material, Wetter, Spiegelung und direkte Beleuchtung. Durch Wände zu fliegen ist möglich. Für die optische Prüfung rendere ein Bild im Studio.</p>
+<p class="minor" id="limitations"></p>
+</dialog>
+<script type="application/json" id="data">@@DATA@@</script>
+<script type="application/octet-stream" id="binary">@@BINARY@@</script>
+<script type="text/plain" id="glsl">@@GL@@</script>
+<script>@@JS@@</script>
+</body>
+</html>

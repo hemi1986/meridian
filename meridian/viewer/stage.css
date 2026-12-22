@@ -35,6 +35,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(345px,30vw,415px);ga
 #map text{font:12px var(--mono);fill:#bacbd2}
 #map .active{fill:var(--amber)}
 #map .cyan{fill:var(--mint)}
+#map .violet{fill:#dfceff}
 .key{border-top:1px solid var(--line);font-size:12px}
 .key span:before{display:inline-block;content:"";width:11px;height:10px;margin-right:8px;background:#d19955b0;border:1px solid var(--amber);border-radius:2px;vertical-align:-1px}
 .key span:nth-child(2):before{background:#94e4d54d;border-color:var(--mint)}
@@ -105,6 +106,27 @@ output{text-align:center;width:92px;white-space:nowrap}
   .fine{font-size:11px}
   #count{display:none}
   #tc{width:77px}
+}
+#workshop{margin:0 0 20px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+#workshop summary{padding:14px 19px;color:var(--mint);cursor:pointer}
+#workshop :focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+#workshop .detail-body{border-top:1px solid var(--line);padding:17px 19px;display:grid;gap:12px}
+#workshop p:empty{display:none}
+.detail-picker{display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-width:0}
+#part,#locate{min-width:0;max-width:100%;border:1px solid #3a5158;color:var(--light);border-radius:7px;min-height:36px;font:13px var(--mono);padding:5px 10px;cursor:pointer}
+#part{background:#0b141a;flex:1}
+#locate{color:var(--mint)}
+#parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#parts div{background:#0b141a;padding:14px;display:grid;align-content:start;gap:7px;border-radius:8px;min-width:0}
+#parts strong{font:15px var(--mono);color:var(--amber)}
+#result strong{color:var(--mint)}
+#workshop code,#workshop .fineprint{font-size:13px;color:var(--sub)}
+#workshop code{font-family:var(--mono)}
+#reposition{color:var(--amber)}
+@media(max-width:620px){
+  #parts{grid-template-columns:1fr}
+  #part{flex-basis:100%}
+  #workshop .detail-body{padding:13px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .views{display:flex;padding:3px;gap:3px;border-radius:8px;background:#0b141a;border:1px solid #293e46}

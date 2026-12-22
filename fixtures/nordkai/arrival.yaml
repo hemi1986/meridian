@@ -1,0 +1,135 @@
+version: 1
+id: nordkai
+title: NORDKAI · Gleis sieben
+fps: 24
+sets: {terminal: hall.yaml}
+music:
+  bpm: 96
+  marks: {approach: 2, brake: 6, halt: 8, chime: 9, release: 10, open: 12, reverse: 14, luggage: 17}
+  actions:
+    - {world: terminal, object: motor, start: 0, end: 8, pos: [0,0,15], curve: brake}
+    - {world: terminal, object: left, start: 10, end: 12, pos: [-.665,0,0], curve: ease}
+    - {world: terminal, object: right, start: 10, end: 12, pos: [.665,0,0], curve: ease}
+shots:
+  - shot: zeit
+    world: terminal
+    label: Noch fünf Sekunden
+    note: Über das Uhrglas fällt das Schattenkreuz der Halle. Hinter dem Sekundenzeiger nähert sich der Zug.
+    beats: 2
+    effects:
+      - {id: specks, kind: dust, pos: [3.44,2.52,4.59], extent: [4.53,3.2,5.63], rate: 132, warmup: 4, stop: 2, radius: .0018, wind: [.042,.011,.078]}
+    mode: cross
+    target: clock:face
+    must_see: [clock:face]
+    include: [hand]
+    radius: .634
+    bias: [.032,-.014,0]
+    fill: .87
+    fov: 34
+    iris_mm: 29
+    travel: .47
+    move_beats: [0,2]
+    yaw: 16
+    pitch: -6
+    arc: 11
+    pitch_arc: 0
+  - shot: einfahrt
+    world: terminal
+    label: Gleis 7
+    note: Vom Bahnsteig aus schwenkt die Kamera mit dem heranrollenden Zug. Beide Stirnlampen und das Fahrziel bleiben frei.
+    beats: 4
+    mode: hold
+    lock_eye_at: 1
+    target: motor:nose
+    must_see: [motor:lamp, motor:port, motor:route]
+    safe_margin: .056
+    front_deg: 54
+    radius: 2.67
+    fill: .87
+    fov: 47
+    iris_mm: 14
+    yaw: 31
+    pitch: 4
+    arc: 12
+    pitch_arc: 1.5
+  - shot: bremsen
+    world: terminal
+    label: Stillstand
+    note: Das geriffelte Scheinwerferglas kommt im Licht zum Stillstand. Die Kamera fängt das letzte Stück der Bewegung ab.
+    beats: 3
+    target: motor:lamp
+    must_see: [motor:lamp]
+    effects:
+      - {id: pneumatics, kind: steam, attach: motor, pos: [.678,.827,8.782], velocity: [.67,.412,.18], wind: [-.02,.08,.28], radius: .037, density: .37, life: .84, rate: 114, start: 1.8, stop: 2.35}
+    mode: depart
+    lock_eye_at: 1
+    radius: .367
+    bias: [-.105,.056,0]
+    fill: .82
+    fov: 39
+    yaw: 32
+    pitch: 11
+    iris_mm: 24
+    travel: .25
+    move_beats: [0,2]
+    arc: 10
+    pitch_arc: 0
+  - shot: einstieg
+    world: terminal
+    label: Einsteigen
+    note: Die Türen trennen sich nach dem Signal. Beide Griffe bleiben bis zur offenen Endstellung im Bild.
+    beats: 5
+    effects:
+      - {id: threshold, kind: dust, pos: [2.65,1.52,-.72], extent: [4.413,2.573,4.6], rate: 117, warmup: 4, stop: 5, radius: .00156, wind: [.152,.031,.173]}
+    target: motor:entry
+    must_see: [left:handle, right:handle]
+    include: [left,right]
+    mode: approach
+    radius: 1.067
+    fill: .94
+    fov: 49
+    yaw: -13
+    pitch: 3
+    iris_mm: 16
+    travel: .37
+    move_beats: [.75,4.75]
+    arc: 9
+    pitch_arc: 2.5
+  - shot: blick
+    world: terminal
+    label: Die andere Seite
+    note: Aus dem Abteil fällt der Blick durch die offene Tür auf das Gepäck.
+    beats: 3
+    target: motor:view
+    focus: {source: motor:view, target: bag:handle}
+    focus_beats: [.25,2.25]
+    must_see: [bag:lift]
+    mode: cross
+    radius: .693
+    fill: .94
+    fov: 59
+    yaw: 37
+    pitch: 6
+    iris_mm: 42
+    travel: .288
+    move_beats: [0,3]
+    arc: 12
+    pitch_arc: 0
+  - shot: koffer
+    world: terminal
+    label: Zurückgeblieben
+    note: Warmes Licht streift den alten Koffer auf dem Gepäckwagen. Niemand holt ihn ab.
+    beats: 3
+    target: bag:face
+    must_see: [bag:tag]
+    mode: orbit
+    radius: .383
+    fill: .89
+    fov: 42
+    yaw: -35
+    pitch: 29
+    sweep: -13
+    iris_mm: 21
+    move_beats: [0,2.5]
+    arc: 10
+    pitch_arc: 1

@@ -1,0 +1,213 @@
+version: 1
+id: last-stop
+title: LAST STOP
+fps: 24
+sets:
+  lark: lark.yaml
+shots:
+- shot: anflug
+  world: lark
+  frames: 72
+  label: Anflug
+  note: Vom nassen Straßenrand zur Insel. Zwei Scheinwerfer kommen aus der Dunkelheit unter das alte Dach.
+  target: shelter:threshold
+  include:
+  - regular
+  - super
+  - pickup
+  - shop
+  - pylon
+  refs:
+  - r7e95e4c9571b
+  - r0808fb2c78a7
+  - r921aa63dfa4a
+  - rdcb5757e2f15
+  radius: 4.76733214
+  bias:
+  - -0.818
+  - 0.111
+  - -0.318
+  fill: 0.75
+  yaw: 32.6943453
+  pitch: -1.7123924
+  arc: 0
+  pitch_arc: 0
+  mode: cross
+  travel: 0.2340932
+  fov: 33.5
+  iris_mm: 72.1
+  portrait:
+    radius: 3.7471425
+  focus:
+    source: road:puddle
+    target: shelter:threshold
+    window:
+      start: 0.021
+      end: 0.371
+- shot: ausrollen
+  world: lark
+  frames: 48
+  label: Ausrollen
+  note: Die Chromkappe dreht, die Profilblöcke laufen über den nassen Asphalt. Das Rad kommt zum Stillstand.
+  target: pickup:hub
+  include:
+  - front
+  refs:
+  - rdcb5757e2f15
+  - r0808fb2c78a7
+  radius: 0.48606464
+  bias:
+  - -0.013
+  - 0.055
+  - -0.091
+  fill: 0.75
+  yaw: -61.7178166
+  pitch: -5.7393011
+  arc: 0
+  pitch_arc: 0
+  mode: cross
+  travel: 1.769312
+  fov: 43.9
+  iris_mm: 17
+  portrait:
+    radius: 0.39201903
+- shot: nullpunkt
+  world: lark
+  frames: 48
+  label: Nullpunkt
+  note: Über die alten Rollen unter Glas zum schweren Schlauch. Die Pistole bleibt in der Halterung.
+  target: regular:dial
+  include: []
+  refs:
+  - rdcb5757e2f15
+  - r44e34b5da307
+  radius: 0.33255792
+  bias:
+  - 0.123
+  - 0.038
+  - -0.029
+  fill: 0.75
+  yaw: 10.4780446
+  pitch: 0.2305239
+  arc: 0
+  pitch_arc: 0
+  mode: cross
+  travel: 0.4540562
+  fov: 40.64
+  iris_mm: 17.2
+  portrait:
+    radius: 0.26583256
+  focus:
+    target: regular:window
+  must_see:
+  - regular:window
+- shot: schalter
+  world: lark
+  frames: 48
+  label: Schalter
+  note: Zwei Aussetzer der roten Reklame. Der Widerschein verlischt. Das Dach bleibt beleuchtet.
+  target: pylon:face
+  include:
+  - script
+  - shelter
+  refs:
+  - r5636b9891b66
+  - r7e95e4c9571b
+  - r0808fb2c78a7
+  radius: 2.77125485
+  bias:
+  - -1.5151996
+  - -1.701
+  - -0.3168854
+  fill: 0.75
+  yaw: 23.0179054
+  pitch: 4.6005636
+  arc: 0
+  pitch_arc: 0
+  mode: cross
+  travel: 0.1378437
+  fov: 58.3
+  iris_mm: 17.1
+  portrait:
+    radius: 2.34781163
+  reflector: {receiver: road}
+  switches:
+  - circuit: sign
+    frame: 5
+    level: 0
+  - circuit: sign
+    frame: 8
+    level: 1
+  - circuit: sign
+    frame: 13
+    level: 0
+  - circuit: sign
+    frame: 15
+    level: 1
+  - circuit: sign
+    frame: 20
+    level: 0
+- shot: wartezeit
+  world: lark
+  frames: 72
+  label: Wartezeit
+  note: Aus dem Arbeitsraum über die belegte Werkbank und Reifen durch das Tor hinaus. Niemand kommt.
+  target: shop:door
+  include:
+  - pickup
+  - regular
+  - super
+  - stack
+  refs:
+  - r5400530620e2
+  - r7e95e4c9571b
+  - rdcb5757e2f15
+  radius: 3.8580647
+  bias:
+  - 0.683
+  - -0.309
+  - 5.811
+  fill: 0.75
+  yaw: -170.9794674
+  pitch: 1.432593
+  arc: 0
+  pitch_arc: 0
+  mode: cross
+  travel: 0.1630351
+  fov: 49.2
+  iris_mm: 8.1
+  portrait:
+    radius: 3.16243041
+  focus:
+    source: shop:desk
+    target: pickup:cab
+    window:
+      start: 0.021
+      end: 0.535
+deliver_portrait: false
+initial:
+  lark:
+    pickup:
+      pos:
+      - 0
+      - 0
+      - -12.4
+actions:
+- object: pickup
+  world: lark
+  start: 0
+  end: 66
+  pos:
+  - 0
+  - 0
+  - -3.6
+  curve: linear
+- object: pickup
+  world: lark
+  start: 66
+  end: 120
+  pos:
+  - 0
+  - 0
+  - 0
+  curve: brake

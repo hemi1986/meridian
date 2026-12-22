@@ -7,18 +7,26 @@ import moderngl as gl
 import numpy as np
 
 from .bvh import clear_sphere
+from .generators import finishes
 from .generators import hardware as mat
 from .geo import Y, Z, unit
 from .io import PACKAGE, digest, intact, intermediate, log, revision
+from .pacing import gpu_work
 
 
-def shader(name):
+def shader(name, *, medium_shadows=False, channels=0, rain=False):
     parts = []
     for line in (PACKAGE / "shaders" / name).read_text(encoding="utf-8").splitlines():
         if line.startswith("#include "):
             parts.append(shader(line.split('"')[1]))
         else:
             parts.append(line)
+    if rain:
+        parts.insert(1, "#define RAIN")
+    if channels:
+        parts.insert(1, f"#define CIRCUITS {channels}")
+    if medium_shadows:
+        parts.insert(1, "#define MEDIUM_SHADOWS")
     return "\n".join(parts) + "\n"
 
 
@@ -61,8 +69,27 @@ def lights(e):
     )
 
 
-def card_data(panels, pose):
-    """Transform the same world-space luminaire into a receiver's bake space."""
+def bake_cards(panels, rig, receiver):
+    """Do not bake a moving lamp into the scenery it passes.
+
+    A rigid fixture always has the same local transform on its own host.
+    Dynamic attachments on an animated skeleton only enter the camera pass.
+    """
+    for lamp in panels:
+        if lamp.attach is None:
+            yield lamp
+            continue
+        owner = lamp.attach.partition(":")[0]
+        if rig.static[owner] or (receiver == owner and owner not in rig.actors and owner not in rig.plates):
+            yield lamp
+
+
+def card_data(panels, pose, mounts=None, *, levels=None, slots=None):
+    """Transform the position and both edges from the mount into the receiver.
+
+    The basis is made in local space so a roll about the light axis does
+    not disappear when the lamp is attached to a rotating object.
+    """
     records = np.zeros((max(1, len(panels)), 4, 4), np.float32)
     R = pose[:3, :3].T
     for row, s in zip(records, panels):
@@ -70,11 +97,30 @@ def card_data(panels, pose):
         right = unit(np.cross(d, Y if abs(d[1]) < 0.995 else Z))
         up = np.cross(right, d)
         r = math.radians(s.roll)
-        row[0, :3] = R @ (s.pos - pose[:3, 3])
+        origin = np.asarray(s.pos)
+        if s.attach is not None:
+            if mounts is None or s.attach not in mounts:
+                raise ValueError(f"unresolved panel mount {s.attach}")
+            m = mounts[s.attach]
+            origin = m[:3, :3] @ origin + m[:3, 3]
+            right = m[:3, :3] @ right
+            up = m[:3, :3] @ up
+        row[0, :3] = R @ (origin - pose[:3, 3])
         row[0, 3] = s.size[0] * s.size[1] / math.pi
         row[1, :3] = R @ (right * math.cos(r) + up * math.sin(r)) * s.size[0]
         row[2, :3] = R @ (up * math.cos(r) - right * math.sin(r)) * s.size[1]
         row[3, :3] = s.radiance
+        # The bake stores positive circuit slots here. A camera pass has
+        # already applied power and reuses the lane for a signed correction.
+        if slots is None:
+            row[3, 3] = float(s.specular) - 1.0
+        if s.cone_deg:
+            row[1:3, 3] = 1.0 / np.tan(np.deg2rad(s.cone_deg) * 0.5)
+        if s.circuit is not None:
+            if slots is not None:
+                row[3, 3] = slots[s.circuit]
+            if levels is not None:
+                row[3, :3] *= levels[s.circuit]
     return records
 
 
@@ -129,12 +175,17 @@ def accel(mesh, cache, materials=(), ordered=False):
             0.8,
             0.86,
             1.0,  # plate grid, overwritten with each frame
+            0.76,  # folded leaves
+            0.84,  # bark
+            1.0,  # glass discharge tube
         ]
     )
     builtin = kind < 32
+    industrial = kind >= finishes.START
     albedo[builtin] *= coeff[kind[builtin], None]
-    hot = np.isin(kind, [mat.LIGHT, mat.CABIN, mat.HOT, mat.METER])
-    for k in np.unique(kind[~builtin]):
+    albedo[industrial] *= np.asarray(finishes.DIFFUSE)[kind[industrial] - finishes.START, None]
+    hot = np.isin(kind, [mat.LIGHT, mat.CABIN, mat.HOT, mat.METER, mat.NEON, finishes.PRISM])
+    for k in np.unique(kind[~(builtin | industrial)]):
         # A low-resolution color sample at the triangle centroid is sufficient
         # for secondary transport. The primary ray samples the full map.
         idx = kind == k
@@ -168,8 +219,9 @@ def accel(mesh, cache, materials=(), ordered=False):
 class Cutouts:
     """Store material coverage once and address only masked triangles in BVH order."""
 
-    def __init__(self, materials):
+    def __init__(self, materials, circuits=False):
         self.materials = materials
+        self.channels = [] if circuits else None
         self.masks = [(i, m) for i, m in enumerate(materials) if m.masked]
         self.entries = []
         self.indirect = []
@@ -178,6 +230,16 @@ class Cutouts:
     def index(self, mesh, order):
         selected = np.full(len(order), -1, np.int32)
         self.indirect.append(selected)
+        if self.channels is not None:
+            vertex = mesh.f[:, 0]
+            kinds = mesh.v[vertex, 11].astype(np.int32)
+            keep = (kinds != mat.INK) & (kinds != mat.LABEL)
+            # High bits identify the actual light material to mirror.
+            # Low three bits index the optional runtime circuit.
+            tags = kinds[keep][order] << 3
+            if mesh.circuits is not None:
+                tags |= mesh.circuits[vertex[keep][order]]
+            self.channels.append(tags)
         if mesh.auxiliary is None:
             return
         kinds = mesh.v[mesh.f[:, 0], 11].astype(np.int32)
@@ -197,20 +259,28 @@ class Cutouts:
         self.entries.append(out)
 
     def upload(self, ctx):
-        if not self.entries:
+        self.channel_offset = sum(map(len, self.indirect)) if self.channels else 0
+        if not self.entries and not self.channels:
             return []
+        metadata = np.full((128, 4), -1, np.float32)
+        # One optional int per primitive in the same BVH order as the alpha
+        # table. Keeping both here fits the minimum of eight GL 4.3 SSBO slots.
+        addresses = np.concatenate(self.indirect + (self.channels or [])).tobytes()
+        if not self.entries:
+            indices = ctx.buffer(metadata.tobytes() + addresses)
+            indices.bind_to_storage_buffer(6)
+            return [indices]
         layers = len(self.masks)
         n = max([4] + [max(m.model.image_sizes[m.maps["base"]]) for _, m in self.masks if "base" in m.maps])
         n = min(4096, n)
         while n * n * layers > 32 * 1024**2:
             n //= 2
-        metadata = np.full((128, 4), -1, np.float32)
         atlas = ctx.texture_array((n, n, layers), 1, dtype="f1", alignment=1)
         atlas.filter = (gl.LINEAR, gl.LINEAR)
         for k, (i, material) in enumerate(self.masks):
             metadata[i] = [k, material.cutoff, *material.wrap]
             atlas.write(material.coverage(n), viewport=(0, 0, k, n, n, 1), alignment=1)
-        indices = ctx.buffer(metadata.tobytes() + np.concatenate(self.indirect).tobytes())
+        indices = ctx.buffer(metadata.tobytes() + addresses)
         corners = ctx.buffer(np.concatenate(self.entries))
         indices.bind_to_storage_buffer(6)
         corners.bind_to_storage_buffer(7)
@@ -229,7 +299,11 @@ class Transport:
         first = base = 0
         bounds = []
         faces = []
-        cutouts = Cutouts(project.materials)
+        env = project.scene.environment
+        self.channels = {c.id: i for i, c in enumerate(env.circuits, 1)}
+        surface_tags = bool(env.light_slots) or env.reflected_lights
+        cutouts = Cutouts(project.materials, surface_tags)
+        need_order = bool(cutouts.masks) or surface_tags
         for name, mesh in project.draws.items():
             if mesh.key not in self.ranges:
                 if name in project.rig.plates:
@@ -246,11 +320,11 @@ class Transport:
                     self.dynamic[name] = Deformed(
                         project.rig.actors[name], mesh, order, nodes, tris, first, base
                     )
-                elif cutouts.masks:
+                elif need_order:
                     nodes, tris, order = accel(mesh, project.cache, project.materials, ordered=True)
                 else:
                     nodes, tris = accel(mesh, project.cache, project.materials)
-                if cutouts.masks:
+                if need_order:
                     cutouts.index(mesh, order)
                 if first + len(nodes) >= 2**24 or base + len(tris) >= 2**24:
                     raise ValueError("scene is too large for exact float indices, reduce tessellation")
@@ -273,16 +347,23 @@ class Transport:
             b.bind_to_storage_buffer(i)
         self.models.bind_to_storage_buffer(4)
         self.panels = project.scene.environment.panels
-        self.world_cards = card_data(self.panels, np.eye(4))
+        self.moving_lights = any(
+            p.attach and not project.rig.static[p.attach.partition(":")[0]] for p in self.panels
+        )
+        mounts = project.rig.matrices(0) if any(p.attach for p in self.panels) else None
+        self.world_cards = card_data(self.panels, np.eye(4), mounts)
         self.emitters = ctx.buffer(self.world_cards)
         self.emitters.bind_to_storage_buffer(5)
         self.mask_data = cutouts.upload(ctx)
         self.illum = lights(project.scene.environment)
-        self.illum["hasMasks"] = bool(self.mask_data)
+        self.illum["hasMasks"] = bool(cutouts.entries)
+        self.illum["channelOffset"] = cutouts.channel_offset
+        self.illum["reflectedLights"] = env.reflected_lights
         self.illum["cardCount"] = len(self.panels)
         self.key = digest(
             self.illum,
             self.panels,
+            self.channels,
             revision(
                 "light.py",
                 "motion.py",
@@ -295,9 +376,13 @@ class Transport:
         )
         self.lightmaps = {}
 
-    def deform(self, t, vertex_buffers):
+    def deform(self, t, vertex_buffers, *, exposure=None):
         for name, skin in self.dynamic.items():
-            if not skin.update(t):
+            # A decoded plate already contains the source shutter. Rounding
+            # each subframe can mix two discrete images on the edge of a shot.
+            # Only articulated geometry advances during the exposure.
+            clock = exposure if exposure is not None and name in self.project.rig.plates else t
+            if not skin.update(clock):
                 continue
             # The depth prepass, visible surface and both ray buffers see the same geometry.
             vertex_buffers[name].write(skin.v)
@@ -305,7 +390,7 @@ class Transport:
             self.buffers[0].write(skin.nodes, offset=skin.first * 32)
             self.buffers[1].write(skin.triangles, offset=skin.base * 48)
 
-    def update(self, poses, eye=None):
+    def update(self, poses, eye=None, levels=None):
         data = np.zeros((len(self.instances), 24), np.float32)
         for out, (name, local, radius, a, b) in zip(data, self.instances):
             if name in self.dynamic:
@@ -322,13 +407,16 @@ class Transport:
             out[20:23] = center + span
             out[23] = b
         self.models.write(data)
+        if self.moving_lights or (levels and self.panels):
+            self.emitters.write(card_data(self.panels, np.eye(4), poses, levels=levels))
         if eye is not None:
             return clear_sphere(self.bounds, data, eye)
 
     def bake(self, rays=64):
         if rays % 64 or not 64 <= rays <= 4096:
             raise ValueError("GI rays must be a multiple of 64 between 64 and 4096")
-        program = self.ctx.compute_shader(shader("bake.comp"))
+        bands = 1 + len(self.channels)
+        program = self.ctx.compute_shader(shader("bake.comp", channels=bands - 1))
         # Ships move in free space. Approximate their indirect lighting in the
         # final orientation. Per-frame visibility and gloss use exact transforms.
         m = self.project.rig.matrices(self.project.scene.length - 1)
@@ -339,7 +427,9 @@ class Transport:
             key = mesh.key
             pose = m[name] if name != "@world" else np.eye(4)
             R = pose[:3, :3]
-            artifact = digest(self.key, key, pose if self.panels else R, rays)
+            fixed = list(bake_cards(self.panels, self.project.rig, name))
+            emitters = card_data(fixed, pose, m, slots=self.channels)
+            artifact = digest(self.key, key, R, emitters if fixed else None, rays)
             self.bakes[name] = artifact
             if artifact in self.lightmaps:
                 continue
@@ -349,9 +439,10 @@ class Transport:
                 continue
             t0 = time.perf_counter()
             first, end = self.ranges[key]
-            if self.panels:
-                self.emitters.write(card_data(self.panels, pose))
+            if fixed:
+                self.emitters.write(emitters)
             env = self.illum.copy()
+            env["cardCount"] = len(fixed)
             for field in ("sun", "fillDir"):
                 env[field] = R.T @ env[field]
             uniforms(program, **env, first=first, endNode=end, samples=rays)
@@ -362,22 +453,27 @@ class Transport:
             pts[:, 4:7] = mesh.v[:, 3:6]
             receivers = self.ctx.buffer(pts)
             receivers.bind_to_storage_buffer(2)
-            result = self.ctx.buffer(reserve=batch * 16)
+            result = self.ctx.buffer(reserve=batch * 16 * bands)
             result.bind_to_storage_buffer(3)
-            lightmap = np.zeros((count, 4), np.float32)
+            lightmap = np.zeros((count, 4 * bands), np.float32)
             try:
                 for i in range(rays // 64):
                     program["pass"].value = i
                     for start in range(0, count, batch):
                         n = min(batch, count - start)
                         program["start"].value = start
-                        program.run(n)
-                        self.ctx.memory_barrier()
-                        lightmap[start : start + n] += np.frombuffer(result.read(n * 16), "f").reshape(n, 4)
+                        with gpu_work():
+                            program.run(n)
+                            self.ctx.memory_barrier()
+                            lightmap[start : start + n] += np.frombuffer(
+                                result.read(n * 16 * bands), "f"
+                            ).reshape(n, 4 * bands)
             finally:
                 receivers.release()
                 result.release()
             lightmap *= 64 / rays
+            if mesh.circuits is not None:
+                lightmap[:, 7] = mesh.circuits
             if not np.isfinite(lightmap).all():
                 raise ValueError(f"nonfinite irradiance for {name}")
             with intermediate(path) as tmp:

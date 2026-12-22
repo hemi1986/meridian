@@ -8,7 +8,7 @@ from scipy.interpolate import CubicSpline, PchipInterpolator
 
 from .catalog import recipe
 from .geo import RX, RY, RZ, O, Y, Z, unit
-from .spec import Dock, Oscillate, PathMotion, Roll, Spin
+from .spec import Axle, Dock, Oscillate, PathMotion, Roll, Spin
 
 
 def rigid(pos=O, rotation=None):
@@ -58,9 +58,42 @@ class Sample:
         )
 
 
+class BehindLens(ValueError):
+    """This candidate cannot focus on its subject from the selected position."""
+
+
+def focus_distance(focus, t, frames, eye, ahead, distance):
+    def depth(key):
+        if not key:
+            return distance
+        z = float((frames[key][:3, 3] - eye) @ ahead)
+        if z <= 0.01:
+            raise BehindLens(f"{key} focus plane behind or too close to the camera")
+        return z
+
+    if focus.window:
+        w = focus.window
+        blend = ramp((t - w.start) / (w.end - w.start))
+    else:
+        blend = ramp(t) if focus.source else 1.0
+    if blend == 1:
+        return depth(focus.target)
+    if blend == 0:
+        return depth(focus.source)
+    # A thin lens varies circle of confusion linearly with reciprocal distance.
+    return 1.0 / ((1.0 - blend) / depth(focus.source) + blend / depth(focus.target))
+
+
 class Lens:
-    def __init__(self, camera):
+    def __init__(self, camera, rig=None, shot=None):
         self.data = camera
+        self.mount = None
+        if camera.lock_eye_at is not None:
+            if rig is None or shot is None:
+                raise ValueError("a locked base needs a rig and a shot")
+            start, stop = rig.spans[shot]
+            frame = start + (stop - start - 1) * camera.lock_eye_at
+            self.mount = rig.matrices(frame)[camera.eye_on]
         self.curve = CubicSpline(
             [k.t for k in camera.keys],
             [[*k.eye, *k.aim, k.fov, k.roll, k.ev, k.focus_m or 0] for k in camera.keys],
@@ -68,8 +101,13 @@ class Lens:
         )
 
     def sample(self, t, shot, frame, frames):
+        phase = t
+        if self.data.window:
+            w = self.data.window
+            t = ramp((t - w.start) / (w.end - w.start))
         p = self.curve(max(0.0, min(t, 1.0)))
-        eye = apply(frames[self.data.eye_on], p[:3]) if self.data.eye_on else p[:3]
+        mount = self.mount if self.mount is not None else frames.get(self.data.eye_on)
+        eye = apply(mount, p[:3]) if mount is not None else p[:3]
         aim = apply(frames[self.data.aim_on], p[3:6]) if self.data.aim_on else p[3:6]
         d = aim - eye
         if np.linalg.norm(d) < 0.01:
@@ -81,6 +119,9 @@ class Lens:
         right = unit(np.cross(ahead, Y if abs(ahead[1]) < 0.99999 else -Z))
         up = np.cross(right, ahead)
         rows = RZ(-radians(p[7])) @ np.array([right, up, -ahead])
+        sharp = float(p[9]) if p[9] > 0.01 else float(np.linalg.norm(d))
+        if self.data.focus:
+            sharp = focus_distance(self.data.focus, phase, frames, eye, ahead, sharp)
         return Sample(
             shot,
             float(frame),
@@ -92,7 +133,7 @@ class Lens:
             float(p[6]),
             float(p[8]),
             self.data.iris_mm * 0.0005,
-            float(p[9]) if p[9] > 0.01 else float(np.linalg.norm(d)),
+            sharp,
         )
 
 
@@ -138,6 +179,31 @@ class Approach:
         return rigid([x, y, state["gap_m"]], RZ(c) @ RY(b) @ RX(a))
 
 
+class TimedPath:
+    """Closed-form curves per segment, evaluated at fractional shutter time."""
+
+    def __init__(self, keys):
+        self.x = np.array([k.frame for k in keys])
+        self.poses = np.array([[*k.pos, *k.rot] for k in keys])
+        self.shapes = [k.curve for k in keys]
+        self.default = PchipInterpolator(self.x, self.poses)
+
+    def __call__(self, t):
+        i = min(len(self.x) - 1, max(1, int(self.x.searchsorted(t))))
+        shape = self.shapes[i]
+        if shape == "pchip":
+            return self.default(t)
+        a = self.x[i - 1]
+        f = (t - a) / (self.x[i] - a)
+        if shape == "brake":
+            f = f * (2 - f)
+        elif shape == "launch":
+            f *= f
+        elif shape == "ease":
+            f = ramp(f)
+        return self.poses[i - 1] * (1.0 - f) + self.poses[i] * f
+
+
 def joint(drive, t, fps):
     if isinstance(drive, Approach):
         return drive.at(t)
@@ -147,7 +213,7 @@ def joint(drive, t, fps):
         return rigid(O, dict(x=RX, y=RY, z=RZ)[drive.axis](radians(drive.amplitude) * b))
     if isinstance(drive, Spin):
         return rigid(O, dict(x=RX, y=RY, z=RZ)[drive.axis](radians(drive.degrees_sec * t / fps)))
-    if isinstance(drive, PchipInterpolator):
+    if isinstance(drive, (PchipInterpolator, TimedPath)):
         p = drive(min(max(t, drive.x[0]), drive.x[-1]))
         a, b, c = np.radians(p[3:])
         return rigid(p[:3], RZ(c) @ RY(b) @ RX(a))
@@ -189,6 +255,13 @@ class Rig:
             self.anchors[o.id] = {o.id + ":" + k: pose(p) for k, p in item.anchors(config).items()}
             self.order.append(o)
             self.base[o.id] = pose(o)
+            if item.family == "prop":
+                from .forge import Prop
+
+                if not models or not isinstance(models.get(config.source), Prop):
+                    raise ValueError(f"{o.id}: expected a registered .mprop reference")
+                sockets = models[config.source].info.anchors
+                self.anchors[o.id] = {o.id + ":" + key: pose(a) for key, a in sockets.items()}
             if item.family in ("glb", "actor", "plate"):
                 from .glb import Model
                 from .plate import Plate, Playback
@@ -237,6 +310,17 @@ class Rig:
                 self.drives[o.id] = Spin(
                     type="spin", axis="z", degrees_sec=np.degrees(o.motion.speed_m_s / config.pack)
                 )
+            elif isinstance(o.motion, Axle):
+                if not parent or not isinstance(self.ids[parent].motion, PathMotion):
+                    raise ValueError(f"{o.id}: an axle requires a parent with path motion")
+                mount = self.anchors[parent].get(o.attach, np.eye(4)) @ self.base[o.id]
+                if not np.allclose(mount[:3, :3], np.eye(3)) or any(
+                    any((*k.pos[:2], *k.rot)) for k in self.ids[parent].motion.keys
+                ):
+                    raise ValueError(f"{o.id}: align axle with parent axes and move parent along Z only")
+                self.drives[o.id] = o.motion
+            elif isinstance(o.motion, PathMotion) and any(k.curve != "pchip" for k in o.motion.keys):
+                self.drives[o.id] = TimedPath(o.motion.keys)
             elif isinstance(o.motion, PathMotion):
                 self.drives[o.id] = PchipInterpolator(
                     [k.frame for k in o.motion.keys], [[*k.pos, *k.rot] for k in o.motion.keys]
@@ -249,28 +333,48 @@ class Rig:
         self.lenses = {}
         self.spans = {}
         anchors = set(self.ids).union(*(a.keys() for a in self.anchors.values()))
+        leak = scene.environment.runoff
+        if leak and (leak.source not in anchors or not self.static[leak.source.partition(":")[0]]):
+            raise ValueError(f"{leak.source}: runoff requires a fixed outlet or anchor")
         self.panes = []
+        for obj in self.order:
+            item = recipe(obj.asset)
+            if item.glazing:
+                for pane in item.glazing(item.schema.model_validate(obj.params), obj.id):
+                    self.panes.append((pane, pose(pane)))
+                    if len(self.panes) > 512:
+                        raise ValueError("use at most 512 built-in glass panes per set")
         for pane in scene.environment.panes:
             if pane.attach and pane.attach not in anchors:
                 raise ValueError(f"unknown pane mount {pane.attach}")
             self.panes.append((pane, pose(pane)))
-        start = 0
-        for s in scene.shots:
-            for portrait, cam in [(False, s.camera), (True, s.portrait)]:
-                if cam is None:
-                    continue
-                for a in [cam.eye_on, cam.aim_on, s.subject]:
-                    if a and a not in anchors:
-                        raise ValueError(f"{s.id} unknown camera reference {a}")
-                self.lenses[s.id, portrait] = Lens(cam)
-            self.spans[s.id] = (start, start + s.frames)
-            start += s.frames
+        for panel in scene.environment.panels:
+            if panel.attach and panel.attach not in anchors:
+                raise ValueError(f"unknown panel mount {panel.attach}")
+        if rain := scene.environment.rain:
+            for wheel in rain.wakes:
+                if wheel.attach not in anchors:
+                    raise ValueError(f"unknown spray mount {wheel.attach}")
         self.shoes = [
             (o.id, j, f"{o.id}#latch-{j}")
             for o in self.order
             if recipe(o.asset).family == "dock"
             for j in range(8)
         ]
+        start = 0
+        for s in scene.shots:
+            self.spans[s.id] = (start, start + s.frames)
+            for portrait, cam in [(False, s.camera), (True, s.portrait)]:
+                if cam is None:
+                    continue
+                references = [cam.eye_on, cam.aim_on, s.subject]
+                if cam.focus:
+                    references.extend((cam.focus.source, cam.focus.target))
+                for a in references:
+                    if a and a not in anchors:
+                        raise ValueError(f"{s.id} unknown camera reference {a}")
+                self.lenses[s.id, portrait] = Lens(cam, self, s.id)
+            start += s.frames
         self.fx = None
         if scene.effects:
             from .effects import Particles
@@ -279,8 +383,16 @@ class Rig:
 
     def matrices(self, t):
         m = {}
+        distance = {}
         for o in self.order:
-            tr = self.base[o.id] @ joint(self.drives[o.id], t, self.scene.fps)
+            drive = self.drives[o.id]
+            if isinstance(drive, Axle):
+                motion = rigid(O, RX(distance[o.attach.partition(":")[0]] / drive.radius))
+            else:
+                motion = joint(drive, t, self.scene.fps)
+                if isinstance(o.motion, PathMotion):
+                    distance[o.id] = motion[2, 3]
+            tr = self.base[o.id] @ motion
             if o.attach:
                 tr = m[o.attach] @ tr
             m[o.id] = tr
@@ -317,7 +429,7 @@ class Rig:
     def inspect(self, frame, portrait=False):
         mats = self.matrices(frame)
         cam = self.camera(frame, portrait, matrices=mats)
-        return dict(
+        result = dict(
             camera=vars(cam),
             objects={k: v for k, v in mats.items() if "#" not in k},
             docking={k: d.state(frame) for k, d in self.berths.items()},
@@ -325,3 +437,12 @@ class Rig:
             plates={k: p.state(frame) for k, p in self.plates.items()},
             effects=self.fx.inspect(frame) if self.fx else {},
         )
+        if self.scene.environment.runoff:
+            from .runoff import Runoff
+
+            f = Runoff.from_rig(self)
+            f.seek(round(f.time(frame / self.scene.fps)))
+            result["runoff"] = dict(
+                source_m=f.source, drain_m=f.drain, flight_s=f.flight, cell_m=f.dx, **f.balance()
+            )
+        return result

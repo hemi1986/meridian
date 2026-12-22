@@ -1,5 +1,19 @@
 # Eingaben und Schnittstellen
 
+## Vom Auftrag zum Dreh
+
+- `brief` übernimmt ein [zeitlich gegliedertes Markdown-Storyboard](LastStop.md) und prüft lokale Standbilder. `schema credit` bezieht sich auf einen Bildnachweis. Die ganze Eingabedatei ordnet diese Nachweise den Dateinamen zu. `schema brief` beschreibt `brief.json`. Der Dreh kann das Dokument mit `brief: brief.json` an den ursprünglichen Auftrag binden.
+- `blockout` liest `brief.json` und die [Bildmarken](Rohbau.md) nach `schema blockout`. Der Bericht hält Höhenbezug, Kontrollfehler und Überschneidungen getrennt fest. Bei erfolgreicher Prüfung erhältst du zusätzlich `board.yaml` und `venue.yaml` für einen eigenen Probedreh.
+- `tour` übergibt das starre Set als [lokale WebGL-Probe](Setbesuch.md). `reframe` übernimmt eine Kamera mit `keys` oder ein Paar fester Blicke und gibt eine separate, aufgelöste Szenenkopie aus. Die Bildnummern beziehen sich auf das einzelne Set.
+- `camera-fit` liest ein aufgelöstes Set und eine [Messung](Kameraprobe.md) nach `schema camera-fit`. Bei erfolgreicher Prüfung liefert `camera` die Kameraschlüssel, gegebenenfalls `framing` den Ausschnitt für ein Storyboard.
+- `schema stage` beschreibt den Schnitt, `schema venue` die Räume, Ablagen und zugehörigen Objekte. Details zu Anfangszustand, Bewegungen und Anschlüssen stehen im [Szenenbau](Szenenbau.md). `schema scene` gilt für das aufgelöste Set.
+- `study` und `ref-add` erkennen starre [Requisiten](Requisiten.md) als `mesh`. `library.prop@1` nimmt den Schlüssel als `params.source`. `freeze --props` gibt in `packed` die Anzahl der umgewandelten Objekte und in `kept` die noch benötigten Rezepte zurück.
+- `schema proof` beschreibt einen [Prüfauftrag](Abnahme.md). `proof --phase motion` prüft Bewegungen und Schaltzeiten, `guides` ergänzt die Masken, `stills` wertet ausgewählte beleuchtete Bilder aus. `stage` liefert zusätzlich einen optionalen Vorschlag in `checklist.yaml`. Die Zusammenfassung `stage.json.checklist` gibt Zahl, Arten und ausgelassene Vorschläge an. Bei `draft: true` und bei einem Teiltest ist `verified` falsch. `passage` prüft den Kontakt starrer Dreiecksflächen entlang einer Fahrt oder in einzelnen Lagen. `pose` vergleicht den lokalen Versatz. `response` prüft drei benachbarte Belichtungen eines schnellen Wechsels. Eine `reflection` benötigt eine Quellmaske und einen ebenen Empfänger. Für die Gesamtabnahme gelten `ok`, `verified`, `pending` und `failed` gemeinsam. Die Auswertung des gelieferten Videos verwendet die SDR-Fassung.
+
+## Musik und Referenzdaten
+
+[Musik und Regie](Nordkai.md) beschreibt `rhythm`, `cues` und das Score-Schema. Die Rückgabe `ok: true` bei `rhythm` bezieht sich auf die Analyse. Erst `detected: true` enthält einen Rastervorschlag. [Das Referenzpaket](Referenzpaket.md) dokumentiert `proxy`, `guides`, `anchors`, `probe` und `compare`. `--edit` liest die Uhr eines ganzen Schnitts. Einheiten, Formate und Gültigkeitsmasken gehören zum Vertrag.
+
 ## CLI
 
 `studio.cmd` leitet die Argumente an `studio.py` weiter. Relative CLI-Pfade beziehen sich auf das Arbeitsverzeichnis des Aufrufers. Medienpfade in einem Projekt beziehen sich auf dessen Projektordner. Die Eingabe kann eine Projektmappe mit `studio/scene.yaml`, eine eigenständige YAML-Datei oder eine JSON-Datei sein. Mit `--json` erscheint eine kompakte JSON-Antwort auf stdout. Fortschrittsmeldungen erscheinen auf stderr.
@@ -14,7 +28,16 @@
 ```powershell
 .\studio.cmd --help
 .\studio.cmd run --help
+.\studio.cmd schema brief --json
+.\studio.cmd schema credit --json
+.\studio.cmd schema blockout --json
+.\studio.cmd schema camera-fit --json
+.\studio.cmd schema stage --json
+.\studio.cmd schema venue --json
+.\studio.cmd schema proof --json
 .\studio.cmd schema story --json
+.\studio.cmd schema score --json
+.\studio.cmd schema compare --json
 .\studio.cmd schema scene --json
 .\studio.cmd schema assembly --json
 .\studio.cmd schema prefabs --json

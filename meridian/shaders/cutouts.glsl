@@ -1,6 +1,8 @@
 // Binary glTF coverage. The prepass, colour pass and secondary rays all
 // evaluate the same UV interpolation, texture, vertex alpha and cutoff.
 uniform bool hasMasks;
+// glTF layers occupy exactly 32..159. Higher IDs are procedural finishes.
+bool imported(int material){return material>=32 && material<160;}
 layout(binding=15) uniform sampler2DArray maskAtlas;
 layout(std430,binding=6) readonly buffer Cutouts {
     vec4 maskSpec[128]; // texture layer, threshold and two addressing modes

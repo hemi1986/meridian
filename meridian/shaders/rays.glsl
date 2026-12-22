@@ -62,3 +62,11 @@ int traceMesh(int at,int size,vec3 o,vec3 rd,bool anyHit,inout float best) {
 
 vec3 faceNormal(Primitive face) {return normalize(cross(face.e.xyz,face.f.xyz));}
 vec3 coating(Primitive face) {return vec3(face.a.w,face.e.w,face.f.w);}
+uniform int channelOffset;
+uniform vec4 powerLevels;
+int surfaceTag(int j){return channelOffset>0?maskedTriangles[channelOffset+j]:0;}
+int circuitOf(int j){return surfaceTag(j)&7;}
+float lampGain(int j){
+    int slot=circuitOf(j);
+    return slot==0?1.:powerLevels[slot-1];
+}

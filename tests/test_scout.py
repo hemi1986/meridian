@@ -46,6 +46,39 @@ class Search(unittest.TestCase):
         self.assertEqual(other.scene.shots[1], self.p.scene.shots[1])
         self.assertTrue(spatial(other, portrait=True)["ok"])
 
+    def test_low_angle_keeps_pitch_during_search(self):
+        opts = dict(shot="shot-001", subject="housing", include=["hand", "glow"], pitch=8.0, yaw=-24.0)
+        paths = scout(self.p, **opts, pitch_arc=0)
+        self.assertTrue(paths["ok"])
+        for variant in ("landscape", "portrait"):
+            self.assertEqual({p["auto"]["pitch"] for p in paths[variant]["ranked"]}, {8.0})
+        with self.assertRaisesRegex(ValueError, "vertical search arc"):
+            scout(self.p, **opts, pitch_arc=-1)
+
+    def test_recheck_small_sign_without_defeating_a_real_cover(self):
+        # The 17 × 31 grid sees only the centre of this plate.
+        self.note["objects"] = [
+            dict(id="housing", asset="kit.solid@1", params=dict(size=[0.118, 0.064, 0.012]))
+        ]
+        self.note["shots"] = [
+            dict(
+                id="check",
+                frames=3,
+                note="small plate",
+                camera=dict(keys=[dict(t=t, eye=[0, 0, 2.4], aim=[0, 0, 0], fov=41) for t in (0, 1)]),
+            )
+        ]
+        opts = dict(mode="hold", yaw=0, pitch=0, arc=0, pitch_arc=0, radius=0.62, fov=41)
+        write_yaml(self.spec, self.note)
+        result = scout(Project(self.root), "check", "housing", **opts)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["portrait"]["ranked"][0]["refined_frames"], 3)
+        self.note["objects"].append(
+            dict(id="cover", asset="kit.solid@1", pos=[0, 0, 0.62], params=dict(size=[0.4, 0.4, 0.04]))
+        )
+        write_yaml(self.spec, self.note)
+        self.assertFalse(scout(Project(self.root), "check", "housing", **opts)["ok"])
+
     def test_occlusion_and_invalid_input(self):
         with self.assertRaises(ValueError):
             scout(self.p, "unknown", "housing")

@@ -16,13 +16,23 @@ Entwirf eine zusammenhängende Welt im Studio-Stamm. Nutze `docs/Ablauf.md`, `do
 - Gib jedem wiederkehrenden Objekt eine stabile ID. Nutze `attach: eltern-ID:anker`, lokale `pos` und `rot` statt kopierter Weltkoordinaten. Frage die vorhandenen Anker mit `describe` ab. Fixiere einen Objekt-Seed, wenn Varianten beim Umbenennen erhalten bleiben müssen. Ein Objekt mit beweglichem Vorfahren bleibt beweglich.
 - Mache den Objektzustand über Schnittgrenzen hinweg eindeutig. Bei einem wiederverwendeten Set wechselt die Kamera. Für einen echten Ortswechsel eignen sich getrennte Projekte und einzelne Clips.
 
+Für einen ersten [Rohbau aus Bildmarken](../../../docs/Rohbau.md) nutze `schema blockout`. Nimm bei verdeckten Füßen eine begründete Ebene oder eine Senkrechte an. Prüfe `plane_m_per_px` und `overlaps`, dann gehe durch `Blockout.html`. Ersetze die einfachen Körper aus der Probeszene unter Erhalt der belegten Maße und der freien Wege. Prüfe alle neu erschlossenen Ansichten.
+
 ## Viele Bauteile platzieren
 
 Lies `docs/Baugruppen.md` und `fixtures/console.yaml` für wiederverwendbare Teile. Nutze `schema assembly` für die Angaben einer Szene und `schema prefabs` für eine Bibliothek im Projekt. Ein Objekt mit eigener Bedeutung bekommt einen Namen und eigene Anschlusskoordinaten. Wiederholte Untergruppen wie Sitzreihen, Fensterrahmen oder Verschraubungen brauchen einen lokalen Ursprung und feste IDs je Teil. `grid` und `ring` nutzen die XY-Ebene, `scatter` die XZ-Ebene. Lege für Streuung einen Radius um das gesamte Teil und gesperrte Rechtecke an. Prüfe Kontakt und Durchdringungen zwischen Gruppen im Bild.
 
 Erhalte die IDs der Anordnungen über alle Schnitte. Ziele bei Nahaufnahmen auf den sichtbaren Teil wie `plugs-004-base`. `compile` gibt die aufgelösten Namen aus. `freeze` schreibt einen getrennten, unabhängigen Stand. Belasse die editierbaren Baugruppen und ihre Bibliothek im Quellprojekt.
 
+## Auf Möbeln und in Regalen
+
+Verwende `surfaces` im `venue` für eine horizontale Fläche an einem Objekt oder Anker. Arbeite lokal in Metern. `origin` liegt in der Mitte der tragenden Oberseite, `size` ist Breite und Tiefe, `height` die freie Höhe bis zum nächsten Fach. Plane `gap` und `keep_clear` für Kanten, Aufsteller und Träger. Wähle `zone` und `count` je Artikelgruppe. Ein fester Seed erhält die Anordnung. `fixtures/laststop/lark.yaml` zeigt drei Regalfächer und eine Arbeitsplatte.
+
+Prüfe in `stage.json` unter `sets.<Name>.surfaces` die erzeugten IDs und tatsächlichen Grenzen. Bei fehlendem Kontakt kontrolliere zuerst die normale Richtung des Ankers und die Höhe des Bodens. Bei Platzmangel prüfe Hindernisse, Aufstellfläche und Anzahl. Die Stützproben und die Prüfung auf Überschneidungen bleiben Näherungen. Schau auch durch die Rückseite und in den Spiegel. Aufgedruckte Etiketten, seitliche Fugen und Böden sollen aus der jeweiligen Kamera räumlich stimmen.
+
 ## Bau und Abnahme
+
+Eine [3D-Probe](../../../docs/Setbesuch.md) lässt dich den Gegenblick frei untersuchen. `tour` erzeugt HTML mit allen starren Dreiecken. Verwende die Kamera und Messfunktion als räumliche Kontrolle. Licht, Wetter und Oberflächen prüfst du separat im Filmrenderer.
 
 ```powershell
 .\studio.cmd catalog --json

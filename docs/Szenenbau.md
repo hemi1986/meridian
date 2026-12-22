@@ -4,6 +4,46 @@
 
 Ein Agent trifft die gestalterischen Entscheidungen und beschreibt Handlung und Drehort in YAML. Meridian vermisst die fertigen Bauteile, verteilt sie auf der Grundfläche, berechnet Bewegungen, sucht Kameras und prüft die Einstellungen. Das funktioniert lokal und ohne Bildmodell.
 
+## Mit Storyboard und Fotos beginnen
+
+[Last Stop](LastStop.md) zeigt den vollständigen Einstieg mit `brief`, einem zweispaltigen Storyboard und zugeordneten Studien. Die Dateien in `fixtures/laststop` enthalten einen fertig modellierten Schauplatz und eine eigenständige Folge. Der einfache Arbeitsablauf für andere Projekte ist
+
+1. Plane die Maße und Blickachsen anhand der Quellen. Bestimme, welche Formen aus der Nähe und welche von hinten funktionieren müssen. Halte die Bezüge je Objekt und Einstellung in `refs` fest.
+2. Baue Gelände, Träger und wichtige Objekte. Unter `surfaces` kannst du [Arbeitsplatten und Regale](Requisiten.md) mit einzeln adressierbaren Teilen bestücken. Das Einpassen erfolgt im lokalen Koordinatensystem des Trägers.
+3. Definiere die dauerhafte Grundstellung im Set. Verwende im Board `initial` für die erste Einstellung und `actions` mit `world` für Bewegungen über Schnitte hinweg. Zielwerte sind Versätze zur Grundstellung. Der [Pickup](../fixtures/laststop/board.yaml) beginnt bei `pos: [0, 0, -12.4]`. Seine Bremsung verläuft von Filmbild 66 bis 120 mit `curve: brake` in die Nullstellung. Bei Bild 72 wechselt die Kamera. Im ganzen Intervall muss dasselbe Set aktiv sein. Die Bewegungen eines Objekts dürfen sich nicht überlagern. Im einzelnen Shot bleiben `actions` ohne `world` relativ zum Shotanfang.
+4. Eine Schaltgruppe steht in `environment.circuits`. Der erste Pegel heißt `initial`. Die Liste `switches` am Shot verwendet die Felder `circuit`, `frame`, `level` und optional `curve`. Der Frame ist nullbasiert und lokal zum Shot. Bei `step` gilt der Pegel für die ganze Belichtung des genannten Bilds. `linear` interpoliert bis zum genannten Zielzeitpunkt. Für ein bereits aufgelöstes Set oder eine freie Szene sind `keys` direkt am Stromkreis möglich.
+5. Lege vor dem großen Render einen [Prüfplan](Abnahme.md) an. Schaltzeiten und Endstellungen lassen sich bereits ohne Filmbilder prüfen. Vergleiche danach Licht, Reflex und eine unveränderte Kontrollfläche getrennt.
+
+Eine Folgeszene kann mit `--match vorher/stage.json --carry` die Endstellungen und Pegel des Vorgängers übernehmen. `requires` und `requires_lights` prüfen den gewünschten Start. Das [Kassenfenster](../fixtures/laststop/return.yaml) fordert den angehaltenen Wagen und den stromlosen Schriftzug ausdrücklich an. Mit `rain_after: {lark: 0}` läuft dort der Regen über die Produktionsgrenze weiter.
+
+## Details im Wasserwerk
+
+Für neue Aufnahmen verwendet das Beispiel die zweite Fassung von Halle, Pumpen, Handrädern, Zeigern, Schaltern, Lampen und Kisten. `hall: {}` und die früheren `@1`-Bauteile bleiben verfügbar. Bei einer laufenden Folge behalte die Versionen aus dem bisherigen Set bei. Eine neue Geometrie kann die automatische Platzierung und die berechneten Kamerabahnen verändern.
+
+| Bauteil | Einbau |
+| --- | --- |
+| `room.works@2` | Setze `hall: {asset: room.works@2}` zusammen mit `floor`. Die Rinne verläuft über die X-Achse bei Z = 0. Die Markierungen liegen bei X = ±0,783 m. |
+| `works.pump@2` | Stelle die Maschine auf Y = 0. Befestige `works.wheel@2` an `shaft`, `works.pointer@2` an `dial` und den Dampf an `vent`. Der Druckzeiger und das Rad drehen lokal um Z. |
+| `works.cabinet@1` | Die Tür zeigt nach +Z. Setze `works.fascia@1` mit der halben Plattendicke vor `face`. Montiere `works.selector@2` und `works.pilot@2` an der Vorderseite der Platte. Der Griff `works.lever@2` sitzt auf `spindle`. Der Funkenursprung ist `contact`. |
+| `works.case@2` | Der Boden der Kufen liegt bei Y = 0. Die Anker heißen `grip` und `top`. |
+
+Die Glasscheibe des Manometers ist ein eigenes optisches Element. Gib die tatsächliche Objekt-ID in `attach` an. Bei der Pumpe `intake` zeigt beispielsweise `intake:dial` auf die Mitte der Skala. Ergänze im bestehenden `environment` den folgenden Eintrag.
+
+```yaml
+panes:
+  - attach: 'intake:dial'
+    pos: [0, 0, 0.0128]
+    size: [0.225, 0.225]
+    corner: 0.1125
+    reflectance: 0.046
+    roughness: 0.043
+    residue: 0.54
+```
+
+In [pump-hall.yaml](../fixtures/pump-hall.yaml) sitzen zwei weitere Scheiben hinter den Fensterprofilen. `wired: [30, 4]` beschreibt 30 Felder nebeneinander und vier übereinander. Bei anderer Raumgröße nutze für jede Längsseite die Tiefe D als Scheibenbreite, H − 2,09 m als Scheibenhöhe und (H + 0,89 m) / 2 als Y-Mitte. X liegt bei ±(Breite / 2 + 0,505 m). Drehe die Flächen um jeweils 90 Grad nach innen. Die Zahl der Spalten ergibt sich aus sechs Feldern pro Abschnitt, mit `max(3, round(D / 2.8))` Abschnitten.
+
+Für einen direkten Vorher-Nachher-Vergleich dupliziere die aufgelöste `studio/scene.yaml`. Wechsle dort die Bauteile und das zugehörige Glas. Behalte Kamera, Posen, Beleuchtung, Effekte, Seeds und Renderprofil bei. Prüfe den Neubau separat mit `stage`. So kannst du die neue automatische Kamerawahl unabhängig vom Bildvergleich beurteilen.
+
 ## Erstes Projekt ohne GPU
 
 Im eingerichteten Studio-Stamm in PowerShell ausführen. Die Ausgabeordner müssen neu sein. Unter Linux ersetzt `python studio.py` den Aufruf von `.\studio.cmd`.
@@ -38,6 +78,7 @@ Die Zeichnung zeigt vereinfachte Kanten der angegebenen Motive, auch die verdeck
 | [waterworks.yaml](../fixtures/studio/prefabs/waterworks.yaml) | Zusammengehörige Bauteile, hier Körper, Rad und Zeiger oder Schaltfeld und Schalter |
 | [pump-return.yaml](../fixtures/pump-return.yaml) | Zweite Folge mit zwei geforderten Anschlusswerten |
 | [pump-fault.yaml](../fixtures/pump-fault.yaml) | Unabhängige Variante im Leitstand mit Funken und Rauch |
+| [pump-water.yaml](../fixtures/pump-water.yaml) | Drei Ansichten desselben Wasserlaufs vom Hahn bis zum Nachlaufen am Rost |
 | `stage.json` im Ziel | Zuordnung von Filmzeit, lokaler Zeit, Objekt-IDs, Abmessungen, Messwerten, Einstellungen und Anschlüssen |
 | `sets/<name>/studio/scene.yaml` | Vollständiges Set mit absoluter lokaler Zeit, beiden Kameras und sämtlichen Parametern |
 | `sets/<name>/coverage.json` und `takes.yaml` | Kandidaten, Entscheidungen und gewählte Fahrten |
@@ -100,6 +141,8 @@ Rufe `.\studio.cmd stage PFAD\film.yaml --out .work\lager --json` auf. Nutze fü
 - Die bewegten Hüllen der automatisch platzierten Gruppen dürfen einander sowie `keep_clear` und die Raumgrenzen nicht verletzen. Der Test verwendet konservative Boxen bei ganzen Bildern. Bei Türen und Auszügen genug Platz zum Öffnen vorsehen. Reserviere die Standflächen von manuellen `objects`, `assembly` und festen baulichen Hindernissen gesondert mit `keep_clear`. Das Verfahren prüft keine Kollisionen innerhalb einer Baugruppe.
 - `actions` setzen einen lokalen Versatz relativ zur modellierten Grundstellung. `start` und `end` sind Bilder der Einstellung, das Ziel gilt auf `end`. Ein Wert von 112 Grad gefolgt von 0 dreht zur Grundstellung zurück. Ziele halten bis zum nächsten Einsatz. Steuere für `place` ein montiertes Kind. Verwende pro Objekt entweder die Bewegung des Sets oder einen Auftrag im Storyboard.
 - `effects` starten [Dampf, Rauch, Staub und Funken](Partikel.md). Der Ausstoß endet vor `stop`. Teilchen klingen danach aus.
+- `environment.runoff`, `boot_trails` und `haze` gehören zum [gesamten Set](Wasserwerk.md). Ein neuer Schnitt innerhalb desselben Sets unterbricht das Fließen nicht.
+- `pitch_arc` legt fest, welche Abweichung vom gewünschten Höhenwinkel die Kamerasuche oben und unten testet. Der Standard ist 17°. Mit `pitch_arc: 0` bleibt ein bodennaher Blick erhalten. Mit `arc: 0` zusätzlich bleibt auch die Blickrichtung in der Horizontalen fest. Beim Einzelaufruf von `scout` heißt der Schalter `--pitch-arc`.
 
 ## Reale und extern erzeugte Referenzen
 
@@ -139,6 +182,10 @@ Die aufgelösten Projektordner enthalten Kopien der verwendeten lokalen Referenz
 In RESTDRUCK sind die ersten beiden Einstellungen der Halle die Filmbilder 0 bis 119. Der Leitstand belegt 120 bis 167. Das nächste Bild der Halle ist Filmbild 168 und lokal Bild 120. `film` und `local` in `stage.json` enthalten jeweils Anfang und exklusive Endgrenze. `cut_id` entspricht der späteren Schnitt-ID. Jede Welt hat eine eigene Uhr. Für mehrere Kameras auf dieselbe gleichzeitig weiterlaufende Handlung verwende ein gemeinsames Set.
 
 `--match vorher/stage.json` vergleicht wiederkehrende Setnamen, Geometrie, Aufbau, Boden, Licht und Seed. Zusätzliche Orte sind erlaubt. Stimmen die Daten nicht überein, schlägt der Auftrag fehl. `--carry` übernimmt zusätzlich die letzte Pose der gesteuerten `actions` aus `state_out`. Mit `requires` lassen sich benötigte Anfangswerte festschreiben. Ausströmende Partikel, laufende Videos, Skelettclips und freie Bewegungsfunktionen starten mit der neuen Weltzeit. Der Vergleich gilt für denselben Generatorstand.
+
+Für einen Wetteranschluss gib auf Boardebene `rain_after` an. Jeder Schlüssel bezeichnet ein wiederkehrendes Set. Der Wert ist die Pause in Sekunden nach dessen letztem Zeitintervall. So setzt `rain_after: {deck: 0.25}` den Regen eine Viertelsekunde später fort. Der Wert null schließt direkt an. Voraussetzung sind `--match`, `--carry` und ein früherer Plan mit `rain_out_s` für dieses Set. Das Studio bricht bei fehlender Zeitangabe im vorherigen Plan ab. Fehlt der Auftrag `rain_after` im neuen Board, beginnt der Regen wie gewohnt bei `environment.rain.offset_s`, standardmäßig null.
+
+Prüfe in `stage.json` pro Set `rain_in_s` und `rain_out_s`. Der erste Wert entspricht dem Beginn des ersten lokalen Bildes. Der zweite bezeichnet die nächste Bildgrenze nach dem letzten Intervall. Weitergerechnet wird in Sekunden, auch wenn sich die Bildrate ändert. Bei einem Zwischenschnitt zu einem anderen Set pausiert die lokale Zeit. Siehe [Regen](Renderer.md#nacht-bewegungslicht-und-regen) für den Umfang des Anschlusses.
 
 `front_deg` begrenzt den Winkel zur lokalen +Z-Richtung des Ziels. `must_see` verlangt eine freie Sichtlinie zu benannten **Oberflächenpunkten** in jedem ganzen Bild. `safe_margin` legt den Mindestabstand zum Rand als Anteil der jeweiligen Bildachse fest. `min_transmission` legt fest, wie viel Licht geschätzt durch die Teilchen zum Prüfpunkt gelangen muss. Standard sind 2,5 Prozent Abstand und 55 Prozent Durchlässigkeit. Der schlechteste Wert pro Anker und Format steht unter `shots[].lenses.<format>.landmarks`. Bei gegebener Grundfläche muss die Kamera standardmäßig in deren Raum bleiben. `camera_inside: false` hebt diese zusätzliche Grenze auf.
 

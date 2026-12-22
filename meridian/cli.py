@@ -33,8 +33,10 @@ PROJECTS = {
     "references": "Verify local inputs and list study-only links. Never fetch a URL.",
     "ref-add": "Copy a local reference into the project. Return the typed role entry.",
     "compile": "Generate and cache geometry, an expanded scene, hashes and bounds.",
-    "inspect": "Sample transforms, lens and docking states at an absolute frame.",
+    "inspect": "Sample transforms, lens, docking and optional material picks at an absolute frame.",
     "coverage": "Choose a sequence of camera pairs from staged geometry and shot intentions.",
+    "reframe": "Apply saved camera keys to a shot in a separate, resolved set snapshot.",
+    "tour": "Export a self-contained offline 3D rehearsal of a rigid set, its lights and camera keys.",
     "scout": "Search collision-tested landscape and portrait camera moves using mesh visibility.",
     "bake": "Compute indirect light and ambient occlusion.",
     "check": "Test cameras and port mechanics for every frame.",
@@ -43,6 +45,8 @@ PROJECTS = {
     "publish": "Stage verified clips and provenance locally for CoreSlopper.",
     "handoff": "Build a separate CoreSlopper project and local motion kit from verified renders.",
     "preview": "Render and inspect a contact sheet from selected frames.",
+    "anchors": "Match high quality first and last frames to a verified proxy export.",
+    "proxy": "Fast motion preview with optional depth, masks and motion vectors.",
     "sheet": "Build a review sheet from existing verified frames.",
     "frame": "Render one PNG or a linear half-float OpenEXR.",
     "render": "Render missing frames. Encode a master and separate shots if complete.",
@@ -65,7 +69,57 @@ def parser():
     c.add_argument(
         "--cpu", action="store_true", help="check the planning environment without opening OpenGL"
     )
-    cmd("catalog", "List available versioned generators.")
+    c = cmd("catalog", "List versioned generators or draw a CPU-only illustrated catalogue.")
+    c.add_argument("--out", type=Path, help="new directory for Katalog.html, views and catalog.json")
+    c.add_argument("--assets", help="comma-separated, versioned asset names to illustrate")
+    c = cmd("rhythm", "Suggest an editable musical grid from a local PCM WAV.")
+    c.add_argument("track", type=Path)
+    c.add_argument("--bpm", type=float, help="known tempo, phase still estimated")
+    c.add_argument("--fps", type=int, default=24)
+    c.add_argument("--out", type=Path, help="new directory for rhythm.json and optional music.yaml")
+    cmd("cues", "Resolve cuts, camera moves and music hits before building a set.").add_argument(
+        "score", type=Path
+    )
+    c = cmd("brief", "Prepare a timed Markdown storyboard and local photographs for an agent.")
+    c.add_argument("script", type=Path)
+    c.add_argument("--out", required=True, type=Path)
+    c.add_argument(
+        "--images", type=Path, help="Still images in one directory (default: beside the storyboard)"
+    )
+    c.add_argument("--credits", type=Path, help="Optional filename-to-study YAML")
+    c.add_argument("--fps", type=int, default=24)
+    c.add_argument("--id", default="production")
+    c = cmd("design", "Build an editable local set and camera plan from a timed storyboard and study photos.")
+    c.add_argument("source", type=Path, help="Timed Markdown table or verified brief.json")
+    c.add_argument("--out", required=True, type=Path, help="New folder for the design and shoot")
+    c.add_argument("--images", type=Path, help="Directory of studies for Markdown (defaults to the same folder)")
+    c.add_argument("--credits", type=Path, help="Study credits by original filename for Markdown")
+    c.add_argument("--id", help="Production id for Markdown")
+    c.add_argument("--fps", type=int, help="Frame rate for Markdown, defaults to 24")
+    c.add_argument("--guide", type=Path, help="Optional observations and decisions, see schema design")
+    c.add_argument("--draft-only", action="store_true", help="Defer geometry packing and camera verification")
+    c.add_argument("--preview-height", type=int, default=216, help="CPU prints of up to 20 staged shots, 96–720 px high. Set 0 to skip")
+    c.add_argument("--cache", type=Path, help="Reusable local mesh and acceleration cache for staging")
+    cmd("design-library", "List the design vocabulary, stock recipes and suggested supports.")
+    c = cmd(
+        "blockout",
+        "Measure a first 3D set from the edges and one vertical scale in a registered photograph.",
+    )
+    c.add_argument("brief", type=Path, help="brief.json with the registered local study")
+    c.add_argument("spec", type=Path, help="Annotated lines, pins and volumes, see schema blockout")
+    c.add_argument(
+        "--out", type=Path, required=True, help="New folder for Blockout.html, measurements and set drafts"
+    )
+    c = cmd("camera-fit", "Estimate camera pose and lens from labelled 2D and metric 3D points in a set.")
+    c.add_argument("project", type=Path)
+    c.add_argument("spec", type=Path, help="Camera-fit input, see schema camera-fit")
+    c.add_argument(
+        "--out",
+        type=Path,
+        required=True,
+        help="New folder for Fit.html, fit.json and validated camera keys",
+    )
+    c.add_argument("--cache", type=Path)
     c = cmd("stage", "Build reusable locations and choose paired camera paths from a Meridian storyboard.")
     c.add_argument("storyboard", type=Path)
     target = c.add_mutually_exclusive_group(required=True)
@@ -76,6 +130,48 @@ def parser():
     c.add_argument("--match", type=Path, help="require recurring sets to match a prior stage.json")
     c.add_argument("--carry", action="store_true", help="start at the last storyboard poses in --match")
     c.add_argument("--cache", type=Path, help="optional shared CPU geometry cache")
+    c = cmd("proof", "Measure story actions, object masks and final SDR image regions against a test plan.")
+    c.add_argument("project", type=Path)
+    c.add_argument("rules", type=Path)
+    c.add_argument("--edit", action="store_true", help="project is a production.yaml")
+    c.add_argument(
+        "--phase",
+        choices=("motion", "guides", "stills", "final"),
+        default="final",
+        help="motion checks set state, guides adds areas, stills samples anchors, final runs every check",
+    )
+    c.add_argument("--guides", type=Path, help="Complete proxy --guides package")
+    c.add_argument("--anchors", type=Path, help="Directory from anchors --proof, for --phase stills")
+    c.add_argument(
+        "--movie", type=Path, help="Matching SDR MP4 or production.json to verify the delivered film"
+    )
+    c.add_argument("--cache", type=Path)
+    c.add_argument("--out", type=Path, help="New directory for proof.json and Proof.html")
+    c = cmd("guides", "Verify a proxy export on CPU and optionally extract a tracked object mask.")
+    c.add_argument("reference", type=Path, help="directory or reference.json")
+    c.add_argument("--mask", help="object IDs separated by commas, including mounted parts")
+    c.add_argument("--solo", action="store_true", help="keep only the listed IDs")
+    c.add_argument("--out", type=Path, help="new directory for the mask PNGs and preview")
+    c = cmd("probe", "Read a guide pixel in camera and world space, optionally following valid motion.")
+    c.add_argument("reference", type=Path, help="directory or reference.json")
+    c.add_argument("--frame", required=True, type=int, help="frame in the exported timeline")
+    c.add_argument(
+        "--pixel", nargs=2, type=int, required=True, metavar=("X", "Y"), help="zero-based guide pixel"
+    )
+    c.add_argument(
+        "--follow",
+        type=int,
+        default=0,
+        help="up to this many additional frames, stopping at a cut or invalid motion",
+    )
+    c = cmd("compare", "Create a local split-screen player for a stage, proxy channels and optional film.")
+    c.add_argument("spec", type=Path)
+    c.add_argument("--out", type=Path, required=True)
+    c.add_argument(
+        "--measure",
+        action="store_true",
+        help="build a sibling folder with metric colour depth and offline pixel inspection",
+    )
     c = cmd("screen", "Generate a local review player with thumbnails, cameras and live docking data.")
     c.add_argument("spec", type=Path)
     c.add_argument("--out", type=Path, required=True)
@@ -111,8 +207,16 @@ def parser():
         "kind",
         choices=[
             "scene",
+            "brief",
+            "design",
+            "credit",
+            "camera-fit",
+            "blockout",
+            "proof",
             "story",
             "stage",
+            "score",
+            "compare",
             "venue",
             "effect",
             "assembly",
@@ -136,6 +240,26 @@ def parser():
         c = cmd(k, help)
         c.add_argument("project", type=Path, help="folder containing studio/scene.yaml, or scene YAML/JSON")
         c.add_argument("--cache", type=Path, help="optional shared cache")
+        if k in (
+            "bake",
+            "tour",
+            "produce",
+            "frame",
+            "run",
+            "render",
+            "resume",
+            "preview",
+            "proxy",
+            "sheet",
+            "anchors",
+        ):
+            c.add_argument(
+                "--gpu-duty",
+                type=int,
+                default=100,
+                metavar="PERCENT",
+                help="target 1–100 percent duty for GPU work, including GI baking. 100 disables pacing.",
+            )
         if k == "produce":
             c.add_argument(
                 "--plan-only",
@@ -146,6 +270,12 @@ def parser():
             c.set_defaults(portrait=False)
         if k == "coverage":
             c.add_argument("--brief", type=Path, required=True, help="shot targets and framing intentions")
+        if k == "freeze":
+            c.add_argument(
+                "--props",
+                action="store_true",
+                help="Pack eligible rigid generators as inert, checked .mprop files with local sockets",
+            )
         if k in ("freeze", "handoff", "coverage"):
             c.add_argument("--out", required=True, type=Path)
         if k == "handoff":
@@ -153,6 +283,9 @@ def parser():
             c.add_argument("--track", type=Path, help="optional exact-length PCM WAV")
         if k == "scout":
             c.add_argument("--shot", required=True)
+            c.add_argument(
+                "--pitch-arc", type=float, default=17.0, help="vertical search in degrees, 0 to lock pitch"
+            )
             c.add_argument("--subject", required=True)
             c.add_argument(
                 "--include", nargs="*", default=[], help="other object IDs considered part of the subject"
@@ -169,10 +302,64 @@ def parser():
             c.add_argument(
                 "--variant", type=Path, help="freeze an independent project with the proposed lenses"
             )
-        if k in ("inspect", "check", *RENDER):
+        if k in ("anchors", "proxy"):
+            c.add_argument(
+                "--edit",
+                action="store_true",
+                help="project is a production YAML. Use film frames and shot-001 IDs.",
+            )
+        if k == "anchors":
+            c.add_argument("--reference", type=Path, required=True, help="directory or reference.json")
+            c.add_argument("--out", type=Path, required=True, help="new directory for verified PNGs")
+            c.add_argument(
+                "--cached-only", action="store_true", help="fail without drawing if a frame is missing"
+            )
+            c.add_argument(
+                "--portable", action="store_true", help="also copy the complete reference export"
+            )
+            c.add_argument("--extra", help="additional frames from this reference, e.g. 4,21:42:5")
+            c.add_argument("--proof", type=Path, help="Add critical stills chosen from a proof YAML")
+        if k == "proxy":
+            c.add_argument("--out", type=Path, required=True)
+            c.add_argument("--height", type=int, default=432, help="short edge, 144–1080")
+            c.add_argument(
+                "--guides", action="store_true", help="also export PNG16 depth, NPZ and guide movies"
+            )
+            c.add_argument("--near", type=float, default=0.2, help="white depth in metres")
+            c.add_argument("--far", type=float, default=60.0, help="dark depth in metres")
+            c.add_argument("--shots", help="comma-separated shot IDs")
+            c.add_argument("--frames", help="frame selection such as 0:12,48:60")
+        if k == "reframe":
+            c.add_argument("camera", type=Path, help="Camera YAML or JSON saved from tour or camera-fit")
+            c.add_argument("--shot", required=True, help="set-local shot ID")
+            c.add_argument("--end", type=Path, help="second fixed view for a two-key move")
+            c.add_argument("--subject", help="replace the shot's coverage subject")
+            c.add_argument("--out", type=Path, required=True, help="new directory for the variation")
+        if k == "tour":
+            c.add_argument("--out", type=Path, required=True, help="new, standalone HTML file")
+            c.add_argument("--frame", type=int, default=0, help="initial set-local frame")
+            c.add_argument("--rays", type=int, default=0, help="optional GPU vertex GI, 0 for CPU export")
+        if k in ("inspect", "check", "proxy", "tour", "reframe", "anchors", *RENDER):
             c.add_argument("--portrait", action="store_true")
         if k in ("inspect", "frame"):
             c.add_argument("--frame", type=int, required=True)
+        if k == "inspect":
+            c.add_argument(
+                "--pixel",
+                type=int,
+                nargs=2,
+                action="append",
+                metavar=("X", "Y"),
+                help="rigid surface under pixel centre, repeat for more. Zero-based from top left, excludes print and post effects",
+            )
+            c.add_argument(
+                "--height", type=int, help="even short edge for --pixel or --surface-map, defaults to 1080"
+            )
+            c.add_argument(
+                "--surface-map",
+                type=Path,
+                help="write a new NPZ with rigid object, material and finish slot per pixel on CPU",
+            )
         if k in (
             "compile",
             "plan",
@@ -207,7 +394,7 @@ def parser():
             )
         if k == "bake":
             c.add_argument("--rays", type=int, default=128)
-        if k in RENDER or k == "produce":
+        if k in RENDER or k in ("produce", "anchors"):
             c.add_argument("--profile", choices=PRESETS.keys(), default="preview")
             c.add_argument("--height", type=int, help="even short edge in pixels")
             c.add_argument("--samples", type=int, help="spatial/time samples per frame")
@@ -225,7 +412,7 @@ def parser():
                 help="vertex bounce cache, contact refinement, or live diffuse paths",
             )
             c.add_argument("--no-reflections", action="store_true", help="use fast environment reflections")
-            if k not in ("frame", "run", "produce"):
+            if k not in ("frame", "run", "produce", "anchors"):
                 c.add_argument(
                     "--frames", help="comma-separated numbers or first:stop[:step] with exclusive stop"
                 )
@@ -378,6 +565,63 @@ def execute(a):
     k = a.command
     if k == "doctor":
         return doctor(a.cpu)
+    if k == "probe":
+        from .measure import probe
+
+        return probe(a.reference, a.frame, *a.pixel, follow=a.follow)
+    if k == "compare":
+        from .compare import compare
+
+        return compare(a.spec, a.out, measure=a.measure)
+    if k == "blockout":
+        from .blockout import blockout
+
+        return blockout(a.brief, a.spec, a.out)
+    if k == "camera-fit":
+        from .alignment import fit_camera
+
+        return fit_camera(a.project, a.spec, a.out, a.cache)
+    if k == "proof":
+        from .proof import review
+
+        return review(
+            a.project,
+            a.rules,
+            edit=a.edit,
+            guide=a.guides,
+            movie=a.movie,
+            cache=a.cache,
+            out=a.out,
+            phase=a.phase,
+            anchors=a.anchors,
+        )
+    if k == "guides":
+        from .guides import audit
+
+        if a.solo and a.mask is None:
+            raise ValueError("--solo requires --mask")
+        return audit(a.reference, mask=a.mask, children=not a.solo, out=a.out)
+    if k == "rhythm":
+        from .rhythm import analyse
+
+        return analyse(a.track, fps=a.fps, bpm=a.bpm, out=a.out)
+    if k == "cues":
+        from .score import cues
+
+        return dict(music=cues(a.score))
+    if k == "design-library":
+        from .artdirection import library
+
+        return library()
+    if k == "design":
+        from .design import design
+
+        return design(a.source, a.out, images=a.images, credits=a.credits, name=a.id, fps=a.fps,
+                      guide=a.guide, draft_only=a.draft_only, cache=a.cache, preview_height=a.preview_height)
+    if k == "brief":
+        from .briefing import prepare
+
+        return prepare(a.script, a.out, images=a.images, credits=a.credits, fps=a.fps, name=a.id)
     if k == "stage":
         from .staging import stage
 
@@ -397,6 +641,12 @@ def execute(a):
 
         if k == "describe":
             return recipe(a.asset).describe()
+        if a.out is not None:
+            from .indexer import catalogue
+
+            return catalogue(a.out, a.assets)
+        if a.assets is not None:
+            raise ValueError("--assets needs --out for an illustrated catalogue")
         return dict(assets={name: g.doc for name, g in ASSETS.items()})
     if k == "pack-plate":
         from .plate import pack
@@ -416,11 +666,18 @@ def execute(a):
 
         return suggest(None, Board(a.project, a.fps))
     if k == "schema":
+        from .alignment import CameraFit
+        from .artdirection import Guide
         from .assembly import Assembly, Prefabs
+        from .blockout import Blockout
+        from .briefing import Briefing, Credit
+        from .compare import Comparison
         from .coverage import Brief
         from .director import Direction, Move, Story
         from .plate import Header
         from .production import Production
+        from .proof import Proof
+        from .score import Score
         from .spec import Emitter, Reference, Scene
         from .staging import Storyboard
         from .venue import Venue
@@ -428,7 +685,15 @@ def execute(a):
         return dict(
             schema={
                 "scene": Scene,
+                "brief": Briefing,
+                "design": Guide,
+                "credit": Credit,
+                "camera-fit": CameraFit,
+                "blockout": Blockout,
+                "proof": Proof,
                 "stage": Storyboard,
+                "score": Score,
+                "compare": Comparison,
                 "venue": Venue,
                 "effect": Emitter,
                 "story": Story,
@@ -462,7 +727,50 @@ def execute(a):
         return ingest(a.project, a)
     from .project import Project
 
+    if k in ("proxy", "anchors"):
+        from .anchors import anchors
+        from .animatic import source
+        from .proxy import proxy
+
+        with source(a.project, a.cache, a.edit) as p:
+            if k == "anchors":
+                extra = a.extra
+                if a.proof:
+                    from .io import read as read_checks
+                    from .proof import Proof
+
+                    rules = Proof.model_validate(read_checks(a.proof))
+                    rules.timing(p)
+                    extra = ",".join([part for part in [a.extra, *map(str, rules.probes())] if part])
+                return anchors(
+                    p,
+                    a.reference,
+                    a.out,
+                    profile(a),
+                    extra=extra,
+                    cached_only=a.cached_only,
+                    portable=a.portable,
+                )
+            return proxy(
+                p,
+                a.out,
+                height=a.height,
+                portrait=a.portrait,
+                shots=a.shots,
+                frames=a.frames,
+                guides=a.guides,
+                near=a.near,
+                far=a.far,
+            )
     p = Project(a.project, a.cache)
+    if k == "reframe":
+        from .tour import reframe
+
+        return reframe(p, a.shot, a.camera, a.out, portrait=a.portrait, end=a.end, subject=a.subject)
+    if k == "tour":
+        from .tour import tour
+
+        return tour(p, a.out, a.frame, a.portrait, a.rays)
     if k in RENDER:
         return visual(p, a)
     if k == "scout":
@@ -471,7 +779,7 @@ def execute(a):
 
         if a.out and a.out.exists():
             raise ValueError("use a new path for the camera proposal")
-        keys = "shot subject mode radius bias include yaw pitch sweep arc fov travel fill".split()
+        keys = "shot subject mode radius bias include yaw pitch sweep arc pitch_arc fov travel fill".split()
         result = scout(p, **{key: getattr(a, key) for key in keys})
         if a.out and result["ok"]:
             write_yaml(a.out, result["take"])
@@ -494,9 +802,9 @@ def execute(a):
 
         return handoff(p, a.delivery, a.out, a.vertical, a.track)
     if k == "freeze":
-        from .workspace import freeze
+        from .workspace import freeze, freeze_props
 
-        return freeze(p, a.out)
+        return (freeze_props if a.props else freeze)(p, a.out)
     if k == "references":
         return dict(references=p.refs)
     if k == "plan":
@@ -525,7 +833,19 @@ def execute(a):
         finally:
             c.release()
     elif k == "inspect":
-        return p.rig.inspect(a.frame, a.portrait)
+        result = p.rig.inspect(a.frame, a.portrait)
+        if a.height is not None and not (a.pixel or a.surface_map):
+            raise ValueError("inspect --height needs --pixel X Y or --surface-map")
+        size = 1080 if a.height is None else a.height
+        if a.pixel:
+            from .surfaces import query
+
+            result["surfaces"] = query(p, a.frame, a.portrait, size, a.pixel)
+        if a.surface_map:
+            from .materialmap import export
+
+            result["surface_map"] = export(p, a.frame, a.portrait, size, a.surface_map)
+        return result
     elif k in ("board", "publish", "suggest"):
         from .coreslopper import Board, board_for, stage
 
@@ -559,7 +879,11 @@ def main(argv=None):
     argv = list(argv if argv is not None else sys.argv[1:])
     pretty = "--json" not in argv
     try:
-        response = execute(parser().parse_args([a for a in argv if a != "--json"]))
+        from .pacing import limit_gpu
+
+        options = parser().parse_args([a for a in argv if a != "--json"])
+        with limit_gpu(getattr(options, "gpu_duty", 100)):
+            response = execute(options)
         result = {"ok": True, **response}
         print(dumps(result, pretty))
         return 0 if result["ok"] else 3

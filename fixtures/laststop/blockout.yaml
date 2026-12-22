@@ -1,0 +1,59 @@
+version: 1
+source: rf61a1b67b748
+x_lines:
+  - [306, 133, 1190, 288]
+  - [307, 205, 1013, 306]
+  - [482, 206, 1186, 316]
+  - [0, 331, 698, 378]
+z_lines:
+  - [1, 282, 284, 138]
+  - [1, 330, 307, 205]
+  - [61, 291, 286, 186]
+  - [740, 379, 1026, 347]
+y_lines:
+  - [305, 133, 305, 205]
+  - [439, 267, 438, 497]
+  - [922, 317, 927, 483]
+  - [1200, 369, 1204, 541]
+scale:
+  base: [456, 603]
+  top: [457, 247]
+  height_m: 4.5
+  basis: assumed
+max_error_px: 8
+target: column-a
+pins:
+  near: {pixel: [306, 205], plane: datum}
+  rear: {pixel: [725, 381], plane: datum}
+  eave: {pixel: [307, 133], above: near}
+  left: {pixel: [229, 323], plane: datum}
+  back: {pixel: [639, 357], plane: datum}
+  right: {pixel: [910, 309], plane: datum}
+  pump-a: {pixel: [512, 602]}
+  cap: {pixel: [508, 414], above: pump-a}
+  pump-b: {pixel: [256, 582]}
+  pump-c: {pixel: [672, 558]}
+  pump-d: {pixel: [967, 421], z: right}
+  car: {pixel: [912, 497], x: 7.2}
+  bin: {pixel: [570, 613]}
+  manhole: {pixel: [416, 807]}
+  drain: {pixel: [915, 741]}
+blocks:
+  slab: {at: near, opposite: rear, base: datum, top: eave, color: 'D48358'}
+  column-a: {at: origin, span: [0.46, 0.46], top: datum}
+  column-b: {at: left, span: [0.46, 0.46], top: datum}
+  column-c: {at: back, span: [0.46, 0.46], top: datum}
+  column-d: {at: right, span: [0.46, 0.46], top: datum}
+  pump-a: {at: pump-a, span: [0.51, 0.9], top: cap, color: 'C35D43'}
+  pump-b: {at: pump-b, span: [0.51, 0.9], top: cap, color: 'C35D43'}
+  pump-c: {at: pump-c, span: [0.51, 0.9], top: cap, color: 'C35D43'}
+  pump-d: {at: pump-d, span: [0.51, 0.9], top: pump-d, color: 'C35D43'}
+  car: {at: car, span: [1.73, 4.19], top: car, color: '548AB8'}
+  bin: {at: bin, span: [0.33, 0.33], top: 0.58}
+  drain: {at: drain, span: [0.32, 0.7], top: 0.012, color: '434954'}
+  cover: {at: manhole, span: [0.75, 0.75], top: 0.012, color: '434954'}
+  ground: {at: origin, span: [60, 60], base: -0.07, top: 0, color: '717478'}
+checks:
+  right-eave: {x: rear, z: near, level: datum, pixel: [1180, 331]}
+  left-base: {x: left, z: left, pixel: [227, 581]}
+  rear-base: {x: back, z: back, pixel: [635, 560]}

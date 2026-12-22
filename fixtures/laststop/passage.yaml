@@ -1,0 +1,31 @@
+version: 1
+fps: 24
+frames: 288
+cuts: [72, 120, 168, 216]
+checks:
+  - id: einfahrt
+    kind: passage
+    target: pickup
+    section_m: 0.932
+    against: [edge, shelter, shop, regular, super, pylon]
+    start: 0
+    stop: 121
+    hint: Prüfe die Einfahrt im Zaun und den Abstand zu Säulen und Werkstatt.
+  - id: vorderrad
+    kind: passage
+    target: front
+    section_m: 0.48
+    against: [edge, shelter, shop, regular, super, pylon]
+    start: 0
+    stop: 121
+    mode: samples
+    substeps: 3
+  - id: hinterrad
+    kind: passage
+    target: rear
+    section_m: 0.48
+    against: [edge, shelter, shop, regular, super, pylon]
+    start: 0
+    stop: 121
+    mode: samples
+    substeps: 3

@@ -129,7 +129,7 @@ def overlap(a, b, gap):
     )
 
 
-def arrange(floor, items, seed):
+def arrange(floor, items, seed, *, fit=None):
     """Pinned first, then large constrained objects. Stable order even if the brief is reordered."""
     blocked = {f"aisle #{i + 1}": r for i, r in enumerate(floor.keep_clear)}
     ordered = sorted(items, key=lambda x: (x.at is None, x.zone == "any", -math.prod(x.size), x.name))
@@ -179,6 +179,8 @@ def arrange(floor, items, seed):
                 return False
             rect = item.box(x, z)
             obstacle = next((k for k, r in blocked.items() if overlap(rect, r, floor.gap)), None)
+            if not obstacle and fit is not None:
+                obstacle = fit(item, x, z)
             if obstacle:
                 if item.at is not None:
                     raise ValueError(f"{item.name}: pinned footprint conflicts with {obstacle}")

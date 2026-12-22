@@ -8,11 +8,13 @@ import numpy as np
 from PIL import Image
 
 from . import __version__
+from .generators import finishes
 from .geo import rgb
 from .io import PACKAGE, digest, revision
 from .light import Transport, context, shader, uniforms
+from .pacing import gpu_work
 from .spec import RENDER_ROLES
-from .textures import resources
+from .textures import resources, wear_map
 
 
 @dataclass(frozen=True)
@@ -63,9 +65,10 @@ class Profile:
             "render.py",
             "catalog.py",
             "light.py",
+            "weather.py",
             "textures.py",
         ]
-        files.append("placards.py")
+        files.extend(("placards.py", "generators/finishes.py"))
         if p.materials:
             files.append("glb.py")
         if p.rig.actors or p.rig.plates:
@@ -76,17 +79,20 @@ class Profile:
             files.append("plate.py")
         if p.scene.effects:
             files.extend(["effects.py", "particle_pass.py"])
+        if p.scene.environment.rain:
+            files.append("rain.py")
+        if p.scene.environment.runoff:
+            files.extend(["runoff.py", "water_pass.py"])
         if self.hdr:
             files.append("hdr.py")
-        from .catalog import recipe
+        from .catalog import builder_sources, recipe
 
-        parts = {
-            recipe(o.asset).build.__module__.partition(".")[2].replace(".", "/") + ".py"
-            for o in p.scene.objects
-        }
+        parts = {path for o in p.scene.objects for path in builder_sources(recipe(o.asset).build)}
         files += sorted(parts | {"generators/hardware.py"})
         files += sorted(
-            x.relative_to(PACKAGE).as_posix() for x in (PACKAGE / "shaders").glob("*") if x.is_file()
+            x.relative_to(PACKAGE).as_posix()
+            for x in (PACKAGE / "shaders").glob("*")
+            if x.is_file() and x.name not in {"proxy.vert", "proxy.frag"}
         )
         inputs = {k: r["sha256"] for k, r in p.refs.items() if r["role"] in RENDER_ROLES}
         return digest(
@@ -138,6 +144,13 @@ def samples(count):
     ]
 
 
+def exposure_center(first, stop, frame, width):
+    """Keep the entire stratified shutter inside a shot, including on the cut."""
+    # Clipping each sample separately freezes half the samples at the
+    # boundary. Move the interval as a unit to retain a constant exposure.
+    return max(first + width * 0.5, min(stop - 1 - width * 0.5, frame))
+
+
 def optics(cam, w, h, jitter, lens, clearance=0.0):
     d = math.tan(math.radians(cam.fov) * 0.5)
     u = cam.right * d * w / h
@@ -166,6 +179,78 @@ def optics(cam, w, h, jitter, lens, clearance=0.0):
     return eye, proj @ view, dict(axisX=u, axisY=v, axisZ=cam.ahead, pixel=shift)
 
 
+def clip_planes(projection):
+    """Inward clip planes including camera jitter and thin-lens offset."""
+    sides = np.vstack((projection[:3], -projection[:3]))
+    return sides + projection[3]
+
+
+def visible_panes(specs, poses, projection):
+    """Reject only a separating plane. A long pane may span the view even
+    with all four corners offscreen. Preserve source order for depth ties.
+    """
+    if len(specs) < 6:
+        for item, local in specs:
+            yield item, poses[item.attach] @ local if item.attach else local
+        return
+    transforms = np.array([poses[item.attach] @ local if item.attach else local for item, local in specs])
+    extent = np.array([item.size for item, _ in specs]) * 0.5
+    # Plane evaluated at the centre, plus the support of the oriented rectangle.
+    q = clip_planes(projection) @ transforms
+    edge = np.abs(q[:, :, 0]) * extent[:, 0, None] + np.abs(q[:, :, 1]) * extent[:, 1, None]
+    visible = np.all(q[:, :, 3] + edge >= -0.001, axis=1)
+    for i in np.flatnonzero(visible):
+        yield specs[i][0], transforms[i]
+
+
+class HazePass:
+    """A bounded air column. Read depth with only the HDR colour attached."""
+
+    def __init__(self, renderer):
+        self.c = c = renderer.ctx
+        self.depth = renderer.depth
+        self.depth.compare_func = ""
+        self.depth.filter = (gl.NEAREST, gl.NEAREST)
+        self.target = c.framebuffer([renderer.raw])
+        sh = self.program = c.program(
+            vertex_shader=shader("quad.vert"), fragment_shader=shader("haze.frag")
+        )
+        self.vao = c.vertex_array(sh, [])
+        renderer.items.extend([self.target, sh, self.vao])
+        spec = renderer.scene.environment.haze
+        center, radius = np.array(spec.center), np.array(spec.size) * 0.5
+        uniforms(
+            sh,
+            **renderer.transport.illum,
+            modelCount=len(renderer.transport.instances),
+            cameraDepth=0,
+            localLights=spec.local_lights,
+            lowAir=center - radius,
+            highAir=center + radius,
+            albedo=rgb(spec.albedo) ** 2.2,
+            anisotropy=spec.anisotropy,
+            extinction=spec.extinction,
+        )
+
+    def draw(self, eye, axes, projection, sun, stratum):
+        from .particle_pass import depth_parameters
+
+        self.target.use()
+        self.c.enable_only(gl.BLEND)
+        self.c.blend_func = gl.ONE, gl.ONE_MINUS_SRC_ALPHA
+        self.depth.use(0)
+        uniforms(
+            self.program,
+            eye=eye,
+            **axes,
+            solarSample=sun,
+            stratum=stratum,
+            zDecode=depth_parameters(projection, eye, axes["axisZ"]),
+        )
+        self.vao.render(vertices=3)
+        self.c.blend_func = gl.ONE, gl.ONE
+
+
 class Renderer:
     def __init__(self, project, profile=Profile(), ctx=None):
         self.p = project
@@ -178,10 +263,21 @@ class Renderer:
         self.items = []
         self.passes = {}
         self.vaos = {}
+        self.medium_shadows = self.scene.environment.medium_shadows and any(
+            e.kind in ("steam", "smoke") for e in self.scene.effects
+        )
+        channels = len(self.scene.environment.circuits)
         for name in ["sky", "surface", "depth", "combine", "film"]:
             sh = c.program(
-                vertex_shader=shader("surface.vert" if name in ("surface", "depth") else "quad.vert"),
-                fragment_shader=shader(name + ".frag"),
+                vertex_shader=shader(
+                    "surface.vert" if name in ("surface", "depth") else "quad.vert",
+                    channels=channels if name == "surface" else 0,
+                ),
+                fragment_shader=shader(
+                    name + ".frag",
+                    medium_shadows=self.medium_shadows and name == "surface",
+                    rain=bool(name == "surface" and self.scene.environment.rain),
+                ),
             )
             self.items.append(sh)
             self.passes[name] = sh
@@ -197,6 +293,10 @@ class Renderer:
             self.passes["pane"] = pane
             self.vaos["pane"] = c.vertex_array(pane, [])
             self.items.extend([pane, self.vaos["pane"]])
+        if self.scene.environment.runoff:
+            water = c.program(vertex_shader=shader("water.vert"), fragment_shader=shader("water.frag"))
+            self.passes["water"] = water
+            self.items.append(water)
         self.transport = transport = Transport(project, c)
         if project.rig.plates:
             uniforms(sheet, **transport.illum, pixels=0, modelCount=len(transport.instances))
@@ -246,7 +346,12 @@ class Renderer:
                     self.passes["surface"],
                     [
                         (vbo, "3f 3f 2f 3f 1f", "position", "normal", "coords", "color", "material"),
-                        (lights, "4f", "irradiance"),
+                        (
+                            lights,
+                            " ".join(["4f"] * (1 + channels)),
+                            "irradiance",
+                            *(f"band{i}" for i in range(channels)),
+                        ),
                         aux_binding,
                     ],
                     ibo,
@@ -255,6 +360,10 @@ class Renderer:
                 self.mesh[artifact] = vao
                 self.items.extend([lights, vao])
         self.maps = resources(project, c, profile.atlas)
+        self.finish_map = None
+        if any(np.any(m.v[:, 11] >= finishes.START) for m in project.draws.values()):
+            self.finish_map = wear_map(project, c)
+            self.items.append(self.finish_map)
         self.items.extend(self.maps.values())
         for slot, (name, tex) in enumerate(self.maps.items(), 1):
             tex.use(slot)
@@ -263,7 +372,17 @@ class Renderer:
                     sh[name].value = slot
         env = self.scene.environment
         planet = env.planet
-        for name in ["sky", "surface", "pane"]:
+        if env.boot_trails:
+            ends = np.zeros((4, 4), dtype="f4")
+            wear = np.zeros((4, 3), dtype="f4")
+            for i, trail in enumerate(env.boot_trails):
+                ends[i] = (*trail.start, *trail.end)
+                wear[i] = (trail.step_m, trail.strength, trail.level)
+            sh = self.passes["surface"]
+            sh["trailCount"].value = len(env.boot_trails)
+            sh["trailEnds"].write(ends)
+            sh["trailWear"].write(wear)
+        for name in ["sky", "surface", "pane", "water"]:
             if name not in self.passes:
                 continue
             uniforms(
@@ -280,7 +399,11 @@ class Renderer:
                 giMode=("baked", "hybrid", "path").index(profile.gi),
             )
         self.raw = c.texture(profile.size, 4, dtype="f2")
-        self.depth = c.depth_texture(profile.size) if project.rig.fx else c.depth_renderbuffer(profile.size)
+        self.depth = (
+            c.depth_texture(profile.size)
+            if project.rig.fx or env.haze
+            else c.depth_renderbuffer(profile.size)
+        )
         self.pre = c.framebuffer(depth_attachment=self.depth)
         self.target = c.framebuffer([self.raw], self.depth)
         self.target.depth_mask = False
@@ -297,7 +420,7 @@ class Renderer:
             self.items.extend(
                 [program, self.diffuse_vao, self.scatter, self.clear_scatter, self.scattering]
             )
-        if self.plate_draws or project.rig.panes:
+        if self.plate_draws or project.rig.panes or env.runoff:
             self.plate_target = c.framebuffer([self.raw], self.depth)
             self.plate_target.depth_mask = True
             self.items.append(self.plate_target)
@@ -319,6 +442,8 @@ class Renderer:
             size=profile.size,
             bloom=env.bloom,
             grain=env.grain,
+            denoise=env.denoise,
+            sampleCount=float(profile.samples),
             hdr=0,
             writePQ=profile.hdr,
         )
@@ -330,14 +455,27 @@ class Renderer:
         ]
         self.indices = {n: i for i, n in enumerate(self.p.draws)}
         self.particles = None
+        self.water = None
+        if env.runoff:
+            from .water_pass import WaterPass
+
+            self.water = WaterPass(self)
         if project.rig.fx:
             from .particle_pass import ParticlePass
 
             self.particles = ParticlePass(self)
+        self.rain = None
+        if env.rain:
+            from .rain import RainPass
+
+            self.rain = RainPass(self)
+        self.haze = None
+        if env.haze:
+            self.haze = HazePass(self)
         c.blend_func = gl.ONE, gl.ONE
         c.depth_func = "<"
 
-    def sample(self, t, shot, jitter, sun, lens, sample_id):
+    def sample(self, t, shot, jitter, sun, lens, sample_id, *, exposure=None):
         c = self.ctx
         rig = self.p.rig
         env = self.scene.environment
@@ -345,14 +483,33 @@ class Renderer:
         cam = rig.camera(t, self.options.portrait, shot, poses)
         w, h = self.options.size
         if self.deforming_buffers:
-            self.transport.deform(t, self.deforming_buffers)
-        radius = self.transport.update(poses, cam.eye)
+            self.transport.deform(t, self.deforming_buffers, exposure=exposure)
+        levels = env.levels(t, exposure=exposure)
+        if levels:
+            gains = tuple(levels.values()) + (0.0,) * (4 - len(levels))
+            for program in self.passes.values():
+                uniforms(program, powerLevels=gains)
+        radius = self.transport.update(poses, cam.eye, levels)
         eye, projection, axes = optics(cam, w, h, jitter, lens, radius)
         elapsed = t / self.scene.fps
+        weather_time = elapsed + env.rain.offset_s if env.rain else elapsed
+        if env.weather:
+            from .weather import state
+
+            fields = state(env, elapsed)
+            for name in ("surface", "depth", "sky", "pane", "water"):
+                if name in self.passes:
+                    uniforms(self.passes[name], **fields)
+            if self.haze:
+                uniforms(self.haze.program, **fields)
+        else:
+            uniforms(self.passes["surface"], fieldTime=weather_time)
         planet = env.planet
         lon = (planet.longitude + planet.drift_deg_sec * elapsed) / 360 if planet else 0.0
         # Resolve all opaque and alpha-tested coverage before tracing expensive
         # secondary rays. Vertex projection is invariant across both programs.
+        if self.rain:
+            self.rain.update(poses, elapsed)
         self.pre.use()
         self.pre.clear(depth=1.0)
         c.enable_only(gl.DEPTH_TEST)
@@ -374,11 +531,17 @@ class Renderer:
             self.scattering.use()
         c.enable_only(gl.DEPTH_TEST)
         sh = self.passes["surface"]
+        # Unit zero is reused by later passes. Keep unit 15 free for glTF cutouts.
+        if self.finish_map is not None:
+            self.finish_map.use(0)
+        if self.particles:
+            self.particles.illuminate(t, halton(sample_id, 5))
         uniforms(
             sh,
             viewProjection=projection,
             eye=eye,
             time=elapsed,
+            wetClock=weather_time,
             longitude=lon,
             solarSample=sun,
             sampleSeed=sample_id * 179267,
@@ -403,14 +566,23 @@ class Renderer:
             self.diffuser["angle"].value = math.pi * halton(sample_id, 2)
             self.diffuse_vao.render(vertices=3)
         xi = ((sample_id - 0.5) / self.options.samples, halton(sample_id, 2))
+        if self.water:
+            self.water.draw(t, eye, projection, sun, xi, lon)
         if self.particles:
             self.particles.prepare(t, eye, axes, projection, sun, xi)
+        if self.rain:
+            # Integrate the footprint of a subpixel droplet over the aperture
+            # analytically. Sampling one lens point per time slice produces a
+            # dashed trail in front of the plane of focus.
+            _, central, _ = optics(cam, w, h, (0, 0), (0, 0), radius)
+            self.rain.draw(elapsed, cam, central)
         if self.plate_draws or rig.panes:
             # Depth-test against opaque objects. Draw non-intersecting transparent
             # layers from far to near, with premultiplied scene-linear radiance.
             layers = []
-            for spec, local in rig.panes:
-                m = poses[spec.attach] @ local if spec.attach else local
+            if rig.panes:
+                uniforms(self.passes["pane"], viewProjection=projection, eye=eye, stratum=xi, longitude=lon)
+            for spec, m in visible_panes(rig.panes, poses, projection):
                 layers.append((np.dot(m[:3, 3] - eye, cam.ahead), None, spec, m))
             for name in self.plate_draws:
                 surface = self.transport.dynamic[name]
@@ -428,16 +600,15 @@ class Renderer:
                 if name is None:
                     uniforms(
                         self.passes["pane"],
-                        viewProjection=projection,
                         model=m,
-                        eye=eye,
                         corner=spec.corner,
+                        beads=spec.beads,
+                        seconds=weather_time,
                         reflectance=spec.reflectance,
-                        stratum=xi,
                         extent=(spec.size[0] * 0.5, spec.size[1] * 0.5),
                         roughness=spec.roughness,
                         residue=spec.residue,
-                        longitude=lon,
+                        wired=spec.wired or (0, 0),
                     )
                     self.vaos["pane"].render(vertices=6)
                 else:
@@ -459,6 +630,8 @@ class Renderer:
             c.blend_func = gl.ONE, gl.ONE
         if self.particles:
             self.particles.behind()
+        if self.haze:
+            self.haze.draw(eye, axes, projection, sun, xi[0])
         c.enable_only(gl.BLEND)
         self.sum.use()
         self.raw.use(0)
@@ -468,11 +641,14 @@ class Renderer:
     def frame(self, frame, linear=False):
         shot = self.p.rig.shot(frame)
         a, b = self.p.rig.spans[shot]
+        width = self.options.shutter / 360 if self.options.samples > 1 else 0.0
+        center = exposure_center(a, b, frame, width)
         self.sum.use()
         self.sum.clear(0, 0, 0, 0)
         for i, (jitter, dt, sun, lens) in enumerate(self.grid):
-            time = max(a, min(b - 1, frame + dt * self.options.shutter / 360))
-            self.sample(time, shot, jitter, sun, lens, i + 1)
+            time = center + dt * width
+            with gpu_work(self.ctx):
+                self.sample(time, shot, jitter, sun, lens, i + 1, exposure=frame)
         w, h = self.options.size
         if linear:
             return np.frombuffer(self.accum.read(), dtype=np.float32).reshape(h, w, 4)[::-1, :, :3].copy()

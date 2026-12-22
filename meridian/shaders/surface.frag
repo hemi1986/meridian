@@ -4,6 +4,8 @@ layout(early_fragment_tests) in;
 #include "instances.glsl"
 #include "planet.glsl"
 #include "panels.glsl"
+#include "sparks.glsl"
+#include "clouds.glsl"
 uniform sampler2D typeMap, labels, propLayers;
 uniform sampler2DArray propBase, propORM, propNormal, propEmission;
 uniform sampler2DArray propDetailBase, propDetailORM, propDetailNormal, propDetailEmission;
@@ -12,6 +14,7 @@ uniform float time;
 uniform vec2 solarSample;
 uniform uint sampleSeed;
 uniform int reflectMode,giMode,selfIndex;
+flat in float luminosity;
 uniform vec2 stratum;
 uniform float capture;
 uniform float pixelsPerMm;
@@ -45,6 +48,10 @@ float hash2(vec2 v){
     return fract((a.x+a.y)*a.z);
 }
 #include "reflections.glsl"
+#include "industrial.glsl"
+#include "coatings.glsl"
+#include "landscape.glsl"
+#include "wet.glsl"
 // Directional filament lobe. The first UV axis follows the strand. The wide,
 // pigmented secondary lobe has the opposite shift to the surface reflection.
 vec3 filament(vec3 T,vec3 H,vec3 a,float rough){
@@ -69,17 +76,13 @@ vec3 coatReflection(vec3 origin,vec3 dir) {
         if(t<=0.||abs(dot(q,c.u.xyz))>.5*dot(c.u.xyz,c.u.xyz)||
             abs(dot(q,c.v.xyz))>.5*dot(c.v.xyz,c.v.xyz))continue;
         int inst;
-        if(intersectAll(origin,dir,true,t,inst)<0)incoming+=c.emission.rgb;
+        if(intersectAll(origin,dir,true,t,inst)<0)incoming+=c.emission.rgb*beamProfile(c,dir)*specularScale(c);
     }
     return incoming;
 }
-// Rectangular emitters are separate from visible, modelled practical lights.
-vec3 directPanel(vec3 root,vec3 N,vec3 V,vec3 diffuse,vec3 f0,float alpha2,float nv,vec2 xi,int i,
-                 vec3 T,float fiber,float rough,inout vec3 scattered){
-    float dist;int inst;vec3 L;
-    vec3 incoming=cardSample(root,i,xi,L,dist);
+vec3 directEmitter(vec3 incoming,vec3 L,vec3 N,vec3 V,vec3 diffuse,vec3 f0,float alpha2,float nv,
+                 vec3 T,float fiber,float rough,float specScale,inout vec3 scattered){
     float nl=dot(N,L);
-    if(nl<=0.||dot(incoming,incoming)==0.||intersectAll(root,L,true,dist,inst)>=0)return vec3(0.);
     vec3 h=normalize(L+V);
     float nh=sat(dot(N,h)),hv=sat(dot(h,V));
     vec3 F=fresnel(f0,hv);
@@ -88,7 +91,7 @@ vec3 directPanel(vec3 root,vec3 N,vec3 V,vec3 diffuse,vec3 f0,float alpha2,float
     vec3 spec=F*D*G;
     if(fiber>0.)spec=mix(spec,filament(T,h,diffuse,rough),fiber);
     scattered+=(1.-F)*diffuse*incoming*nl;
-    return ((1.-F)*diffuse+spec)*incoming*nl;
+    return ((1.-F)*diffuse+spec*specScale)*incoming*nl;
 }
 // Cosine-weighted irradiance. The full path mode follows two surface
 // interactions in the current pose. Hybrid only corrects contact between
@@ -103,8 +106,12 @@ vec3 indirect(vec3 origin,vec3 norm,vec3 L,uint pixelSeed) {
     for(int k=0;k<=2;k++) {
         float t=giMode==1?3.5:640.;
         int inst;
-        int j=intersectAll(origin,dir,false,t,inst);
-        if(giMode==1&&(j<0||inst==selfIndex))return gi.rgb;
+        // Hybrid corrects only a nearer external hit. Skip the receiver's
+        // acceleration structure until there is such a hit to occlude.
+        int j=intersectExcept(origin,dir,false,t,inst,giMode==1?selfIndex:-1);
+        // Keep the earlier instance on exact distance ties, as in intersectAll.
+        if(giMode==1&&(j<0||covers(selfIndex,origin,dir,
+            selfIndex<inst?uintBitsToFloat(floatBitsToUint(t)+1u):t)))return gi.rgb;
         if(j<0){
             value+=weight*(ambient+fill*smoothstep(edge-.012,edge+.012,dot(fillDir,dir)));
             break;
@@ -112,6 +119,7 @@ vec3 indirect(vec3 origin,vec3 norm,vec3 L,uint pixelSeed) {
         Primitive hit=faces[j];
         vec3 a=coating(hit);
         if(a.r<0.){
+            a*=lampGain(j);
             if(giMode==1)return mix(gi.rgb,abs(a),.32*(1.-smoothstep(.08,1.3,t)));
             value+=weight*abs(a);break;
         }
@@ -157,7 +165,7 @@ vec3 interior(vec2 q,float cosV,vec2 lateral) {
     return radiance*(1.-.81*rail)*(1.-.88*shutter)*smoothstep(.12,.72,cosV);
 }
 void main(){
-    if(hasMasks && kind>=32 && removed(kind-32,uv,opacity))discard;
+    if(hasMasks && imported(kind) && removed(kind-32,uv,opacity))discard;
     vec3 V=normalize(eye-p);
     vec3 N=normalize(n);
     if(dot(N,V)<0.)N=-N;
@@ -216,6 +224,20 @@ void main(){
             vec2 lateral=vec2(dot(V,T),dot(V,B))/max(.24,dot(N,V));
             behind=interior(uv,dot(N,V),lateral);
         }
+    }else if(kind==31){
+        // The chord through the luminous gas shortens towards the edges of
+        // a tube. Remove axial foreshortening. Preserve integrated radiance
+        // when the glass becomes narrower than one pixel.
+        float transverse=sqrt(max(.002,1.-sq(dot(V,B))));
+        float chord=sat(dot(V,N)/transverse);
+        float body=sqrt(max(0.,(chord*chord-.178)/.822));
+        float resolved=1.-smoothstep(.24,1.04,length(fwidth(n)));
+        float core=mix(.706,body,resolved);
+        vec3 plasma=mix(a,a+vec3(dot(a,vec3(.051,.02,.006))),core*core);
+        behind=plasma*(.78+18.6*core)*(.962+.076*dust.x);
+        // Keep real unlit opaline glass and reflected practicals at gain 0.
+        a=mix(vec3(.403,.407,.364),a,.28);
+        rough=.119+.072*wear;metal=.024;patina*=.38;microN*=.13;
     }else if(kind==5||kind==11||kind==13||kind==14){
         rough=.284;
         metal=0.;
@@ -334,8 +356,42 @@ void main(){
         metal=.02;
         patina+=(fine.w-.5)*.54;
         microN+=(fine.yz-.5)*.61;
+    }else if(kind==29){
+        // A folded blade. The primary rib runs down u=.5 and the finer
+        // veins branch out toward the tip. Fade ribs below pixel scale.
+        float delta=abs(uv.x-.5);
+        float rib=1.-smoothstep(.003,.018+fwidth(delta),delta);
+        float t=uv.y*8.-delta*(2.+uv.y*1.3);
+        float trace=abs(fract(t)-.5);
+        float vein=(1.-smoothstep(.009,.051+fwidth(t),trace))*(1.-smoothstep(.075,.4,fwidth(t)));
+        float detail=rib*(1.-smoothstep(.028,.12,fwidth(uv.x)))+.41*vein;
+        rough=.486+fine.x*.181;
+        metal=0.;
+        a*=vec3(1.+.081*detail,1.,1.-.17*detail);
+        patina+=.39*detail+.177*(fine.z-.5);
+        microN+=vec2(.073*detail*sign(uv.x-.5),0.);
+    }else if(kind==30){
+        // Bark follows the local circumference and axial distance in metres.
+        vec2 bark=uv*vec2(.41,.069);
+        vec4 groove=texture(randomMap,bark+vec2(.009*dust.x,0.));
+        vec4 split=texture(randomMap,bark*vec2(4.3,1.74)+.031*groove.yz);
+        float crack=1.-smoothstep(.037,.187,abs(groove.x-.14));
+        rough=.879;metal=0.;
+        microN+=vec2(.368*(groove.y-.5)+.19*(split.x-.5),.101*(split.z-.5));
+        patina+=(groove.w-.5)*.61+.28*(split.z-.5)-.55*crack;
     }
-    if(kind>=32){
+    float water=0.;
+    float clearLayer=0.;
+    if(kind>=CEDAR){
+        landscapeFinish(a,N,rough,metal,microN,patina,cavity,water);
+    }else if(kind==SEALER){
+        sealedFloor(a, N, rough, metal, microN, patina, cavity, clearLayer);
+    }else if(kind>=LACQUER){
+        formedFinish(a, N, rough, metal, microN, patina, cavity, clearLayer);
+    }else if(kind>=160){
+        workshop(a, N, V, rough, metal, microN, patina, cavity, emit, water);
+    }
+    if(imported(kind)){
         int layer=kind-32;
         vec4 params=texelFetch(propLayers,ivec2(layer,0),0);
         vec4 secondary=texelFetch(propLayers,ivec2(layer,1),0);
@@ -374,11 +430,17 @@ void main(){
             microN=params.z*normalMap.xy/max(.055,normalMap.z);
         }else{microN=vec2(0.);optics.y=0.;}
     }
+    emit*=luminosity;
+    behind*=luminosity;
     // A film of dust and minute packing marks in object space.
     a=clamp(a*(1.+patina),vec3(.001),vec3(.98));
     rough=kind<32?clamp(rough+(dust.x-.5)*.128+.076*(micro-.5),.084,.928):clamp(rough,.084,1.);
     N=normalize(N+microN.x*T+microN.y*B);
+#ifdef RAIN
+    coatRain(a,Ng,N,rough,metal,water,max(length(du),length(dv)));
+#endif
     vec3 F0=mix(vec3(glass?.077:.039),a,metal);
+    if(water>0.)F0=mix(F0,vec3(.0204),water);
     float nv=max(.0004,dot(N,V));
     vec3 u=normalize(cross(sun,abs(sun.z)>.96?vec3(1.,0.,0.):vec3(0.,0.,1.)));
     vec3 L=normalize(sun+solarSample.x*u+solarSample.y*cross(sun,u));
@@ -400,21 +462,46 @@ void main(){
     float occlusion=clamp(gi.a,0.,1.);
     float shadow=0.;
     if(nl>.001&&dot(Ng,L)>-.068)shadow=visible(root,L);
+    if(shadow>0.)shadow*=lightThrough(root,L,1.e8);
     vec3 diffuse=a*(1.-metal);
+    float pigment=clearLayer*(kind==LACQUER?.061:.027);
+    vec3 baseDiffuse=diffuse;
+    diffuse*=1.-pigment;
     vec3 spec=F*D*G;
     if(optics.y>0.)spec=mix(spec,filament(T,h,diffuse,rough),optics.y);
     vec3 direct=((1.-F)*diffuse+spec)*sunlight*nl*shadow;
     vec3 diffusePart=(1.-F)*diffuse*sunlight*nl*shadow;
+    if(pigment>0.&&shadow>0.)direct+=sunlight*shadow*baseLobe(N,V,L,baseDiffuse,pigment,rough);
+    if((kind==29||kind==CANOPY||kind==WASHI) && dot(Ng,L)<-.001){
+        // Sunlight transmitted through one blade. Probe the opposite
+        // hemisphere for surrounding leaves instead of lighting the shadow.
+        vec3 exitPoint=p-Ng*.00061+L*.00022;
+        float back=max(0.,-dot(N,L))*visible(exitPoint,L);
+        vec3 trans=kind==WASHI?vec3(.273,.267,.249)*a:vec3(.558,.734,.285)*sqrt(a)*.38;
+        direct+=trans*sunlight*lightThrough(exitPoint,L,1.e8)*back;
+    }
     vec3 R=reflect(-V,N);
     float glazing=1.-rough;
     vec3 specEnv=reflectedSky(R,rough)*occlusion+gi.rgb*.37;
     float refl=clamp((.59-rough)*3.,0.,1.);
+    float film=0.;
+#ifdef RAIN
+    if(reflectMode>0)film=water*(1.-smoothstep(.14,.37,rough));
+#endif
+    // Integrate small reflections of rectangular light sources along the
+    // same ray as the surroundings. Cross-fade out the direct estimator.
+    if(reflectMode>0&&clearLayer>0.)film=max(film,clearLayer*(1.-smoothstep(.118,.237,rough)));
     if(reflectMode>0&&refl>.012&&emit==0.&&dot(R,Ng)>.0){
         seed=hash(uint(ivec2(gl_FragCoord.xy).x)*876427u+uint(ivec2(gl_FragCoord.xy).y)*17863u+sampleSeed);
         float radial=rough*rough*.516;
         vec3 dir=cosineDir(R,radial*radial*rand(),TAU*rand());
         vec3 rads=pathRadiance(root,dir,rough,1.);
+        // On smooth water, sample the emitter through the specular lobe
+        // rather than hoping that an area sample strikes a very narrow peak.
+        if(film>0.)rads+=film*coatReflection(root,dir);
         float weight=glass?1.:refl*mix(.286,.787,metal);
+        if(water>0.)weight=mix(weight,1.,water);
+        if(clearLayer>0.)weight=mix(weight,refl*.91,clearLayer);
         specEnv=mix(specEnv,rads,weight);
     }
     vec3 envF=F0+(max(vec3(glazing),F0)-F0)*pow5(1.-nv);
@@ -422,7 +509,19 @@ void main(){
     seed=hash(pixelSeed+975372u);
     for(int i=0;i<cardCount;i++){
         vec2 xi=fract(stratum+vec2(rand(),rand()));
-        direct+=directPanel(root,N,V,diffuse,F0,alpha2,nv,xi,i,T,optics.y,rough,diffusePart);
+        float dist;int inst;vec3 ln;
+        vec3 incoming=cardSample(root,i,xi,ln,dist);
+        if(dot(N,ln)<=0.||dot(incoming,incoming)==0.||intersectAll(root,ln,true,dist,inst)>=0)continue;
+        incoming*=lightThrough(root,ln,dist);
+        if(pigment>0.)direct+=incoming*specularScale(cards[i])*baseLobe(N,V,ln,baseDiffuse,pigment,rough);
+        direct+=directEmitter(incoming,ln,N,V,diffuse,F0,alpha2,nv,T,optics.y,rough,(1.-film)*specularScale(cards[i]),diffusePart);
+    }
+    for(int i=0;i<sparkCount;i++){
+        vec3 ln;float dist,spread;int inst;
+        vec3 flux=sparkSample(i,root,ln,dist,spread);
+        if(dot(N,ln)<=0.||intersectAll(root,ln,true,dist,inst)>=0)continue;
+        flux*=lightThrough(root,ln,dist);
+        direct+=directEmitter(flux,ln,N,V,diffuse,F0,min(1.,alpha2+.39*spread),nv,T,optics.y,rough,1.,diffusePart);
     }
     vec3 bounce=indirect(root,Ng,L,pixelSeed);
     vec3 outLight=direct+cavity*(bounce*diffuse+envF*specEnv*(1.-.31*rough))+emit*a+behind;

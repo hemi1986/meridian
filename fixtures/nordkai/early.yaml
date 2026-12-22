@@ -1,0 +1,94 @@
+version: 1
+id: fruehschicht
+title: Frühschicht · Vom Depot zum Zeitungsstand
+fps: 24
+sets:
+  shop: depot.yaml
+  plaza: market.yaml
+music:
+  times_s: [0, .50, .98, 1.55, 2.03, 2.54, 3.125, 3.666, 4.21, 4.66, 5.19, 5.736, 6.28]
+  marks: {power: 1, smoke: 3, dawn: 6, press: 9}
+  actions:
+    - {world: shop, object: power-001-lever, start: .45, end: 1, rot: [0,0,58]}
+shots:
+  - shot: strom
+    label: Fahrstrom
+    world: shop
+    beats: 3
+    note: Am Kontakt des Trennschalters blitzt ein kurzer Lichtbogen auf.
+    target: power-001-switch
+    include: [power-001-board, power-001-lever, power-001-lamp]
+    must_see: [power-001-lever:handle]
+    portrait: {radius: .397, bias: [.186,.018,0], fill: .847, yaw: 16}
+    mode: cross
+    yaw: 19
+    pitch: 7
+    fov: 41
+    radius: .349
+    travel: .31
+    fill: .88
+    bias: [.042,.063,0]
+    iris_mm: 6
+    effects:
+      - {id: arc, kind: sparks, attach: power-001-switch:contact, pos: [0,0,.005], velocity: [.62,1.05,.82], start: .93, stop: 1.34, light_gain: 23, rate: 258, life: .54, radius: .0018}
+      - {id: rising, kind: smoke, attach: power-001-switch:contact, pos: [0,0,.006], velocity: [.053,.29,.12], wind: [.043,0,.015], radius: .015, density: 1.075, tint: "99a4ac", start: 1, stop: 2.93, life: 1.86}
+  - shot: abstellung
+    label: Vor der ersten Fahrt
+    world: shop
+    beats: 3
+    note: In der schmalen Wagenhalle steht ein blauer Triebwagen unter den Arbeitslampen.
+    target: motor:nose
+    must_see: [motor:lamp, motor:port, motor:route]
+    mode: approach
+    yaw: 29
+    pitch: -.4
+    radius: 2.54
+    fill: .83
+    fov: 49
+    travel: .123
+    iris_mm: 17
+    arc: 17
+    pitch_arc: 4
+    effects:
+      - {id: coolant, kind: steam, attach: motor, pos: [.34,.77,8.953], velocity: [.474,.361,.094], wind: [.26,.094,.041], start: 0, stop: 2.44, warmup: 1.54, radius: .029, density: .37, rate: 149, life: 1.82}
+  - shot: zustellung
+    label: Erste Ausgabe
+    world: plaza
+    beats: 3
+    note: Am Gepäckträger vor dem Zeitungsstand hängt die Ledertasche der Post.
+    target: post-001-address:face
+    include: [post-001-case, post-001-flap, post-001-strap-0, post-001-strap-1, post-001-rear-tyre]
+    must_see: [post-001-address:face]
+    portrait: {radius: .296, fill: .86, bias: [.012,-.038,0], fov: 36, yaw: -29, pitch: 10, iris_mm: 12}
+    mode: cross
+    yaw: -19
+    pitch: 8
+    travel: .31
+    fill: .79
+    fov: 44
+    radius: .483
+    bias: [.096,-.043,0]
+    iris_mm: 19
+    arc: 17
+    pitch_arc: 6
+  - shot: verkauf
+    label: Die Morgenpost
+    world: plaza
+    beats: 3
+    note: Ein Bogen über die Bordsteinkante zeigt den Kiosk im Licht des neuen Tages.
+    target: kiosk:till
+    must_see: [kiosk:sign, kiosk:counter]
+    portrait: {radius: 2.98, fill: .856, bias: [.179,.66,0], fov: 39, pitch: -.5, yaw: 6, must_see: [clock:face], safe_margin: .123}
+    mode: orbit
+    radius: 2.251
+    bias: [-.522,.397,0]
+    fill: .825
+    fov: 46
+    iris_mm: 15
+    yaw: 16
+    pitch: 1
+    sweep: 10
+    arc: 13
+    pitch_arc: 3
+    effects:
+      - {id: morning, kind: dust, pos: [-.35,1.72,.34], extent: [4,3.36,5], rate: 135, radius: .0018, wind: [.154,.04,.16], warmup: 4.7, stop: 3}

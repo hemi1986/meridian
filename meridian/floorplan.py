@@ -37,7 +37,8 @@ def view(project, row, tall):
     start, stop = row["local"]
     frames = np.rint(np.linspace(start, stop - 1, min(97, stop - start))).astype(int)
     # Exact endpoints of every named action are always retained.
-    steps = sorted(set(frames.tolist()).union(*(a["local"] for a in row["actions"])))
+    steps = set(frames.tolist())
+    steps.update(t for a in row["actions"] for t in a["local"] if start <= t < stop)
     steps = sorted(set(steps).union(*((e["local"][0], e["local"][1] - 1) for e in row["effects"])))
     path = []
     for frame in steps:
@@ -65,7 +66,7 @@ def landmarks(project, row):
         cloud = rig.fx.all(i) if rig.fx else None
         for key, tall in (("16x9", False), ("9x16", True)):
             camera = rig.camera(i, tall, matrices=poses)
-            tx = transmittance(cloud, camera.eye, points) if cloud is not None else np.ones(len(ids))
+            tx = transmittance(cloud, camera.eye, points, project.scene.environment.haze)
             for name, pt, t in zip(ids, points, tx, strict=True):
                 stats = row["lenses"][key]["landmarks"][name]
                 u, v, _ = camera.project(pt, 9 / 16 if tall else 16 / 9)
@@ -73,10 +74,32 @@ def landmarks(project, row):
                 stats["transmission"] = min(stats["transmission"], float(t))
 
 
+def _cluster(coords, edges, budget):
+    """Keep contiguous small outlines before selecting long creases.
+
+    Cluster the *crease graph* after measuring dihedrals on the full mesh.
+    Simplifying the triangles first would invent facets on smooth castings.
+    """
+    count = max(8, round(np.sqrt(budget) * 0.55))
+    center = (coords.max(0) + coords.min(0)) * 0.5
+    step = max(1.0e-6, np.ptp(coords, axis=0).max() / count)
+    cells = np.rint((coords - center) / step).astype(np.int64)
+    stride = count + 2
+    keys = cells @ np.array([1, stride, stride * stride])
+    _, groups = np.unique(keys, return_inverse=True)
+    groups = groups.reshape(-1)
+    sizes = np.bincount(groups)
+    points = np.column_stack([np.bincount(groups, weights=a) / sizes for a in coords.T])
+    links = groups[edges]
+    links.sort(axis=1)
+    unique = np.unique(links[links[:, 0] != links[:, 1]], axis=0)
+    return points.round(5), unique
+
+
 def _wire(mesh, asset, budget):
     """A bounded set of creases. External models and footage only expose their boxes."""
     vertices = mesh.v[:, :3].astype(float)
-    if asset.startswith("library.") or len(mesh.f) > 100000 or budget < 80:
+    if asset.startswith("library.") or len(mesh.f) > 200000 or budget < 80:
         corners = np.array(list(product(*zip(vertices.min(0), vertices.max(0)))))
         edges = [(i, j) for i in range(8) for j in range(i + 1, 8) if i ^ j in (1, 2, 4)]
         return dict(points=corners.round(5).ravel().tolist(), lines=np.ravel(edges).tolist(), proxy=True)
@@ -93,11 +116,18 @@ def _wire(mesh, asset, budget):
     normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)
     pairs = np.stack([faces, np.roll(faces, 1, axis=1)], axis=2).reshape(-1, 2)
     pairs.sort(axis=1)
-    order = np.lexsort(pairs.T)
-    edges, start, count = np.unique(pairs[order], axis=0, return_index=True, return_counts=True)
+    # Encode each undirected edge once. A single sort on scalar keys keeps
+    # detailed castings in the viewer without raising the output line budget.
+    code = pairs[:, 0].astype(np.int64) * len(coords) + pairs[:, 1]
+    order = np.argsort(code, kind="stable")
+    start = np.r_[0, np.flatnonzero(np.diff(code[order])) + 1]
+    count = np.diff(np.r_[start, len(code)])
+    edges = pairs[order[start]]
     a, b = order[start] // 3, order[start + count - 1] // 3
     keep = (count != 2) | (np.einsum("ij,ij->i", normals[a], normals[b]) < 0.957)
     edges = edges[keep]
+    if len(edges) > 2 * budget:
+        coords, edges = _cluster(coords, edges, budget)
     if len(edges) > budget:
         delta = coords[edges[:, 1]] - coords[edges[:, 0]]
         edges = edges[np.argsort(-np.sum(delta * delta, axis=1), kind="stable")[:budget]]

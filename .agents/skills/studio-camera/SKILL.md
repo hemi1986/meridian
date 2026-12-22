@@ -1,6 +1,6 @@
 ---
 name: studio-camera
-description: "Use for automatic camera moves, manual lens keyframes, subject tracking, depth of field, collision checks and 9:16 reframing in Meridian Studio."
+description: "Use for fitting a camera to a local image, automatic camera moves, manual lens keyframes, subject tracking, depth of field, collision checks and 9:16 reframing in Meridian Studio."
 ---
 
 # Meridian · Kamera
@@ -8,6 +8,22 @@ description: "Use for automatic camera moves, manual lens keyframes, subject tra
 <!--STUDIO_ROOT-->
 
 Lies `.\studio.cmd schema move --json` und prüfe mit `compile` die Objektmaße. Beschreibe je Schnitt den ersten und letzten Bildinhalt, die Blickführung und das entscheidende Ereignis.
+
+## Perspektive einer Bildstudie übernehmen
+
+Wähle die Methode nach den verfügbaren Messungen. Bei parallelen Kanten, einer Höhenangabe und einem noch offenen Set beginne mit [blockout](../../../docs/Rohbau.md). Für ein bereits gebautes Set nutzt du die bekannten 3D-Punkte.
+
+Bei einer passenden 3D-Geometrie und lokal gebundener Referenz nutze `schema camera-fit` und die [Kameraprobe im Studio](../../../docs/Kameraprobe.md). Markiere eindeutige Bildpunkte bei voller Auflösung. Ordne sie Anschlüssen oder Positionen in Metern zu. Verteile mindestens sechs Messpunkte im Raum und behalte weitere Merkmale mit `check: true` zur Kontrolle zurück. Bei einer ebenen Fläche brauchst du mindestens vier Punkte und den vertikalen Bildwinkel der Quelle. Setze die Toleranz vor der Messung.
+
+```powershell
+.\studio.cmd camera-fit .work\dreh\sets\ort messung.yaml --out .work\blick --json
+```
+
+Prüfe `offenders`, `worst_check_px`, Bildausschnitt und `Fit.html`. Ein falsch identifizierter Pfosten und abweichende Modellmaße haben verschiedene Ursachen. Suche die Ursache am Bild. Verwende bei ungeeigneten Vorlagen eine begründete freie Kamera. Übernimm nach erfolgreicher Messung `camera.yaml` für einen festen Blick oder `framing.yaml` relativ zum Ziel in den passenden Shot. Prüfe Bewegung und das zweite Format getrennt.
+
+## Blick aus dem Browser übernehmen
+
+Mit `.\studio.cmd tour ORT --frame 60 --out .work\Set.html --json` exportierst du eine [lokale 3D-Probe](../../../docs/Setbesuch.md). Ein Klick trifft Dreiecke, `K` speichert eine Kamera. Nutze `.\studio.cmd reframe ORT blick.json --shot einstellung --out .work\probe --json` für eine eigene Kopie. `--end zweiter.json` verbindet zwei feste Blicke mit gleicher Blende. `--portrait` wählt das Hochformat. Prüfe mit `check` und Einzelbildern die neue Sicht und den gesamten Weg.
 
 ## Automatische Kamera
 
@@ -56,3 +72,13 @@ Bei einem neuen Set arbeite zuerst mit `schema coverage`. Nutze `source: board` 
 ```
 
 Prüfe die Auswahl über `coverage.json` und das Kontaktblatt beider Richtungen. Übernimm `takes.yaml` nur, wenn der Inhalt zum Board passt. Bei `blocked` prüfe die in den abgelehnten Einstellungen genannten Hindernisse. Lies für Bedingungen und Grenzen `docs/Kamerafolgen.md`.
+
+## Fahrt und Schärfe getrennt planen
+
+Kontrolliere die [Schärfe am Motiv](../../../docs/Abnahme.md#schärfe-am-motiv-messen) mit `proof --phase motion` und `kind: focus` vor der Beleuchtungsprobe. Nutze `metric: coc_px` mit der Bildhöhe der Lieferung für die Größe des Unschärfekreises und `plane_error_m` für den Abstand zur Schärfeebene. Prüfe bei einem Schärfewechsel beide Ebenen vor und nach dem Übergang. Ein fast geschlossener Blendenkreis kann die Fahrt unsichtbar machen. Sieh das Motiv in der Maske und einer Filmprobe an.
+
+Setze bei einem vorbeifahrenden Motiv `lock_eye_at: 1` für die Basis am Endpunkt des Zielankers. In `mode: hold` schwenkt der Blick mit, während das Stativ am Ort bleibt. Bei einer Fahrt steuert `window` den normierten Bereich, in einer Partitur steuert `move_beats` den lokalen Beatbereich. Plane die Schärfe auf einen eigenen Anker mit `focus.target`, optionalem `source` und `focus_beats` oder `focus.window`. Kontrolliere beide Entfernungen und eine Zwischenlage mit positiver Blendenöffnung. `proxy` zeigt den geometrischen Ausschnitt. Die Schärfentiefe wird im Filmrenderer beurteilt.
+
+Für `score`, `story` und `coverage` kannst du unter `portrait` den Ausschnitt mit `radius`, `bias`, `fill`, `yaw`, `pitch`, `fov` oder `iris_mm` anpassen. Ergänze bei Bedarf `must_see` und erhöhe `safe_margin` für Motive am Bildrand. Grundbewegung, Zeitpunkt und gemeinsame Sichtbedingungen bleiben erhalten. Prüfe beide Fassungen wie in `docs/Kamerafolgen.md`.
+
+Die Kamerasuche tastet eine sehr kleine Silhouette bei Bedarf dichter ab. Prüfe bei verdeckter Schrift die Ausrichtung, den Abstand und die tatsächlich zusammengehörenden Teile in `include`. Halte den entscheidenden Schriftanker unter `must_see`. Der Suchbericht zählt feinere Proben unter `refined_frames`.
