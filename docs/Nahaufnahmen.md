@@ -49,6 +49,10 @@ Achte auch auf explizit gesetzte Füllungen. Wenn die Auswahl abgeschaltet wird,
 
 ## Was Geometrie und Licht leisten
 
+Bei stark gealterten Keramikgefäßen treten kleine dunkle Punkte, dünne Linien und matte Bereiche in der Glasur hervor. Helle Scherbenflächen richten sich nach den tatsächlich ausgebrochenen Stellen am Rand. Die Holzplatte bekommt Riefen und aufgeraute Stellen entlang der Fasern. Über `wear` dosierst du die Spuren pro Gegenstand. Die zusätzlichen Alterungseffekte setzen bei der Keramik oberhalb von 0,55 und auf der Holzplatte oberhalb von 0,57 ein. Für einen direkten Vergleich ändere nur einen Gegenstand und halte Kamera, Licht, Startwert und Renderprofil fest.
+
+Die [Lichtprobe am Tisch](Leuchtflaechen.md) verwendet dasselbe Storyboard. Sie zeigt, wie du die vorberechnete Beleuchtung kleiner Lichtquellen getrennt vom Material prüfen kannst.
+
 - `set.table@1` baut feine Hartholzplatten mit gerundeten Kanten. Bei einzelnen Brettern liegt unter der Fuge eine Feder. Holzfasern, Gebrauchsspuren, matte Ringe und nasse Stellen folgen der lokalen Oberfläche. Nässe verändert die Reflexion direkt auf dem Holz.
 - `set.ledger@1` baut Deckel, Rücken und Papierlagen. An der Schnittkante sind die Seiten in Lagen zusammengefasst. Das Material zeichnet die engen Linien bei ausreichender Bildauflösung.
 - `set.crock@1` formt Außenwand, Innenwand, Fuß und bei der Tasse den Henkel. An beschädigter Glasur kommt der Scherben zum Vorschein. Die Oberfläche der Flüssigkeit steigt am Innenrand an. Kaffee kann kleine Luftblasen tragen.

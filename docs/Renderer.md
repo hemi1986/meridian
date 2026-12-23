@@ -82,7 +82,13 @@ Bei `BARK` (30) folgen die Furchen dem Umfang und der Länge des Astes. Die Geom
 
 Der Algorithmus zielt auf überzeugende Videobilder bei reproduzierbarer Zeit. Geometrische Näherungen für indirekte Oberflächen, die endliche Länge der Pfade und die Materialmodelle begrenzen die physikalische Genauigkeit. Für ein sich bewegendes großes Licht oder eine wechselnde Tageszeit müsste sich auch die vorberechnete Beleuchtung ändern. Bei animierten Skins verändert sich die sichtbare Oberfläche in jeder Teilzeit. Der statische Lichtcache beschreibt hier die Startpose. Nutze für starke Verformung und wechselnden Kontakt `--gi path`.
 
+Bei schmalen Röhren und kleinen Lichtquellen kann `environment.sample_emitters: true` die Streuung des indirekten Lichts senken. Plane zusätzliche Sichtprüfungen ein. Vergleiche mit der [Probe im Nachtarchiv](Leuchtflaechen.md).
+
 ## Unterbrochene Lichtberechnung
+
+Für die Wiederverwendung einer fertigen Lichtkarte zählt der Inhalt der Lichtrechnung. Meridian prüft Positionen und Normalen der Empfänger, Strahlbaum, Dreiecke, Lichtkreise, Masken, Ausrichtung, Lichtquellen, Pfadzahl, Rechenkern und Gerät. Eine geänderte Beschreibung eines Bauteils kann eine neue Geometrieprüfung auslösen. Bleiben die Eingaben der Lichtrechnung identisch, darf der Renderer die Lichtkarte weiterverwenden. Der Prüfschlüssel für ein ganzes Filmbild enthält zusätzliche Angaben wie den Kameraweg und das sichtbare Material. Die erste Berechnung nach dem Umstieg auf dieses Schlüsselformat benötigt einen neuen Lichtdurchlauf.
+
+Beim Speichern schreibt Meridian zuerst die vollständigen Daten in eine temporäre Datei im Zielordner. Blockiert ein Windows-Leser kurz das Ersetzen des letzten Standes, folgen bis zu sechs weitere Versuche mit insgesamt höchstens 1,26 Sekunden Wartezeit. Bleibt die Sperre bestehen, meldet der Aufruf den Fehler. Die bisherige Datei bleibt erhalten.
 
 Bei einem Abbruch während der indirekten Beleuchtung starte denselben Befehl mit demselben Cache erneut. Das gilt auch für `bake`, `frame`, `passes` und die Filmproduktion. Sobald für ein Modell mehr als eine Rechenladung nötig ist, sichert das Studio die bereits fertig summierten Blöcke unter `light/.parts` im Cache. Enthält ein Block mehrere langsame Durchgänge, wird nach einem abgeschlossenen Durchgang auch die Zwischensumme gesichert, sobald mindestens vier Sekunden seit der letzten Sicherung verstrichen sind. Ein einzelner aktiver Aufruf des Grafiktreibers kann länger dauern.
 

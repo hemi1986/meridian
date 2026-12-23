@@ -1,0 +1,2 @@
+# Sample luminous mesh triangles when baking the film lighting.
+sample_emitters: true

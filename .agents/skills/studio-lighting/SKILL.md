@@ -24,6 +24,8 @@ Bei Scheinwerfern gilt `cone_deg` für die beiden vollen Öffnungswinkel. `specu
 
 ## Schätze Rechenaufwand und Rauschen
 
+- Wenn eine kleine sichtbare Leuchtfläche fleckiges indirektes Licht erzeugt, teste [zusätzliche Flächenproben](../../../docs/Leuchtflaechen.md). Setze `sample_emitters: true` in der Vorgabe für `design` oder unter `environment` in der Szenenquelle. Vergleiche zwei getrennte Projekte mit identischem Seed, Kameraweg und Renderprofil. Lies `emissive_triangles` im Bericht von `bake` und beurteile in `preview` die angestrahlte Fläche, einen verdeckten Punkt und einen Hintergrundbereich. Protokolliere die zusätzliche Rechenzeit. Bei gleichem Zeitbudget prüfe auch die Basis mit mehr Pfaden. Die Option wirkt innerhalb des jeweiligen lokalen Strahlbaums.
+
 ```powershell
 .\studio.cmd bake projects\orbital --rays 256 --json
 .\studio.cmd frame projects\orbital --frame 308 --gi hybrid --rays 256 --samples 24 --out .work\kontakt.png --json

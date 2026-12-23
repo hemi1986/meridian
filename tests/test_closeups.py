@@ -11,7 +11,8 @@ from meridian.artdirection import Guide, drink_cue, insert_targets, mentions
 from meridian.catalog import builder_sources, recipe
 from meridian.generators import finishes as ft
 from meridian.generators.atelier import CROCKS
-from meridian.io import read, write, write_yaml
+from meridian.io import digest, read, write, write_yaml
+from meridian.pacing import window
 from meridian.render import Profile, Renderer
 from meridian.surfaces import label
 
@@ -218,6 +219,64 @@ class Direction(Sandbox):
         )
         self.assertIn("conflicting_drinks", [r["issue"] for r in report["analysis"]["review"]])
         self.assertNotIn("drink", report["objects"]["mug"]["params"])
+
+    @unittest.skipUnless(os.getenv("MERIDIAN_GPU_TESTS") == "1", "needs GL 4.3")
+    def test_glaze_changes_under_a_locked_camera_without_rebaking(self):
+        self.story = dict(
+            version=1,
+            id="rim",
+            title="Ceramic",
+            fps=24,
+            seed=5182,
+            environment=dict(sun=[0.35, 0.58, 0.84], sun_rgb=[2.5, 2.4, 2.1], ambient=[0.19, 0.18, 0.21]),
+            objects=[
+                dict(
+                    id="bowl",
+                    asset="set.crock@1",
+                    params=dict(
+                        shape="bowl", surface="ceramic", color="985736", wear=0.94, close_detail=True
+                    ),
+                )
+            ],
+            shots=[
+                dict(
+                    id="rim",
+                    frames=8,
+                    note="Rim",
+                    camera=dict(
+                        keys=[dict(t=t, eye=[0, 0.118, 0.369], aim=[0, 0.044, 0], fov=26) for t in (0, 1)]
+                    ),
+                )
+            ],
+        )
+        p = self.project()
+        p.compile()
+        mesh = p.draws["@world"]
+        mask = mesh.v[:, 11] == ft.GLAZE
+        self.assertTrue(np.any(mesh.v[mask, 6] > 0.5))  # an exposed chip
+        cfg = Profile(144, 2, 64, 1024)
+
+        def shoot():
+            with Renderer(p, cfg) as r:
+                frame = r.frame(2, linear=True)
+                self.assertTrue(np.isfinite(frame).all())
+                return r.transport.bakes["@world"], frame
+
+        key, aged = shoot()
+        # Exchange just the glaze wear channel on the same chipped pottery.
+        # The first six columns, BVH, smooth normals and materials stay fixed.
+        with window(100) as work:
+            for age in (0.32, 0.94):
+                mesh.v[mask, 7] = age
+                mesh.key = digest(mesh.key, "glaze study", age)
+                current, image = shoot()
+                self.assertEqual(key, current)
+                if age < 0.5:
+                    fraction = (np.max(np.abs(image - aged), axis=2) > 0.005).mean()
+                    self.assertGreater(fraction, 0.025)
+                else:
+                    np.testing.assert_array_equal(aged, image)
+        self.assertEqual(work.irradiance, 0)
 
     @unittest.skipUnless(os.getenv("MERIDIAN_GPU_TESTS") == "1", "needs GL 4.3")
     def test_wood_liquid_and_cover_are_finite_and_repeatable(self):

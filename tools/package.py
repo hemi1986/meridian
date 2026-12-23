@@ -77,6 +77,7 @@ CODE = (
     "fixtures/nah/Regie.yaml",
     "fixtures/nah/Storyboard.md",
     "fixtures/nah/Automatik.md",
+    "fixtures/nah/Leuchtflaechen.yaml",
     "fixtures/nordkai/studio/prefabs/*.yaml",
     "fixtures/studio/prefabs/*.yaml",
 )

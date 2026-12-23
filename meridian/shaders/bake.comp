@@ -10,6 +10,9 @@ uniform int first, endNode;
 uniform uint start, pass, samples;
 uniform vec3 sun, sunlight, fillDir, fill, ambient;
 uniform float edge;
+#ifdef MESH_SAMPLING
+#include "mesh_lights.glsl"
+#endif
 #ifndef CIRCUITS
 #define CIRCUITS 0
 #endif
@@ -32,7 +35,15 @@ void main(){
     vec3 sum[bands], weight=vec3(1.);
     for(int i=0;i<bands;i++)sum[i]=vec3(0.);
     float ao=1.;
+#ifdef MESH_SAMPLING
+    vec3 receiver=pt.n.xyz;
+#endif
     for(int k=0;k<=2;k++) {
+#ifdef MESH_SAMPLING
+        int slot;
+        vec3 direct=meshSample(origin,receiver,target,sampleId,uint(k),slot);
+        sum[slot]+=weight*direct;
+#endif
         float t=512.;
         int j=traceMesh(first,endNode,origin,d,false,t);
         if(k==0)ao=smoothstep(.002,.721,t);
@@ -46,7 +57,13 @@ void main(){
         vec3 n=faceNormal(hit);
         if(dot(n,d)>0.)n=-n;
         vec3 a=coating(hit);
-        if(a.r<0.){sum[circuitOf(j)]+=weight*abs(a);break;}
+        if(a.r<0.){
+#ifdef MESH_SAMPLING
+            a*=cosineShare(j,hit,receiver,d,t);
+#endif
+            sum[circuitOf(j)]+=weight*abs(a);
+            break;
+        }
         if(k==2)break;
         origin+=t*d+n*.00086;
         weight*=a;
@@ -63,6 +80,9 @@ void main(){
                 sum[int(cards[i].emission.w)]+=weight*energy*cosine;
         }
         if(max(weight.r,max(weight.g,weight.b))<.002)break;
+#ifdef MESH_SAMPLING
+        receiver=n;
+#endif
         d=cosineDir(n,rand(),rand()*TAU);
     }
     for(int i=0;i<bands;i++)sRGB[local+64*i]=vec4(sum[i],i==0?ao:0.);

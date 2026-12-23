@@ -163,10 +163,23 @@ void timberInsert(inout vec3 base,inout float rough,inout float patina,inout flo
     patina=.81*(streak.x-.5)+.39*(pores.a-.5)-.32*late+.076*grainLine-.28*openPore;
     patina+=.61*(slow.w-.5)+.42*(dust.r-.5)-burl+.102*swirl*comb;
     rough=.59-.234*sealed+.15*openPore+.143*marks+.095*stain.y+.12*(streak.w-.5);
+    // Scoring first breaks through the varnish, then exposes paler
+    // fibres. Older soaked cuts are darker and less glossy at the rims.
+    float fatigue=smoothstep(.57,.98,age)*w.y;
+    float run=incisions(xy,px,vec2(.459,ply),.895)+incisions(xy,px,vec2(.322,.184),-.087);
+    float scratch=fatigue*min(1.,marks+run*smoothstep(.11,.68,tooth.a+.3*dust.x));
+    float lifted=fatigue*smoothstep(.56,.78,.5*dust.w+.32*slow.r+.31*streak.x+.14*openPore);
+    float bruise=fatigue*smoothstep(.47,.67,.67*dust.r+.35*slow.a+.053*tooth.r);
+    base=mix(base,vec3(.373,.278,.183),.61*scratch);
+    base=mix(base,vec3(.216,.171,.124),.38*lifted);
+    base*=1.-bruise*vec3(.35,.34,.29);
+    patina+=fatigue*(.36*(dust.a-.5)+.28*(tooth.x-.5))-.31*lifted*openPore;
+    rough+=.13*lifted+.082*scratch-.071*bruise;
     water=stain.w;
     rough=mix(rough,.125+.043*tooth.w,water);
     height=(-.000037*late-.000078*openPore+.000036*pores.x-.000051*marks)*(1.-.82*water);
     height+=.00016*water+.000041*stain.z;
+    height+=fatigue*(.000051*lifted-.000122*scratch);
     slope=vec3(.0051*(streak.y-.5),0.,.042*(streak.z-.5))*(1.-.85*water);
 }
 
@@ -225,6 +238,43 @@ void insertFinish(inout vec3 base,inout vec3 normal,inout float rough,inout floa
         clearLayer=(1.-raw)*(.879-.42*abrasion);
         height=.000011*ring-.00004*grain-.000044*crack-.000052*raw;
         slope=dust.slope*(.021+.153*raw)+.008*vec3(haze.yz-.5,.0);
+        float years=smoothstep(.55,.975,age);
+        // Dark iron spots spread through a much wider glaze bloom. The
+        // profile follows a turned vessel without an unwrap seam.
+        vec2 pot=vec2(x.z-.373*x.y+.19*x.x,x.y+.24*x.x+.16*x.z);
+        vec4 wash=texture(randomMap,pot*.617+.364);
+        vec4 mineral=texture(randomMap,pot*6.851+.763);
+        Stock clay=stockAt(x*1.891,w);
+        float mottle=.44*haze.r+.31*wash.w+.25*clay.corrosion;
+        float fired=smoothstep(.472,.694,mottle+.23*(spec.x-.5));
+        float sootLine=smoothstep(.61,.819,.49*spec.x+.38*wash.r+.28*mineral.a);
+        float iron=smoothstep(.662,.81,.45*mineral.r+.26*spec.r+.2*wash.r+.11*haze.a+.13*fired);
+        float loss=smoothstep(.595,.799,.38*clay.scar+.44*wash.a+.32*spec.a+.19*grain);
+        float crust=smoothstep(.63,.775,.49*haze.a+.26*clay.corrosion+.32*wash.r+.09*mineral.r);
+        float depth=x.y-.19*length(x.xz)+.0017*(wash.r-.5)+.00036*(haze.a-.5);
+        float line=abs(fract(depth/.054+.51)-.5)*.054;
+        float inlay=fineLine(line-.0022,.00052,px)*(.33+.67*smoothstep(.19,.62,mottle));
+        inlay*=years*(1.-.86*loss)*(1.-raw);
+        base*=1.-years*(.33*fired+.30*sootLine+.31*iron);
+        base=mix(base,vec3(.065,.037,.021),.62*inlay);
+        base=mix(base,vec3(.415,.287,.178),years*sat(.28*loss+.34*crust+.11*raw));
+        patina+=years*(.63*(wash.x-.5)+.74*(haze.a-.5)+.43*(spec.x-.5)-.43*iron-.25*crack);
+        rough+=years*(.22*loss+.087*crust+.064*sootLine-.052*fired);
+        clearLayer*=1.-years*sat(.66*loss+.47*crust+.25*iron);
+        height+=years*(.00004*crust-.000069*loss-.00008*iron)-.000024*inlay;
+        slope+=years*((.118+.099*loss)*dust.slope+.076*clay.slope);
+        // Freshly exposed clay inside an existing chip is lighter and
+        // porous. Dark deposits outline the transition back to glaze.
+        float broken=kind==GLAZE?years*smoothstep(.03,.87,raw):0.;
+        float edgeDirt=4.*broken*(1.-raw)*(.56+.44*wash.a);
+        float pore=smoothstep(.49,.74,.77*mineral.a+.32*spec.r);
+        vec3 biscuit=vec3(.476,.337,.216)*(.71+.47*mineral.r+.26*spec.w);
+        base=mix(base,biscuit,.76*broken);
+        base*=1.-.44*edgeDirt;
+        rough+=.089*broken;
+        clearLayer*=1.-.91*broken;
+        height-=.00018*broken*(.6+.4*pore)+.000053*edgeDirt;
+        slope+=broken*.224*dust.slope;
     }else if(kind==LEAVES_EDGE){
         vec2 page=vec2(x.x+.621*x.z,x.y);
         vec4 mote=texture(randomMap,page*vec2(3.13,18.3)+.36);

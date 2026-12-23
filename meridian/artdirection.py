@@ -485,6 +485,7 @@ class Guide(Record):
     density: Literal["bare", "sparse", "normal", "rich"] = "normal"
     auto_closeups: bool = Field(True, strict=True, exclude_if=lambda enabled: enabled)
     auto_relations: bool = Field(True, strict=True, exclude_if=lambda enabled: enabled)
+    sample_emitters: bool = Field(False, strict=True, exclude_if=lambda enabled: not enabled)
     palette: dict[Slot, Color] = Field(default_factory=dict)
     observations: list[Observation] = Field(default_factory=list, max_length=128)
     exclude: list[Name] = Field(default_factory=list, max_length=100)

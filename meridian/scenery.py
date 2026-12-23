@@ -1104,6 +1104,7 @@ class Arrangement:
             panels=panels,
             denoise=0.31,
             reflected_lights=True,
+            sample_emitters=self.guide.sample_emitters,
         )
         if "house" in self.rooms:
             # Translucent shoji re-emit diffuse sky on their inner face. The

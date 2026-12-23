@@ -74,6 +74,8 @@ class Profile:
             "textures.py",
         ]
         files.extend(("placards.py", "generators/finishes.py"))
+        if p.scene.environment.sample_emitters:
+            files.append("mesh_lights.py")
         if self.instances:
             files.append("instances.py")
         if p.materials:
@@ -545,7 +547,9 @@ class Renderer:
                     ibo,
                     index_element_size=4,
                 )
-                self.mesh[artifact] = vao
+                # Different surface meshes (e.g. UVs, poses or animation)
+                # may share the same irradiance without sharing a VAO.
+                self.mesh[key, artifact] = vao
                 self.items.extend([lights, vao])
         self.maps = resources(project, c, profile.atlas)
         self.finish_map = None
@@ -660,7 +664,7 @@ class Renderer:
         )
         uniforms(self.passes["combine"], hdr=0)
         self.draws = [
-            (i, n, self.depth_mesh[m.key], self.mesh[transport.bakes[n]])
+            (i, n, self.depth_mesh[m.key], self.mesh[m.key, transport.bakes[n]])
             for i, (n, m) in enumerate(self.p.draws.items())
             if n not in self.plate_draws
         ]

@@ -457,6 +457,12 @@ class Environment(Record):
         exclude_if=lambda x: not x,
         description="Shadowed local illumination on the reflected hit, including moving panels.",
     )
+    sample_emitters: bool = Field(
+        False,
+        strict=True,
+        exclude_if=lambda x: not x,
+        description="Sample visible emissive mesh triangles alongside each diffuse ray during the bake.",
+    )
     medium_shadows: bool = Field(False, exclude_if=lambda x: not x)
     boot_trails: list[BootTrail] = Field(default_factory=list, max_length=4, exclude_if=lambda x: not x)
     impressions: list[Impression] = Field(default_factory=list, max_length=8, exclude_if=lambda x: not x)

@@ -236,6 +236,17 @@ class Direction(Sandbox):
         self.assertTrue(result["ok"], result.get("message"))
         return read(out / "design.json")
 
+    def test_mesh_light_switch_reaches_the_staged_environment(self):
+        story = "| 0–1 | Under the desk lamp lies a book. |"
+        for name, enabled in (("lit", True), ("base", False)):
+            self.make(name, story, dict(setting="interior", density="bare", sample_emitters=enabled))
+            scene = read(self.root / name / "shoot/sets/set/studio/scene.yaml")
+            env = scene["environment"]
+            self.assertEqual("sample_emitters" in env, enabled)
+            self.assertIs(env.get("sample_emitters", False), enabled)
+        with self.assertRaises(ValueError):
+            Guide.model_validate(dict(sample_emitters=1))
+
     def test_no_guide_light_and_neighbour_and_replay(self):
         story = (
             "| 0–2 | Die Kamera nähert sich dem Tisch im Nachtarchiv. Unter der Schreibtischlampe liegt ein Buch. "

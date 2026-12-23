@@ -1,5 +1,6 @@
 """Light transport. One shared GPU acceleration structure for GI, shadows and reflections."""
 
+import hashlib
 import math
 import time
 
@@ -13,6 +14,7 @@ from .generators import hardware as mat
 from .geo import Y, Z, unit
 from .io import PACKAGE, digest, intact, intermediate, log, revision
 from .irradiance_cache import Blocks
+from .mesh_lights import distribution, proposals
 from .pacing import Paused, before_context, gpu_work
 
 
@@ -231,6 +233,27 @@ def packed_directions(n):
     return xy[:, :, 0] + 4096 * xy[:, :, 1]
 
 
+def payload_id(*arrays):
+    """Fingerprint typed light inputs, including their shape and row order.
+
+    The large strided view is the receiver list. Bound temporary storage even
+    when a set has millions of vertices. Nothing is read back from OpenGL.
+    """
+    fingerprint = hashlib.sha256()
+    for a in arrays:
+        if a is None:
+            fingerprint.update(b"none;")
+            continue
+        a = np.asarray(a)
+        fingerprint.update(f"{a.dtype.str}:{a.shape};".encode("ascii"))
+        if a.flags.c_contiguous:
+            fingerprint.update(a)
+        else:
+            for start in range(0, len(a), 65536):
+                fingerprint.update(np.ascontiguousarray(a[start : start + 65536]))
+    return fingerprint.hexdigest()
+
+
 class Cutouts:
     """Keep alpha and optional secondary-hit data in the same BVH order."""
 
@@ -243,6 +266,7 @@ class Cutouts:
         self.offset = 0
         self.smooth = False
         self.masked = False
+        self.atlas_id = None
 
     def index(self, mesh, order):
         # -1 is an ordinary opaque face. A positive/zero index holds mask
@@ -309,9 +333,13 @@ class Cutouts:
             n //= 2
         atlas = ctx.texture_array((n, n, layers), 1, dtype="f1", alignment=1)
         atlas.filter = (gl.LINEAR, gl.LINEAR)
+        alpha = []
         for k, (i, material) in enumerate(self.masks):
             metadata[i] = [k, material.cutoff, *material.wrap]
-            atlas.write(material.coverage(n), viewport=(0, 0, k, n, n, 1), alignment=1)
+            coverage = material.coverage(n)
+            alpha.append(hashlib.sha256(coverage).hexdigest())
+            atlas.write(coverage, viewport=(0, 0, k, n, n, 1), alignment=1)
+        self.atlas_id = digest(n, metadata, alpha)
         indices = ctx.buffer(metadata.tobytes() + addresses)
         corners = ctx.buffer(np.concatenate(self.entries))
         indices.bind_to_storage_buffer(6)
@@ -336,6 +364,8 @@ class Transport:
         surface_tags = (
             bool(env.light_slots) or env.reflected_lights or any(m.translucency for m in project.materials)
         )
+        self.mesh_lights = {}
+        self.bake_inputs = {}
         cutouts = Cutouts(project.materials, surface_tags)
         need_order = (
             bool(cutouts.masks)
@@ -362,13 +392,31 @@ class Transport:
                     nodes, tris, order = accel(mesh, project.cache, project.materials, ordered=True)
                 else:
                     nodes, tris = accel(mesh, project.cache, project.materials)
+                lookup = ()
                 if need_order:
+                    offset = len(cutouts.entries)
                     cutouts.index(mesh, order)
+                    lookup = (
+                        cutouts.indirect[-1],
+                        cutouts.channels[-1] if cutouts.channels else None,
+                        *cutouts.entries[offset:],
+                    )
                 if first + len(nodes) >= 2**24 or base + len(tris) >= 2**24:
                     raise ValueError("scene is too large for exact float indices, reduce tessellation")
                 branches = nodes[:, 7] > 0
                 nodes[branches, 7] += first
                 nodes[~branches, 3] += base
+                if env.sample_emitters and name not in project.rig.plates:
+                    table = distribution(tris, base)
+                    if len(table):
+                        self.mesh_lights[mesh.key] = table
+                if name not in project.rig.plates:
+                    # Cache the actual local ray data. Source edits can change
+                    # mesh.key without changing a single light path. The range
+                    # includes global BVH and primitive offsets in these arrays.
+                    self.bake_inputs[mesh.key] = payload_id(
+                        mesh.v[:, :6], mesh.circuits, nodes, tris, self.mesh_lights.get(mesh.key), *lookup
+                    )
                 bounds.append(nodes)
                 faces.append(tris)
                 self.ranges[mesh.key] = (first, first + len(nodes))
@@ -405,11 +453,15 @@ class Transport:
             self.illum,
             self.panels,
             self.channels,
+            env.sample_emitters,
+            cutouts.atlas_id,
             revision(
                 "light.py",
                 "motion.py",
                 "bvh.py",
                 "shaders/bake.comp",
+                "mesh_lights.py",
+                "shaders/mesh_lights.glsl",
                 "shaders/rays.glsl",
                 "shaders/cutouts.glsl",
                 "shaders/panels.glsl",
@@ -458,6 +510,8 @@ class Transport:
             raise ValueError("GI rays must be a multiple of 64 between 64 and 4096")
         bands = 1 + len(self.channels)
         source = shader("bake.comp", channels=bands - 1)
+        if self.mesh_lights:
+            source = source.replace("#version 430\n", "#version 430\n#define MESH_SAMPLING\n", 1)
         program = self.ctx.compute_shader(source)
         driver = tuple(self.ctx.info.get(k) for k in ("GL_VENDOR", "GL_RENDERER", "GL_VERSION"))
         device = digest(backend(), driver, source)
@@ -473,7 +527,7 @@ class Transport:
             R = pose[:3, :3]
             fixed = list(bake_cards(self.panels, self.project.rig, name))
             emitters = card_data(fixed, pose, m, slots=self.channels)
-            artifact = digest(self.key, key, R, emitters if fixed else None, rays)
+            artifact = digest(self.key, device, self.bake_inputs[key], R, emitters if fixed else None, rays)
             self.bakes[name] = artifact
             if artifact in self.lightmaps:
                 continue
@@ -511,7 +565,8 @@ class Transport:
                     return np.frombuffer(result.read(n * 16 * bands), "f").reshape(n, 4 * bands)
 
             try:
-                progress.accumulate(lightmap, sample, name)
+                with proposals(self.ctx, program, self.models, self.mesh_lights.get(key)):
+                    progress.accumulate(lightmap, sample, name)
             except Paused:
                 program.release()
                 if self.panels:
@@ -538,6 +593,11 @@ class Transport:
             depth=2,
             meshes=len(self.lightmaps),
             receivers=sum(map(len, self.lightmaps.values())),
+            **(
+                {"emissive_triangles": sum(map(len, self.mesh_lights.values()))}
+                if self.project.scene.environment.sample_emitters
+                else {}
+            ),
             key=digest(self.key, self.project.geometry, self.bakes, rays),
         )
 
