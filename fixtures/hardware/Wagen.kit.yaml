@@ -1,0 +1,45 @@
+# A rolling service cart. X width, Y elevation, Z depth. All dimensions in metres.
+version: 1
+title: Servierwagen mit zwei Wannen
+parameters: {width: 0.72, depth: 0.46, shelf: 0.785, clearance: 0.112, swivel: 19}
+sizing: {width: width, depth: depth, height: shelf}
+finishes:
+  paint: {surface: enamel, color: "50837e"}
+  steel: {surface: brightwork, color: "a1a198"}
+  zinc: {surface: zinc, color: "78776d"}
+  tyre: {surface: vulcanized, color: "292827"}
+parts:
+  lower:
+    pos: [0, $clearance, 0]
+    shape: {kind: tray, size: [$width, 0.055, $depth], inset: 0.07}
+    finish: paint
+  upper:
+    pos: [0, $shelf, 0]
+    shape: {kind: tray, size: [$width, 0.055, $depth], inset: 0.07}
+    finish: paint
+  wheels:
+    parent: lower
+    socket: foot-*
+    pivot: mount
+    shape: {kind: caster, height: $clearance, swivel: $swivel}
+    finish: zinc
+    accents: {tyre: tyre, hub: steel}
+  handle:
+    parent: upper
+    socket: right
+    shape: {kind: pull, span: {param: depth, offset: -0.14}, radius: 0.009, reach: 0.065}
+    finish: steel
+    accents: {collar: zinc}
+links:
+  posts:
+    start: {parent: lower, socket: post-*}
+    end: {parent: upper, socket: foot-*}
+    radius: 0.013
+    finish: steel
+    collar: zinc
+anchors:
+  top: {parent: upper, socket: well}
+  grip: {parent: handle, socket: grip}
+  hub: {parent: wheels, socket: axle, instance: 0}
+  contact: {parent: wheels, socket: contact, instance: 0}
+  centre: {pos: [0, {param: shelf, factor: 0.5, offset: 0.05}, 0]}

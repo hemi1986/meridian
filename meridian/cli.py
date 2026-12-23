@@ -197,9 +197,24 @@ def parser():
     c = cmd("fit-prop", "Fit a parametric kit to measured silhouettes and check unseen views on CPU")
     c.add_argument("plan", type=Path)
     c.add_argument("--out", type=Path, required=True, help="New folder for recipe, prop and comparisons")
+    c = cmd("kit-library", "List parametric components and sockets, or copy a complete editable recipe")
+    c.add_argument("--starter", help="Name from the starters list")
+    c.add_argument("--out", type=Path, help="New .kit.yaml for the selected starter")
     c = cmd("build-prop", "Compile a declarative kit into a reusable .mprop")
     c.add_argument("recipe", type=Path)
     c.add_argument("--out", type=Path, required=True, help="New .mprop file")
+    c.add_argument(
+        "--rest-on",
+        choices=("bottom", "top", "left", "right", "front", "back"),
+        help="Lay this face down on Y=0. --size refers to the resulting outer dimensions.",
+    )
+    c.add_argument(
+        "--size",
+        action="append",
+        default=[],
+        metavar="AXIS=METRES",
+        help="Drive a declared outer width, height or depth. Repeat for more",
+    )
     c.add_argument(
         "--set",
         dest="overrides",
@@ -887,10 +902,14 @@ def execute(a):
         from .fitting import fit_prop
 
         return fit_prop(a.plan, a.out)
-    if k == "build-prop":
-        from .kit import build_prop
+    if k == "kit-library":
+        from .kit import kit_library
 
-        return build_prop(a.recipe, a.out, a.overrides)
+        return kit_library(a.starter, a.out)
+    if k == "build-prop":
+        from .kit import build_prop, size_args
+
+        return build_prop(a.recipe, a.out, a.overrides, sizes=size_args(a.size), rest_on=a.rest_on)
     if k == "design-library":
         from .artdirection import library
 

@@ -1,0 +1,112 @@
+# A height-adjustable treatment or workshop bench. The right pad rides on two hinges.
+version: 1
+title: Mechanische Liege
+parameters: {lift: 0.798, tilt: 19, width: 0.54, spokes: 5}
+sizing: {height: lift}
+finishes:
+  body: {surface: cast, color: "69736c"}
+  metal: {surface: brightwork, color: "b5bab6"}
+  pivot: {surface: steelwork, color: "5b5e59"}
+  dark: {surface: vulcanized, color: "242624"}
+  leather: {surface: leather, color: "33312d"}
+  cord: {surface: leather, color: "66503e"}
+  brass: {surface: brass, color: "b68e57"}
+parts:
+  legs:
+    pos: [0, 0.078, 0.237]
+    rot: [-90, 0, 0]
+    repeat: {kind: radial, axis: y, count: 4}
+    shape: {kind: panel, size: [0.135, 0.49, 0.076], corner: 0.059, edge: 0.013}
+    finish: body
+  feet:
+    parent: legs
+    pos: [0, -0.177, -0.058]
+    shape: {kind: cylinder, radius: 0.051, depth: 0.04}
+    finish: dark
+  drum:
+    rot: [-90, 0, 0]
+    shape:
+      kind: turn
+      bore: 0.072
+      edge: 0.005
+      stations: [[0.032, 0.174], [0.114, 0.174], [0.154, 0.133], [0.185, 0.113], [0.422, 0.092], [0.445, 0.108], [0.477, 0.108]]
+    finish: body
+  bands:
+    parent: drum
+    pos: [0, 0, 0.459]
+    repeat: {kind: grid, counts: [1, 1, 2], step: [0, 0, 0.017]}
+    shape: {kind: ring, radius: 0.108, wire: 0.0032}
+    finish: metal
+  saddle:
+    pos: [0, {param: lift, offset: -0.073}, 0]
+    rot: [-90, 0, 0]
+    shape: {kind: panel, size: [0.393, 0.39, 0.084], corner: 0.081, edge: 0.015}
+    finish: body
+  shaft:
+    parent: saddle
+    socket: bottom
+    pivot: back
+    rot: [90, 0, 0]
+    shape: {kind: cylinder, radius: 0.0117, depth: 0.111}
+    finish: brass
+  wheel:
+    parent: shaft
+    socket: front
+    pos: [0, 0, -0.029]
+    shape: {kind: handwheel, radius: 0.14, spokes: $spokes}
+    finish: pivot
+    accents: {hub: metal}
+  nut:
+    parent: shaft
+    socket: front
+    shape: {kind: cylinder, radius: 0.023, depth: 0.013, segments: 6}
+    finish: brass
+  rails:
+    pos: [-0.367, {param: lift, offset: -0.0155}, 0]
+    repeat: {kind: grid, counts: [1, 1, 2], step: [0, 0, 0.32]}
+    shape: {kind: box, size: [1.164, 0.031, 0.028]}
+    finish: metal
+  seat:
+    pos: [-0.242, $lift, 0]
+    shape: {kind: cushion, size: [0.874, 0.07, $width]}
+    finish: leather
+    accents: {seam: cord}
+  footrest:
+    pos: [-0.835, $lift, 0]
+    shape: {kind: cushion, size: [0.286, 0.067, $width]}
+    finish: leather
+    accents: {seam: cord}
+  joints:
+    pos: [0.22, {param: lift, offset: 0.00949}, 0]
+    rot: [-90, 0, 0]
+    repeat: {kind: grid, counts: [1, 1, 2], step: [0, 0, 0.32]}
+    shape: {kind: hinge, length: 0.13, opening: $tilt}
+    finish: pivot
+  back:
+    parent: joints
+    instance: 0
+    socket: right
+    pivot: left
+    pos: [-0.016, -0.16, 0.00494]
+    rot: [90, 0, 0]
+    shape: {kind: cushion, size: [0.72, 0.07, $width]}
+    finish: leather
+    accents: {seam: cord}
+links:
+  piston:
+    start: {pos: [0, 0.442, 0]}
+    end: {parent: saddle, socket: back}
+    radius: 0.0715
+    finish: metal
+  jack:
+    start: {parent: saddle, socket: right}
+    end: {parent: back, socket: base}
+    radius: 0.019
+    finish: metal
+    collar: pivot
+anchors:
+  wide: {pos: [0.645, {param: lift, offset: 0.664}, 0.12]}
+  centre: {parent: seat, socket: top}
+  rest: {parent: back, socket: top}
+  crank: {parent: wheel, socket: grip}
+  hinge: {parent: joints, socket: pin, instance: 0}

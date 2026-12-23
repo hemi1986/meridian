@@ -1,0 +1,27 @@
+version: 1
+seed: 378
+setting: interior
+density: bare
+wear: 0.58
+light: day
+props:
+  liege:
+    words: [Untersuchungsliege, Liege]
+    anchor: centre
+    need: {function: reclining-bench, detail: main}
+  rollwagen:
+    words: [Rollwagen, Gerätewagen, Instrumentenwagen]
+    anchor: centre
+    need: {function: rolling-cart, size_m: {width: 0.90, height: 0.875, depth: 0.51}, tolerance: 0.005}
+  arbeitslicht:
+    words: [Arbeitsleuchte, Werkleuchte]
+    anchor: head
+    need: {function: suspended-light, size_m: {height: 1.68}}
+objects:
+  liege: {at: [-0.38, -1.12], yaw: -11}
+  rollwagen: {at: [1.37, -0.29], yaw: 16}
+  arbeitslicht: {pos: [-0.41, 3.80, -1.12], yaw: 12}
+shots:
+  shot-001: {target: liege:wide, mode: approach, radius: 1.56, fill: 0.8, yaw: 11, pitch: 6, fov: 53, travel: 0.15}
+  shot-002: {target: rollwagen:centre, mode: orbit, radius: 0.585, fill: 0.75, yaw: -14, pitch: 11, sweep: 24, fov: 40}
+  shot-003: {target: arbeitslicht:head, mode: approach, radius: 0.46, fill: 0.88, yaw: 34, pitch: -42, travel: 0.05, fov: 43}

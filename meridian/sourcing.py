@@ -225,6 +225,8 @@ def choose_offer(project, query, slot, offers, transfers):
                 continue
             failed, error = physical_checks(info, query)
             issues.extend(failed)
+            if "sizing" in info:
+                row["sizing"] = info["sizing"]
             row.update(
                 size_m=info["size_m"],
                 triangles=info["triangles"],
@@ -321,6 +323,15 @@ def acquire(path, out, *, catalog=(), fetch_from=()):
             if not pick:
                 continue
             entry, folder, scanned = pick
+            if scanned.get("sizing"):
+                # The same catalog recipe can yield several distinct offline assets in one scene.
+                proof = entry.mesh.provenance
+                variant = proof.candidate[:31] + "-" + scanned["sha256"][:16]
+                mesh = entry.mesh.model_copy(
+                    update={"provenance": proof.model_copy(update={"candidate": variant})}
+                )
+                entry = entry.model_copy(update={"mesh": mesh})
+                decisions[key]["variant"] = variant
             # Verify the same bytes at installation, including the compiled output of a kit.
             entry = pin(entry, entry.mesh.file, scanned["sha256"])
             info, _ = inspect_prop(key, entry, folder, root, query["measured_m"])
@@ -333,11 +344,12 @@ def acquire(path, out, *, catalog=(), fetch_from=()):
                 continue
             candidate = entry.mesh.provenance.candidate
             record = catalog_entry(entry)
-            if candidate in offers and key in selected and offers[candidate][0].functions:
-                record["functions"] = offers[candidate][0].functions
+            offer = offers[selected[key]][0] if key in selected else None
+            if offer and offer.functions:
+                record["functions"] = offer.functions
             if entry.need and entry.need.function:
                 record["functions"] = sorted(set(record.get("functions", [])) | {entry.need.function})
-            original_words = offers[candidate][0].words if key in selected else []
+            original_words = offer.words if offer else []
             record["words"] = list(dict.fromkeys([*(entry.words or [key]), *original_words]))[:48]
             if candidate in reusable:
                 old = reusable[candidate]

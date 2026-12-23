@@ -7,6 +7,8 @@ description: "Use for a new scene or a layout change in Meridian Studio. Lege We
 
 <!--STUDIO_ROOT-->
 
+Prüfe bei [montierten Modellen](../../../docs/Bauteile.md) den tatsächlichen Ursprung. Beim abgehängten Modell liegt er an der Decke. Für eine umgekippte Requisite setzt `rest_on: back` im Bauplan die Rückseite nach unten und den tiefsten Punkt auf y = 0. Die Außenmaße gelten in dieser Lage. Ziele für eine waagerechte Kamera auf die Objekt-ID. Ein Ziel wie `rollwagen:hub` übernimmt auch die gedrehte Ankerachse.
+
 Entwirf eine zusammenhängende Welt im Studio-Stamm. Nutze `docs/Ablauf.md`, `docs/Vertraege.md` und `.\studio.cmd schema story --json`. Starte von einer leeren Datei, wenn das Motiv von den vorhandenen Beispielen abweicht.
 
 Nutze beim [Szenenauftrag](../../../docs/Szenenauftrag.md) für jedes Pflichtobjekt eine dauerhafte ID aus `breakdown.json`. Prüfe Raummaße und ihre Herkunft, Vordergrund, Hintergrund, Zahl der Exemplare und Kontaktflächen. `support` bezeichnet eine Auflage. Eine Wandmontage mit offener Höhe braucht eine feste Weltposition in `objects.ID.pos`. Unterscheide von Meridian ergänzte Ausstattung von tatsächlich im Bild verlangten Gegenständen. Behalte das gemeinsame Set über alle Blickwinkel.

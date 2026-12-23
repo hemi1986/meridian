@@ -25,6 +25,22 @@ Hash = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 STAMP = r"(?:[0-9]{1,3}:)?[0-9]{1,6}(?:[.,][0-9]{1,6})?"
 RANGE = re.compile(rf"({STAMP})\s*(?:s\s*)?[-–—]\s*({STAMP})\s*s?")
 
+_CREDITS = re.compile(
+    r"(?:bildnachweise?|bildquellen|fotonachweise?|quellen(?: und lizenzen)?|"
+    r"(?:photo|image|picture) (?:credits?|sources)|credits|sources(?: and licenses)?)\s*:?",
+    re.I,
+)
+
+
+def story_lines(text):
+    """Keep Markdown source positions intact while excluding credit sections from scene cues."""
+    hidden = None
+    for line in text.splitlines():
+        heading = re.match(r"^ {0,3}(#{1,6})\s+(.+)$", line)
+        if heading and (hidden is None or len(heading[1]) <= hidden):
+            hidden = len(heading[1]) if _CREDITS.fullmatch(heading[2].rstrip(" #\t")) else None
+        yield "" if hidden else line
+
 
 class Beat(Record):
     frames: tuple[Frame, Frame]

@@ -2,6 +2,8 @@
 
 **0.7 in Entwicklung** · Der [Szenenauftrag und Geometriebaukasten](docs/Szenenauftrag.md) führt vom Storyboard über eine Objektliste bis zum aufgestellten Set. In der [Werkstatt](fixtures/workshop/Storyboard.md) entstehen ein verstellbarer Ventilator und eine gelochte Werkzeugtafel aus zwei YAML-Rezepten. Die fertigen Modelle lassen sich in andere Projekte übernehmen.
 
+Mit `python studio.py kit-library --json` findest du [sieben mechanische Bauteile und drei veränderbare Modelle](docs/Bauteile.md). Im [Beispiel](fixtures/hardware/Storyboard.md) baut Meridian eine Liege, einen Rollwagen und eine abgehängte Leuchte aus einem lokalen Katalog. Rollen, Streben und Kameraziele folgen den Maßen. Die Breite des Wagens schließt den Griff ein.
+
 Mit der [automatischen Modellbeschaffung](docs/Modellbeschaffung.md) wählt Meridian passende Requisiten nach Funktion, echten Maßen und Detailbedarf. Die [Miniaturwerkstatt](fixtures/sourcing/Storyboard.md) zeigt den Weg vom Auftrag über ein externes GLB bis zum zweiten Aufbau aus dem lokalen Fundus.
 
 Für [Modellierung nach Bildern](docs/Bildmodell.md) gibt es `fit-prop`. Eine maßstäbliche Frontkontur genügt für ein flaches Teil. Bei komplexen Formen passt Meridian die Maße eines Baukastens an mehrere Ansichten an. Eine zurückgehaltene Aufnahme prüft das Ergebnis. Das [Akkuschrauber-Rezept](fixtures/fitting/Akkuschrauber.kit.yaml) lässt sich auch ohne die externen Fotos direkt bauen.

@@ -14,6 +14,7 @@ from typing import Annotated, Literal, get_args
 
 from pydantic import Field, model_validator
 
+from .briefing import story_lines
 from .inscriptions import FOLDERS, read_marks
 from .layout import Pair, Relative, Zone, depths
 from .prop_library import PropEntry
@@ -754,7 +755,7 @@ def stock_words(word):
     return choices
 
 
-def mentions(text, lookup=None):
+def mentions(text, lookup=None, *, interior=False):
     hits, negative, modifiers = {}, {}, {}
     for context, word, minus, prop in phrases(text, lookup):
         if not prop and matches(word, "buecherregal* karteifach* drawer-pull*"):
@@ -790,6 +791,8 @@ def mentions(text, lookup=None):
         ):
             options = ["lake"]
         for k in options:
+            if interior and not prop and k == "house" and matches(word, "tuer* door*"):
+                continue
             (negative if minus else hits).setdefault(k, word)
             if not minus:
                 modifiers.setdefault(k, []).append(context[-3:])
@@ -1183,7 +1186,7 @@ def compounds(text, lookup):
 
 def describe(doc, text, guide, *, default_light="day", fallback_setting=None):
     # Exclude table header and time column. The parsed, verified beats carry the shot text.
-    prose = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("|"))
+    prose = "\n".join(line for line in story_lines(text) if not line.lstrip().startswith("|"))
     review = []
     lookup = prop_words(guide.props)
     (prose, *directions), marks = read_marks(guide, [prose, *(b.text for b in doc.shots)], lookup, review)
@@ -1201,6 +1204,8 @@ def describe(doc, text, guide, *, default_light="day", fallback_setting=None):
     cues = {**found, **subjects, **guide.objects, **camera_props}
     default = {"works": "interior", "archive": "archive"}.get(guide.architecture)
     setting = location(story, guide.setting, cues, fallback=default or fallback_setting)
+    if setting == "interior" and ("house" in found or "house" in negative):
+        found, negative, hints = mentions(story, lookup, interior=True)
     building = architecture(setting, story, guide)
     if setting == "shore":
         shore_words(found, hints)
@@ -1230,7 +1235,7 @@ def describe(doc, text, guide, *, default_light="day", fallback_setting=None):
     for i, b in enumerate(doc.shots, 1):
         shot_text = directions[i - 1]
         key = f"shot-{i:03}"
-        signals, omitted, _ = mentions(shot_text, lookup)
+        signals, omitted, _ = mentions(shot_text, lookup, interior=setting == "interior")
         for label, kind in insert_targets(guide, key, shot_text, signals, omitted, suppress).items():
             inserts.setdefault(label, []).append(key)
             if kind == "mug" and (drink := drink_cue(shot_text)):

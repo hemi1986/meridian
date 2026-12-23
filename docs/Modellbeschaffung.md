@@ -2,6 +2,10 @@
 
 Ein Agent gibt die Aufgabe vor und stellt einen oder mehrere Kataloge bereit. Meridian prüft die passenden Kandidaten, beschafft bei Bedarf eine freigegebene Datei und übernimmt das gewählte Modell in einen transportablen Szenenauftrag. Ein späterer Dreh kann komplett offline laufen. Der Renderer startet keine Anbieterprogramme. Quellen, Modellkataloge, Referenzbilder und Storyboards bleiben lokal.
 
+## Lokale Baupläne nach Maß
+
+Der [Bauteilkatalog](../fixtures/hardware/Katalog.yaml) bietet drei lokale Rezepte an. Bei `.kit.yaml` passt Meridian die in `sizing` deklarierten Maße an `props.ID.need.size_m` an. Die fertigen Außenmaße zählen für die Auswahl. `selection.json` nennt die gemessenen Werte, den ursprünglichen Kandidaten und für angepasste Modelle eine Varianten-ID. Ein festgelegter SHA-256-Wert muss zum gebauten `.mprop` passen. Der exportierte Katalog enthält feste Varianten. Die [Anleitung mit Beispiel](Bauteile.md) zeigt den vollständigen Ablauf.
+
 ## Eine echte GLB-Lieferung ausprobieren
 
 Die [Zeittabelle](../fixtures/sourcing/Storyboard.md) verlangt eine Modelllaterne auf der Werkbank. Die [Regie](../fixtures/sourcing/Regie.yaml) kennt Funktion, zwei Zielmaße, drei benötigte Texturkarten und das Dreiecksbudget. Der [Beispielkatalog](../fixtures/sourcing/Katalog.yaml) nennt das Objekt auf Englisch. Die Funktion `street-light` verbindet beide Seiten.

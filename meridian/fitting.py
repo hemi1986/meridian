@@ -9,7 +9,7 @@ import numpy as np
 from numba import njit
 from PIL import Image
 
-from . import forge, geo
+from . import forge
 from .fit_views import PropFit, Reference, reference
 from .io import checksum, local, read, write_json, write_yaml
 from .kit import Kit
@@ -66,8 +66,7 @@ def recipe(raw, values):
 
 def construct(raw, values):
     kit = Kit.model_validate(recipe(raw, values))
-    frames, anchors = kit.layout()
-    v, f = geo.build(kit.draw, kit.seed, frames=frames)
+    v, f, anchors, _ = kit.assemble()
     if not len(f):
         raise ValueError("kit has no visible geometry")
     return Mesh(np.ascontiguousarray(v, dtype="<f4"), f, anchors)

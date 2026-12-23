@@ -48,7 +48,7 @@ def analyze(doc, text, guide):
         opt = guide.objects.get(key, Request())
         if opt.pos or opt.on or "on" in entry.model_fields_set:
             continue
-        if len(hosts[key]) == 1 and "wall" not in hosts[key]:
+        if len(hosts[key]) == 1 and hosts[key] <= {"table", "drawers"}:
             entries[key] = entry.model_copy(update={"on": next(iter(hosts[key]))})
     if entries:
         updates["props"] = entries
@@ -68,7 +68,7 @@ def placement_gaps(guide, selected, hosts):
         req = guide.objects.get(key, Request())
         if not prop or req.pos or req.on or "on" in prop.model_fields_set:
             continue
-        if "wall" in hosts[key] or len(hosts[key]) > 1:
+        if hosts[key] - {"table", "drawers"} or len(hosts[key]) > 1:
             missing[key] = sorted(hosts[key])
     return missing
 

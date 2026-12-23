@@ -23,6 +23,8 @@ Wenn die Regie schon fertig vorliegt, genügt nach der ersten Analyse auch `pyth
 
 ## Was der Agent kontrolliert
 
+Markdown-Abschnitte wie `## Bildnachweise`, `## Quellen` oder `## Image credits` einschließlich Unterüberschriften werden bei der Objekterkennung übersprungen. Die Zeilennummern bleiben erhalten. Beginne die nächste Regieanweisung unter einer gleich- oder höherstehenden Überschrift. Übergib die Referenzen und ihre Rechte weiterhin getrennt.
+
 - `breakdown.json` enthält `room_m` in der Reihenfolge Breite, Tiefe, Höhe, `room_source`, `condition`, `seed`, `objects`, `relations`, `shots`, `excluded` und `review`. Bildintervalle sind am Ende offen. Der Guide hat Vorrang. Ein Raummaß wie „Raum 8 × 7 × 3,8 m“ gilt für Innenräume innerhalb der Grenzen von `schema design`. Widersprüchliche oder unzulässige Maße erscheinen zur Prüfung.
 - In `objects` kennzeichnen `reason` und `evidence` die Herkunft. `context` und `setting` sind Vorschläge des Studios. Mit `density: bare` lässt sich die automatische Ergänzung reduzieren. `priority` bezeichnet Nahaufnahme, Hauptmotiv oder Hintergrund. `model.status` unterscheidet `stock`, `local` und `missing`. Prüfe vor allem fehlende oder irrtümlich erkannte Hauptmotive.
 - Die Erkennung nutzt den Wortschatz, lokale Satzmuster auf Deutsch und Englisch und Angaben des Agenten. Freier Text bleibt mehrdeutig. Vergleiche jede Einstellung mit ihren `subjects` und dem Ziel. Ergänze schwierige Begriffe im Storyboard auf einer eigenen Zeile wie `Objekte: Bandmaschine, Messschieber` oder `Hintergrund: Sicherungskasten`. Eine explizite Objektliste und kurze Aliasphrasen in `props.ID.words` sind verlässlicher als verschachtelte Sätze. Dokumentiere unterschiedliche Bezeichnungen für dasselbe Objekt als Aliase. Ein falsch erkanntes Objekt lässt sich nach Prüfung über `exclude` ausnehmen, seine Aliasdefinition bleibt dafür erhalten.
@@ -30,6 +32,10 @@ Wenn die Regie schon fertig vorliegt, genügt nach der ersten Analyse auch `pyth
 - Die inhaltliche Interpretation externer Fotos, die Wahl einer passenden Objektform und die Qualitätsentscheidung liegen beim Agenten. Keine Bilddienste, Downloads oder Projekt-Skripte sind für diesen Weg nötig.
 
 ## Rezept für eine Requisite
+
+Bei Hinweisen auf eine hängende Requisite kann `needs_placement` den Eintrag `suspended` liefern. Bestätige eine Montage mit `objects.ID.pos` am tatsächlichen Modellursprung. Bei einer Leuchte mit Deckenanschluss gehört dorthin die Höhe der Decke. Prüfe, ob eine allgemeine Bezeichnung wie „Lampe“ dasselbe Objekt meint, und ordne sie bei Bedarf über `props.ID.words` zu.
+
+Prüfe zuerst `python studio.py kit-library --json`. [Requisiten aus Bauteilen](Bauteile.md) zeigt den Einsatz von Rollen, Wannen, Griffen, Scharnieren, Handrädern, Polstern und Lochflanschen. Nutze `socket` am Elternteil, `pivot` am Kind und `links` für Streben. `sizing` verbindet ein Außenmaß mit einem Bauparameter. `rest_on` stellt das Modell auf eine gewählte Seite.
 
 Das vollständige Beispiel besteht aus [Ventilator.kit.yaml](../fixtures/workshop/Ventilator.kit.yaml) und [Lochwand.kit.yaml](../fixtures/workshop/Lochwand.kit.yaml). Die Dateien sind unabhängig. Für eine Variante des Lüfters reichen zwei Parameter.
 
@@ -74,6 +80,6 @@ anchors:
 | `repeat` | `grid` zentriert ein Raster aus `counts` und `step` um die lokale Position. `radial` verteilt Position und Orientierung um die Elternachse. Winkelabstand = `sweep / count`. Eine wiederholte Gruppe vervielfältigt alle Kinder. |
 | `anchors` | Montagepunkte und Kameraziele. Sie folgen dem Elternteil und brauchen eine eindeutige Instanz. Im Guide zum Beispiel `target: tischventilator:hub`. |
 
-Grenzen je Modell sind 512 Teildefinitionen, 4.096 expandierte Teile einschließlich Gruppen, 800.000 Vertices und 1,5 Millionen Dreiecke vor der Endprüfung. Dreiecke einzelner Solids werden zusammengefügt. Es findet keine automatische Kollisionsprüfung zwischen Teilen innerhalb der Requisite statt. Für einen konkreten Sitz nutze gemeinsame Achsen und geprüfte Maße.
+Grenzen je Modell sind 512 Teildefinitionen, 512 Verbindungseinträge, 4.096 expandierte Teile einschließlich Gruppen und Verbindungen, 800.000 Vertices und 1,5 Millionen Dreiecke vor der Endprüfung. Dreiecke einzelner Solids werden zusammengefügt. Es findet keine automatische Kollisionsprüfung zwischen Teilen innerhalb der Requisite statt. Für einen konkreten Sitz nutze gemeinsame Achsen und geprüfte Maße.
 
 Im [Modellfundus](Modellfundus.md) kann `props.ID.mesh.file` relativ zur Regie eine `.kit.yaml`, `.mprop` oder `.glb` bezeichnen. Auch selbst erstellte Modelle brauchen Herkunft, Nutzungsrecht, Credit und Verwendungszweck. Die Prüfsumme eines Rezepts im Guide gilt für das gebaute `.mprop`. Bewahre das Rezept separat für weitere Varianten auf. Für eine spätere Einstellung genügt das gebaute Modell mit seinen Anschlüssen und dem zugehörigen Herkunftsnachweis.

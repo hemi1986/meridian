@@ -9,6 +9,15 @@ description: "Build missing rigid Meridian props as parameterized .kit.yaml reci
 
 ## Eine fehlende Requisite aus einem Szenenauftrag bauen
 
+Prüfe `kit-library --json` vor eigenem Python. `recipes` zeigt verstellbare Vorlagen, `components` die Bauteile mit Materialrollen und lokalen Anschlüssen. Bei passender Bauart nutze den Katalog `fixtures/hardware/Katalog.yaml` oder kopiere ein [Rezept](../../../docs/Bauteile.md) ins Projekt.
+
+```powershell
+python studio.py kit-library --starter cart --out Arbeit/Wagen.kit.yaml --json
+python studio.py build-prop Arbeit/Wagen.kit.yaml --size width=0.90 --set swivel=19 --out Arbeit/Wagen.mprop --json
+```
+
+Mit `socket: foot-*` und `pivot: mount` hängt eine Rollendefinition an allen passenden Anschlüssen. Verbinde gleich viele Start- und Endpunkte über `links`. Prüfe `links_m` und benenne für Anker an Wiederholungen die konkrete `instance` ab null. Für Materialvarianten ordne `accents` den vorhandenen `finishes` zu. `--set` steuert Einzelmaße oder Winkel. `--size` fordert über `sizing` ein Außenmaß samt Anbauteilen. Gib es bei der Beschaffung in `props.ID.need.size_m` an. Für gekippte Posen nutze `rest_on` und kontrolliere Bodenkontakt sowie Blickrichtung. Behalte die YAML-Quelle, die gewählten Parameter und die geprüfte Ausgabe.
+
 Öffne den [Szenenauftrag](../../../docs/Szenenauftrag.md) und `schema kit --json`. Prüfe die ID, wichtigste Einstellung, Auflage und bekannte Maße. Baue einen starren Gegenstand mit `finishes`, `parts` und `anchors`. Lege den Fuß auf y = 0, gib Gruppen gemeinsame Achsen und wiederhole Schrauben oder Streben mit `grid` oder `radial`. Verknüpfe Kameraziele mit eindeutigen Eltern. Verwende deklarierte Zahlen über `$name` für Varianten.
 
 Für [Modellierung nach Bildern](../../../docs/Bildmodell.md) lies `schema prop-fit --json`. Bei konstanter Dicke nutze `trace` mit maßstäblicher Frontansicht. Für ein räumliches Objekt baue nur aus den Anpassungsansichten ein Startrezept. Kopple zusammengehörige Maße über `{param: breite, factor: 0.5, offset: -0.003}`. Gib in `vary` enge plausible Grenzen für kontinuierliche Maße an. Prüfe `fit-prop Vorlagen/Fit.yaml --out Modell --json` und `fit.json`. Übergib `Fitted.mprop` zur Inszenierung. Sichere `Fitted.kit.yaml` für Änderungen. Falls du die Kontrolle zur Korrektur nutzt, reserviere ein neues unberührtes Bild.

@@ -146,11 +146,14 @@ def inspect_prop(name, entry, folder, root=None, dimensions=None):
         # The portable reference and its optional pin describe the compiled prop.
         with tempfile.TemporaryDirectory(prefix="meridian-kit-") as tmp:
             dest = Path(tmp) / "compiled.mprop"
-            build_prop(src, dest)
+            build = build_prop(src, dest, need=entry.need.size_m if entry.need else None)
             mesh = spec.model_copy(update={"file": dest.name})
-            return inspect_prop(
+            info, ref = inspect_prop(
                 name, entry.model_copy(update={"mesh": mesh}), dest.parent, root, dimensions
             )
+            if build["sizing"]:
+                info["sizing"] = build["sizing"]
+            return info, ref
     if src.stat().st_size > 256 * 1024**2:
         raise ValueError(f"{name}: mesh exceeds the 256 MiB import limit")
     sha = checksum(src)

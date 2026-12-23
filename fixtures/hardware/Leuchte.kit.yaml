@@ -1,0 +1,80 @@
+# Suspended seven-port work light. Origin at the ceiling socket.
+version: 1
+title: Schwenkbare Werkleuchte
+parameters: {tilt: 52, drop: 1.15, pitch: 0.248}
+sizing: {height: drop}
+finishes:
+  ivory: {surface: enamel, color: "bab8a3"}
+  steel: {surface: brightwork, color: "999f97"}
+  oxid: {surface: cast, color: "514b40"}
+  rubber: {surface: vulcanized, color: "292927"}
+parts:
+  mount:
+    pos: [0, -0.035, 0]
+    rot: [-90, 0, 0]
+    shape: {kind: cylinder, radius: 0.145, depth: 0.07}
+    finish: ivory
+  joint:
+    pos: [0, {param: drop, factor: -1, offset: 0.476}, 0]
+    shape: {kind: box, size: [0.087, 0.065, 0.063]}
+    finish: oxid
+  yoke:
+    pos: [0, {param: drop, factor: -1}, 0]
+    finish: ivory
+    shape:
+      kind: tube
+      radius: 0.017
+      sides: 16
+      smooth: 6
+      points: [[-0.459, 0, 0], [-0.447, 0.135, 0], [-0.335, 0.322, 0], [-0.171, 0.422, 0], [0, 0.457, 0], [0.171, 0.422, 0], [0.335, 0.322, 0], [0.447, 0.135, 0], [0.459, 0, 0]]
+  pins:
+    parent: yoke
+    repeat: {kind: grid, counts: [2, 1, 1], step: [0.87, 0, 0]}
+    rot: [0, 90, 0]
+    shape: {kind: cylinder, radius: 0.035, depth: 0.096}
+    finish: oxid
+  head:
+    parent: yoke
+    rot: [$tilt, 0, 0]
+    shape: {kind: flange, radius: 0.397, depth: 0.088, bore: 0.092, holes: 6, pitch_radius: $pitch, hole_radius: 0.094, edge: 0.007}
+    finish: ivory
+  band:
+    parent: head
+    shape: {kind: ring, radius: 0.396, wire: 0.003}
+    finish: steel
+  bezels:
+    parent: head
+    socket: hole-*
+    pos: [0, 0, 0.044]
+    shape: {kind: ring, radius: 0.102, wire: 0.0038, segments: 48}
+    finish: steel
+  screws:
+    parent: bezels
+    pos: [0, 0.111, 0.0015]
+    repeat: {kind: radial, count: 4}
+    shape: {kind: cylinder, radius: 0.0043, depth: 0.003, segments: 8}
+    finish: oxid
+  reflectors:
+    parent: head
+    pos: [0, $pitch, 0]
+    repeat: {kind: radial, count: 2}
+    shape: {kind: turn, stations: [[-0.035, 0.027], [-0.027, 0.055], [-0.006, 0.084], [0.009, 0.0945]], bore: 0.017, edge: 0.002}
+    finish: steel
+  adjust:
+    parent: head
+    pos: [0, -0.36, 0.044]
+    shape: {kind: pull, span: 0.138, reach: 0.119, radius: 0.009}
+    finish: ivory
+    accents: {collar: oxid}
+links:
+  arm:
+    start: {parent: mount, socket: back}
+    end: {parent: joint, socket: top}
+    radius: 0.023
+    finish: ivory
+    collar: steel
+anchors:
+  head: {parent: head}
+  eye: {parent: head, socket: hole-2}
+  handle: {parent: adjust, socket: grip}
+  ceiling: {}

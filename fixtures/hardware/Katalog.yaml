@@ -1,0 +1,35 @@
+version: 1
+models:
+  adjustable-bench:
+    file: Liege.kit.yaml
+    origin: authored
+    credit: "Meridian · Mechanische Liege · MIT"
+    rights: licensed
+    use: Verstellbare Behandlungsliege im Zentrum des Raums.
+    detail: hero
+    source: Meridian Studio · fixtures/hardware/Liege.kit.yaml
+    terms: MIT
+    words: [Liege, Untersuchungsliege, Behandlungsliege, OP-Tisch, Operationstisch, examination couch, operating table]
+    functions: [reclining-bench]
+  two-tier-cart:
+    file: Wagen.kit.yaml
+    origin: authored
+    credit: "Meridian · Servierwagen · MIT"
+    rights: licensed
+    use: Fahrbarer Beistelltisch mit zwei offenen Wannen.
+    detail: hero
+    source: Meridian Studio · fixtures/hardware/Wagen.kit.yaml
+    terms: MIT
+    words: [Rollwagen, Gerätewagen, Servierwagen, Instrumentenwagen, service cart, instrument trolley, trolley]
+    functions: [rolling-cart]
+  suspended-lamp:
+    file: Leuchte.kit.yaml
+    origin: authored
+    credit: "Meridian · Schwenkleuchte · MIT"
+    rights: licensed
+    use: Unbeleuchtete abgehängte Leuchte mit offenen Fassungen.
+    detail: hero
+    source: Meridian Studio · fixtures/hardware/Leuchte.kit.yaml
+    terms: MIT
+    words: [Arbeitsleuchte, Werkleuchte, Operationsleuchte, OP-Leuchte, examination light, surgical light]
+    functions: [suspended-light]

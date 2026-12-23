@@ -15,6 +15,7 @@ from .artdirection import (
     stock_words,
     words,
 )
+from .briefing import story_lines
 from .inscriptions import direction
 from .io import digest
 from .prop_library import PropEntry
@@ -33,7 +34,7 @@ LIST = re.compile(
 GERMAN = re.compile(
     r"\b(?i:ein(?:e|em|en|er|es)?|der|die|das|dem|den|des|am|vom|zum|zur|"
     r"zwei|drei|vier|fünf|sechs|nahaufnahme|detail|mit|ohne|kein(?:e|em|en|er|es)?|\d{1,2})"
-    r"(?:\s+[a-zäöüß][\w-]*[emnrst]){0,3}\s+([A-ZÄÖÜ][\w-]+)\b"
+    r"(?:\s+[a-zäöüß][\w-]*[emnrst],?){0,3}\s+([A-ZÄÖÜ][\w-]+)\b"
 )
 BARE_NOUN = re.compile(
     r"(?:^|[.,;:]\s*|\bund\s+|\b(?:steht|liegt|hängt|stehen|liegen|hängen)\s+)"
@@ -59,6 +60,7 @@ SCENE_WORDS = (
     "hintergrund* halbtotal* totale* detail* fokus* schwenk* bogen winkel* richtung* hoehe* "
     "seite* mitte* ecke* abstand* achse* licht* sonne* schatten* regen* staub* nebel* luft* "
     "abend* morgen* tag nacht* zeit* person* mensch* mann frau kind figur* "
+    "darueber darunter dahinter ruhe tageslicht oberflaechen film "
     "boden* wand waende wandes rueckwand* seitenwand* decke tuer* fenster* durchgang* eingang* "
     "raum* tischplatte* holz metall stahl messing glas "
     "camera* view* scene* shot* lens* frame* close-up* closeup* detail* focus foreground background "
@@ -67,11 +69,13 @@ SCENE_WORDS = (
 )
 LOCATION_WORDS = " ".join(SETTINGS.values())
 WALL = re.compile(r"\b(?:an (?:der|die)|on (?:a|the)) (?:[a-z-]+ ){0,2}(?:\w*wand|wall)\b")
+ABOVE = re.compile(r"\b(?:darueber|(?:an|von) der decke)\s+haeng(?:t|en)\s+")
+HANGS = r"\s+(?:haeng(?:t|en) (?:an|von) der decke|hangs? from the ceiling)\b"
 
 
 def lines(doc, text):
     shots = {b.line: (f"shot-{i:03}", b.text) for i, b in enumerate(doc.shots, 1)}
-    for number, line in enumerate(text.splitlines(), 1):
+    for number, line in enumerate(story_lines(text), 1):
         if number in shots:
             shot, line = shots[number]
         elif not line.strip() or line.lstrip().startswith(("|", "#")):
@@ -97,6 +101,9 @@ def labels(line):
     ):
         match = ENGLISH.match(line, hit.start())
         if match:
+            # German "an einem Wagen vorbei" must not become an English noun phrase.
+            if re.match(r"an\s+(?:ein(?:em|er|en|e|es)?|der|dem|den|die|das)\b", match[0], re.I):
+                continue
             tokens = []
             for token in plain(match[1]).split():
                 if token in STOP:
@@ -208,7 +215,23 @@ def evidence(rows, props):
                         "background" if plain(listing[1]) in ("hintergrund", "background") else "main"
                     )
             tokens = plain(part)
+            # A suspended prop needs an explicit mount height. Keep the clue local to
+            # its subject, so "above hangs a light with sockets" does not hang the sockets.
+            if above := ABOVE.search(tokens):
+                tail = tokens[above.end() :]
+                first = min(
+                    (
+                        (m.start(), k)
+                        for k, word in hits.items()
+                        if (m := re.search(r"\b" + re.escape(word) + r"\b", tail))
+                    ),
+                    default=None,
+                )
+                if first and first[1] in props:
+                    hosts[first[1]].add("suspended")
             for key in hits.keys() & props.keys():
+                if re.search(r"\b" + re.escape(hits[key]) + HANGS, tokens):
+                    hosts[key].add("suspended")
                 if WALL.search(tokens):
                     hosts[key].add("wall")
                 for host in ("table", "drawers"):
