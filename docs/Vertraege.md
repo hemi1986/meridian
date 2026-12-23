@@ -27,6 +27,7 @@ Bei `inspect --pixel` enthält `surfaces.samples[].pin` die [Kontaktmarke](Konta
 | 0 | Befehl ausgeführt. Bei `render` und `run` zusätzlich `complete` prüfen |
 | 2 | Ungültiger Aufruf, Eingabefehler, Medien- oder Laufzeitfehler. Siehe `error`, `message` und ggf. `issues` |
 | 3 | Prüfauftrag mit negativem Ergebnis. Siehe `report`, `warnings`, `errors` oder Ergebnisse der Kamerasuche |
+| 75 | Freiwillige Pause vor der nächsten Arbeitseinheit. `paused` ist wahr. Vor der Wiederaufnahme `reason` prüfen und [die Freigabe abwarten](Renderer.md#auf-anforderung-pausieren) |
 | 130 | Abbruch über die Tastatur. Gültige Zwischenergebnisse bleiben nutzbar |
 
 ```powershell

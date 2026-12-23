@@ -107,6 +107,25 @@ Die Datei unter `samples/<Schlüssel>/<Bild>.msum` zählt bei `status` weiterhin
 
 Der Schalter gilt für `frame`, `run`, `produce`, `render`, `resume`, `preview` und `anchors`. Die gleichzeitigen [Filmkanäle](Filmkanaele.md) haben weitere Puffer und bleiben ausgenommen. Die Sicherung erfordert eine Rückleseoperation und 16 Byte je Pixel zuzüglich 92 Byte pro Datei. Bei 1920 × 1080 sind das rund 31,6 MiB je Stand. Beim atomaren Ersetzen können zwei Stände gleichzeitig Platz belegen. Wähle das Intervall nach der Dauer einer Probe und dem verfügbaren Speicher. Bei kurzen GPU-Bildern ist der Zeitaufwand der Sicherung oft größer als der Gewinn durch eine Wiederaufnahme.
 
+## Auf Anforderung pausieren
+
+Eine externe Regie kann Renderzeit in kleinen Abschnitten vergeben. Dieses Beispiel berechnet zwei HDR-Bilder. Pro Aufruf werden höchstens vier neue Einheiten gestartet.
+
+```powershell
+.\studio.cmd render fixtures/gauge.yaml --frames 3,4 --height 144 --samples 5 --rays 128 --atlas 1024 --hdr --work-limit 4 --pause-file .work/halten --json
+```
+
+- Eine Einheit ist ein Durchgang mit 64 GI-Pfaden für bis zu 8192 Vertices oder eine Kameraprobe eines Bildes. Bereits gespeicherte Ergebnisse zählen nicht. Die Kosten einer Einheit hängen von Szene und Auflösung ab. `--gpu-duty` kann zusätzlich die Rechenzeit verteilen.
+- `--work-limit N` gilt für den gesamten Aufruf über alle Sets und Formate. N muss eine positive ganze Zahl sein. Ist die letzte Einheit genau die letzte benötigte, schließt das Studio den Auftrag ab.
+- `--pause-file PFAD` kann auch allein stehen. Der Aufrufer legt das Signal an und entfernt es bei Freigabe. Bereits beim Start prüft Meridian, ob es existiert. Dann folgen Prüfungen vor dem Öffnen des Grafikgeräts und vor jeder Einheit. Das Studio liest weder den Inhalt noch verändert es die Datei. Relative Pfade beginnen im Aufrufordner.
+- Die laufende Einheit darf fertig werden. Das Studio schreibt bei einer angeforderten Pause die bisherige Summe auf die Platte und gibt den Grafik-Kontext frei. Vorbereitungen auf der CPU und die Endkodierung können länger dauern. Für harte Prozessabbrüche ist zusätzlich `--checkpoint-samples` sinnvoll.
+
+Bei Exitcode 75 zeigt `reason` den Auslöser `pause_file` oder `work_limit`. `phase` ist `startup`, `context`, `irradiance` oder `exposure`. `next` nennt bei der Lichtberechnung `mesh`, den ersten Vertex `start`, `batch_pass` und `passes`. Bei der Belichtung nennt es `shot`, `frame`, `sample` und `samples`. Die Zählung der Proben und Durchgänge beginnt bei eins. Frames und Vertices beginnen bei null. `work` enthält `limit`, `used`, `irradiance` und `exposure`. `sample_cache.every` ist ohne regelmäßige Sicherung `null`.
+
+Warte auf die nächste Freigabe. Wiederhole dann den Aufruf mit unverändertem Projekt, Grafikgerät, Cache und Bildprofil. Behalte mindestens eine der Optionen `--work-limit`, `--pause-file` oder `--checkpoint-samples` bei, damit eine angefangene Belichtung geladen wird. Das Budget darf sich ändern. `--force` verwirft den bisherigen Fortschritt der gewählten Bilder bei jedem Aufruf. Vermeide diesen Schalter bei einer Folge kurzer Zeitfenster. Für eine vollständige Neuberechnung über mehrere Fenster eignet sich ein neuer `--cache`-Ordner.
+
+Beide Optionen gelten für `bake`, `frame`, `preview`, `anchors`, `render`, `resume`, `run` und `produce`. Bei aktivierter Pausensteuerung wird der Schreibvorgang pro Bild abgewartet. So ist vor der Rückgabe einer Pause auch eine fehlgeschlagene Speicherung bekannt.
+
 ## Profile
 
 | Profil | Querformat | Bildsamples | Pfade pro Vertex | maximale Kartenbreite für den Planeten |

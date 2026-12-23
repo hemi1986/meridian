@@ -3,8 +3,92 @@
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass
+from pathlib import Path
 
 _budget = ContextVar("meridian_gpu_percent", default=100)
+_work = ContextVar("meridian_render_window", default=None)
+
+
+class Paused(Exception):
+    """The next unit was declined before submission. The current unit is safe."""
+
+    def __init__(self, reason, phase, **where):
+        self.reason = reason
+        self.phase = phase
+        self.where = where
+        super().__init__(f"paused before {phase} ({reason})")
+
+
+@dataclass
+class Work:
+    limit: int | None
+    marker: Path | None
+    irradiance: int = 0
+    exposure: int = 0
+
+    def signalled(self):
+        if self.marker is None:
+            return False
+        try:
+            self.marker.lstat()
+        except FileNotFoundError:
+            return False
+        return True
+
+    def report(self):
+        return dict(
+            limit=self.limit,
+            irradiance=self.irradiance,
+            exposure=self.exposure,
+            used=self.irradiance + self.exposure,
+        )
+
+    def poll(self, phase, **where):
+        if self.signalled():
+            raise Paused("pause_file", phase, **where)
+        if self.limit is not None and self.irradiance + self.exposure >= self.limit:
+            raise Paused("work_limit", phase, **where)
+
+
+@contextmanager
+def window(limit=None, marker=None):
+    """Scope a cooperative workload to this call only. The caller owns the flag."""
+    if limit is not None and (type(limit) is not int or limit < 1):
+        raise ValueError("--work-limit expects a positive integer")
+    work = None
+    if limit is not None or marker is not None:
+        work = Work(limit, Path(marker).expanduser().absolute() if marker is not None else None)
+    token = _work.set(work)
+    try:
+        yield work
+    finally:
+        _work.reset(token)
+
+
+def controlled():
+    return _work.get() is not None
+
+
+def before_context():
+    """A marker may have appeared while the CPU was preparing a large set."""
+    work = _work.get()
+    if work is not None and work.signalled():
+        raise Paused("pause_file", "context")
+
+
+def acquire(phase, **where):
+    """Count only new work. Cache hits, planning and encoding do not count."""
+    work = _work.get()
+    if work is None:
+        return
+    work.poll(phase, **where)
+    if phase == "irradiance":
+        work.irradiance += 1
+    elif phase == "exposure":
+        work.exposure += 1
+    else:
+        raise ValueError(f"unknown render phase {phase}")
 
 
 @contextmanager
@@ -36,4 +120,13 @@ def gpu_work(ctx=None):
     if ctx is not None:
         ctx.finish()
     cost = min(0.5, max(0.0, time.perf_counter() - start))
-    time.sleep(cost * (100 - budget) / budget)
+    delay = cost * (100 - budget) / budget
+    work = _work.get()
+    if work is None or work.marker is None:
+        time.sleep(delay)
+        return
+    # Finish persisting this unit first. Do not stay asleep on a fresh stop signal.
+    end = time.perf_counter() + delay
+    while delay > 0 and not work.signalled():
+        time.sleep(min(0.08, delay))
+        delay = end - time.perf_counter()

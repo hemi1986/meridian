@@ -52,3 +52,5 @@ Plane Speicher für den Hauptspeicher und die einzelnen OpenGL-Puffer ein. Ein k
 Im Softwarebetrieb schreibt das Studio jede berechnete Filmaufnahme samt Prüfsumme und gegebenenfalls den HDR-Daten vollständig auf die Platte, bevor das nächste Bild beginnt. Nach einem Abbruch übernimmt `resume` alle abgeschlossenen Bilder. Beim Standardbetrieb auf der GPU läuft das Schreiben parallel zum Rendern.
 
 Mit `--checkpoint-samples 4` kann zusätzlich die [Belichtung innerhalb eines Bildes](Renderer.md#unterbrochene-belichtung) fortgesetzt werden. Der Schalter muss bei beiden Aufrufen gesetzt sein. Für lang laufende Proben lässt sich das Intervall bis auf eine Probe reduzieren.
+
+Auch im Softwarebetrieb kann ein anderer Prozess eine [Pause](Renderer.md#auf-anforderung-pausieren) mit `--pause-file .work/halten` anfordern. Bei `--work-limit 8` beginnt Meridian je Aufruf höchstens acht weitere Lichtdurchgänge oder Kameraproben. Für die Wiederaufnahme nach Exitcode 75 dieselben Bildoptionen und dasselbe Grafikgerät verwenden.

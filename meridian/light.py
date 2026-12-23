@@ -13,7 +13,7 @@ from .generators import hardware as mat
 from .geo import Y, Z, unit
 from .io import PACKAGE, digest, intact, intermediate, log, revision
 from .irradiance_cache import Blocks
-from .pacing import gpu_work
+from .pacing import Paused, before_context, gpu_work
 
 
 def shader(name, *, medium_shadows=False, channels=0, rain=False):
@@ -35,6 +35,7 @@ def shader(name, *, medium_shadows=False, channels=0, rain=False):
 def context():
     import sys
 
+    before_context()
     if backend() == "llvmpipe":
         return software_context(gl.create_standalone_context)
 
@@ -479,6 +480,11 @@ class Transport:
 
             try:
                 progress.accumulate(lightmap, sample, name)
+            except Paused:
+                program.release()
+                if self.panels:
+                    self.emitters.write(self.world_cards)
+                raise
             finally:
                 receivers.release()
                 result.release()

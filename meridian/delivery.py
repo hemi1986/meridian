@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 from . import exposure
 from .device import backend
 from .io import checksum, digest, log, publish, safe_name, write, write_json
+from .pacing import controlled
 from .render import Renderer
 
 
@@ -256,7 +257,11 @@ class RenderJob:
             # Commit both formats and the receipt before starting another expensive frame.
             with (
                 Renderer(self.p, self.profile) as renderer,
-                nullcontext() if backend() == "llvmpipe" else ThreadPoolExecutor(max_workers=2) as pool,
+                # For cooperative windows, any write error must be observed before
+                # returning a retryable pause. Each finished frame gets its receipt.
+                nullcontext()
+                if backend() == "llvmpipe" or controlled()
+                else ThreadPoolExecutor(max_workers=2) as pool,
             ):
                 log(
                     f"{renderer.gpu} · {len(todo)} missing / {len(ids)} requested · {self.profile.size} × {self.profile.samples}"

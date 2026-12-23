@@ -8,6 +8,7 @@ from hashlib import sha256
 import numpy as np
 
 from .io import digest, log, publish
+from .pacing import Paused, acquire
 
 
 class Blocks:
@@ -71,6 +72,13 @@ class Blocks:
             self.restored += first
             done += first
             for i in range(first, self.passes):
+                try:
+                    acquire("irradiance", mesh=name, start=start, batch_pass=i + 1, passes=self.passes)
+                except Paused:
+                    # Even a sub-four-second window must advance on multi-pass blocks.
+                    if i > first:
+                        self.save(start, i, block)
+                    raise
                 block += sample(start, len(block), i)
                 done += 1
                 now = clock()

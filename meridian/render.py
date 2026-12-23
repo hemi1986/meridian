@@ -13,7 +13,7 @@ from .generators import finishes
 from .geo import rgb
 from .io import PACKAGE, digest, revision
 from .light import Transport, context, shader, uniforms
-from .pacing import gpu_work
+from .pacing import Paused, acquire, gpu_work
 from .spec import RENDER_ROLES
 from .textures import resources, wear_map
 
@@ -433,7 +433,12 @@ class Renderer:
             uniforms(sheet, **transport.illum, pixels=0, modelCount=len(transport.instances))
         uniforms(self.passes["depth"], hasMasks=transport.illum["hasMasks"])
         self.plate_draws = {}
-        self.light_bake = transport.bake(profile.rays)
+        try:
+            self.light_bake = transport.bake(profile.rays)
+        except Paused:
+            # __exit__ is not invoked when construction is interrupted.
+            self.close()
+            raise
         self.rim = None
         if self.waves:
             from .lake import contacts
@@ -907,6 +912,12 @@ class Renderer:
             if i < first:
                 continue
             time = times[i]
+            try:
+                acquire("exposure", shot=shot, frame=frame, sample=i + 1, samples=len(self.grid))
+            except Paused:
+                if partial and i > first:
+                    partial.update(self.ctx, self.accum, i, pausing=True)
+                raise
             with gpu_work(self.ctx):
                 self.sample(time, shot, jitter, sun, lens, i + 1, exposure=frame)
                 if partial:

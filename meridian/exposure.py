@@ -24,7 +24,7 @@ _current = ContextVar("meridian_exposure_cache", default=None)
 
 @dataclass
 class Progress:
-    every: int
+    every: int | None
     restored_frames: int = 0
     restored_samples: int = 0
     saved: int = 0
@@ -35,11 +35,11 @@ class Progress:
 
 
 @contextmanager
-def sampling(every=None):
+def sampling(every=None, *, on_pause=False):
     """Scheduling control. Neither the interval nor the path is part of the image."""
     if every is not None and (type(every) is not int or not 1 <= every <= 255):
         raise ValueError("--checkpoint-samples expects an integer from 1 to 255")
-    stats = Progress(every) if every else None
+    stats = Progress(every) if every or on_pause else None
     token = _current.set(stats)
     try:
         yield stats
@@ -95,6 +95,7 @@ class FrameSum:
         self.force = force
         self.samples = samples
         self.frame = frame
+        self.saved_at = 0
 
     def load(self, ctx, texture):
         if self.force:
@@ -126,8 +127,10 @@ class FrameSum:
         log(f"frame {self.frame} · restored {count}/{self.samples} samples")
         return count
 
-    def update(self, ctx, texture, count):
-        if not 0 < count < self.samples or count % self.stats.every:
+    def update(self, ctx, texture, count, *, pausing=False):
+        if not 0 < count < self.samples or count == self.saved_at:
+            return
+        if not pausing and (not self.stats.every or count % self.stats.every):
             return
         data = texture.read()
         if ctx.error != "GL_NO_ERROR" or len(data) != self.length or not finite(data):
@@ -139,6 +142,7 @@ class FrameSum:
             f.write(header)
             f.write(data)
             f.write(h.digest())
+        self.saved_at = count
         self.stats.saved += 1
 
     def finish(self):

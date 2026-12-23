@@ -330,6 +330,19 @@ def parser():
                 metavar="PERCENT",
                 help="target 1–100 percent duty for GPU work, including GI baking. 100 disables pacing.",
             )
+        if k in ("bake", "frame", "run", "produce", "render", "resume", "preview", "anchors"):
+            c.add_argument(
+                "--work-limit",
+                type=int,
+                metavar="N",
+                help="pause after N new 64-ray batches or camera samples and exit with 75",
+            )
+            c.add_argument(
+                "--pause-file",
+                type=Path,
+                metavar="PATH",
+                help="pause before the next unit while this caller-owned marker exists",
+            )
         if k in ("frame", "run", "produce", "render", "resume", "preview", "anchors"):
             c.add_argument(
                 "--checkpoint-samples",
@@ -1041,7 +1054,7 @@ def main(argv=None):
     try:
         from .device import render_device
         from .exposure import sampling
-        from .pacing import limit_gpu
+        from .pacing import Paused, limit_gpu, window
 
         options = parser().parse_args([a for a in argv if a != "--json"])
         if options.llvmpipe and options.command == "doctor" and options.cpu:
@@ -1049,13 +1062,28 @@ def main(argv=None):
         with (
             render_device(options.llvmpipe),
             limit_gpu(getattr(options, "gpu_duty", 100)),
-            sampling(getattr(options, "checkpoint_samples", None)) as progress,
+            window(getattr(options, "work_limit", None), getattr(options, "pause_file", None)) as work,
+            sampling(
+                getattr(options, "checkpoint_samples", None),
+                on_pause=work is not None and options.command != "bake",
+            ) as progress,
         ):
-            response = execute(options)
+            paused = False
+            try:
+                if work is not None:
+                    work.poll("startup")
+                response = execute(options)
+            except Paused as exc:
+                paused = True
+                response = dict(ok=False, paused=True, reason=exc.reason, phase=exc.phase, next=exc.where)
+        if work is not None:
+            response = dict(response, work=work.report())
         if progress is not None:
             response = dict(response, sample_cache=progress.report())
         result = {"ok": True, **response}
         print(dumps(result, pretty))
+        if paused:
+            return 75
         return 0 if result["ok"] else 3
     except KeyboardInterrupt:
         print(
