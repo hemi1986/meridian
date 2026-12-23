@@ -52,6 +52,19 @@ def label(kind):
     return SLOTS.get(kind) or PROTECTED.get(kind) or f"material[{kind}]"
 
 
+def material_name(p, kind):
+    """Report a human-readable GLB slot when present. Shading never depends on it."""
+    if ft.FIRST <= kind < ft.FIRST + len(p.materials):
+        model = p.materials[kind - ft.FIRST].model
+        slot = kind - ft.FIRST - model.offset
+        table = model.data.get("materials", [])
+        if 0 <= slot < len(table):
+            raw = table[slot].get("name")
+            if isinstance(raw, str) and raw.strip():
+                return raw.strip()[:256]
+    return label(kind)
+
+
 def setup(p, frame, portrait, height, *, allow_actors=False):
     from .render import Profile
 
@@ -86,12 +99,41 @@ def slot_mesh(p, key, mesh):
     return p.mesh(obj.asset, args, seed, recipe(obj.asset).build, edge_mm=obj.edge_mm)
 
 
+def substrates(p, frame, selected=None):
+    """Yield the unprinted BVH and current vertices for each selected instance."""
+    from .deformation import Deformed
+    from .light import accel
+    from .studyprint import Imported
+
+    models = defaultdict(list)
+    for k, m in instances(p):
+        if selected is None or k in selected:
+            models[m.key].append((k, m))
+    masked = any(material.masked for material in p.materials)
+    for copies in models.values():
+        mesh = copies[0][1]
+        # The acceleration structure drops printed faces and reorders the others.
+        # Convert its local hit index back to the original recipe triangle.
+        kinds = mesh.v[mesh.f[:, 0], 11]
+        solid = np.flatnonzero((kinds != hw.INK) & (kinds != hw.LABEL))
+        if not len(solid):
+            continue
+        nodes, tris, order = accel(mesh, p.cache, p.materials, ordered=True)
+        faces = solid[order]
+        imported = Imported(mesh, mesh.f[faces], p.materials) if masked else None
+        for key, item in copies:
+            vertices = item.v
+            if key in p.rig.actors:
+                skin = Deformed(p.rig.actors[key], item, order, nodes, tris)
+                skin.update(frame)
+                vertices = skin.v
+            yield key, item, vertices, faces, nodes, tris, imported
+
+
 def query(p, frame, portrait, height, pixels):
     """Pinhole measurement at integer frame time. Exclude ink and printed overlays like the GI BVH."""
     from .contact import fingerprint, pick
-    from .deformation import Deformed
-    from .light import accel
-    from .studyprint import Imported, trace_cutouts
+    from .studyprint import trace_cutouts
 
     w, h, poses, camera = setup(p, frame, portrait, height, allow_actors=True)
     if not 1 <= len(pixels) <= 256:
@@ -105,65 +147,47 @@ def query(p, frame, portrait, height, pixels):
     rays = unit(camera.ahead + dx[:, None] * camera.right - dy[:, None] * camera.up)
     result = [dict(pixel=list(xy), object=None) for xy in pixels]
     best = np.full(len(pixels), np.inf)
-    models = defaultdict(list)
-    for k, m in instances(p):
-        models[m.key].append((k, m))
-    masked = any(material.masked for material in p.materials)
-    for copies in models.values():
-        mesh = copies[0][1]
-        # The acceleration structure drops printed faces and reorders the others.
-        # Convert its local hit index back to the original recipe triangle.
-        kinds = mesh.v[mesh.f[:, 0], 11]
-        solid = np.flatnonzero((kinds != hw.INK) & (kinds != hw.LABEL))
-        if not len(solid):
+    signatures = {}
+    for key, item, vertices, faces, nodes, tris, imported in substrates(p, frame):
+        pose = poses[key]
+        rot = pose[:3, :3]
+        eye = (camera.eye - pose[:3, 3]) @ rot
+        info = np.full((len(rays), 3), -1.0)
+        distance, normals = trace_cutouts(eye.reshape(1, 3), rays @ rot, nodes, tris, imported, info)
+        mask = (info[:, 0] >= 0) & (distance < best) & (distance * (rays @ camera.ahead) <= 1600)
+        if not np.any(mask):
             continue
-        nodes, tris, order = accel(mesh, p.cache, p.materials, ordered=True)
-        imported = Imported(mesh, mesh.f[solid[order]], p.materials) if masked else None
-        signature = None
-        for key, item in copies:
-            vertices = item.v
-            if key in p.rig.actors:
-                skin = Deformed(p.rig.actors[key], item, order, nodes, tris)
-                skin.update(frame)
-                vertices = skin.v
-            pose = poses[key]
-            rot = pose[:3, :3]
-            eye = (camera.eye - pose[:3, 3]) @ rot
-            info = np.full((len(rays), 3), -1.0)
-            distance, normals = trace_cutouts(eye.reshape(1, 3), rays @ rot, nodes, tris, imported, info)
-            mask = (info[:, 0] >= 0) & (distance < best) & (distance * (rays @ camera.ahead) <= 1600)
-            if not np.any(mask):
-                continue
-            raw = slot_mesh(p, key, item)
-            for i in np.flatnonzero(mask):
-                index, u, v = info[i]
-                face = int(solid[order[int(index)]])
-                corner = int(item.f[face, 0])
-                kind = int(item.v[corner, 11])
-                weights = np.array([1 - u - v, u, v])
-                corners = vertices[item.f[face], :3]
-                local = weights @ corners
-                if key in p.nodes:
-                    if signature is None:
-                        signature = fingerprint(p, key)
-                    result[i]["pin"] = pick(key, face, weights, corners, normals[i], signature)
-                else:
-                    # An automatically generated instance may have replaced
-                    # a prior, farther hit on an authored object.
-                    result[i].pop("pin", None)
-                best[i] = distance[i]
-                result[i].update(
-                    object=key,
-                    asset=item.name,
-                    triangle=face,
-                    material=label(kind),
-                    material_id=kind,
-                    finish_slot=SLOTS.get(int(raw.v[corner, 11])) if raw else None,
-                    distance_m=distance[i],
-                    local_xyz_m=local,
-                    world_xyz_m=rot @ local + pose[:3, 3],
-                    normal_world=rot @ normals[i],
-                )
+        raw = slot_mesh(p, key, item)
+        for i in np.flatnonzero(mask):
+            index, u, v = info[i]
+            face = int(faces[int(index)])
+            corner = int(item.f[face, 0])
+            kind = int(item.v[corner, 11])
+            weights = np.array([1 - u - v, u, v])
+            corners = vertices[item.f[face], :3]
+            local = weights @ corners
+            if key in p.nodes:
+                if item.key not in signatures:
+                    signatures[item.key] = fingerprint(p, key)
+                result[i]["pin"] = pick(key, face, weights, corners, normals[i], signatures[item.key])
+            else:
+                # An automatically generated instance may have replaced
+                # a prior, farther hit on an authored object.
+                result[i].pop("pin", None)
+            best[i] = distance[i]
+            result[i].update(
+                object=key,
+                asset=item.name,
+                triangle=face,
+                material=label(kind),
+                material_id=kind,
+                material_name=material_name(p, kind),
+                finish_slot=SLOTS.get(int(raw.v[corner, 11])) if raw else None,
+                distance_m=distance[i],
+                local_xyz_m=local,
+                world_xyz_m=rot @ local + pose[:3, 3],
+                normal_world=rot @ normals[i],
+            )
     return dict(
         size=[w, h],
         frame=frame,

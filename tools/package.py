@@ -42,6 +42,7 @@ CODE = (
     "meridian/viewer/screen.*",
     "meridian/viewer/stage.*",
     "meridian/viewer/compare.*",
+    "meridian/viewer/shape.html",
     "meridian/viewer/blockout.*",
     "meridian/viewer/tour.*",
     "meridian/viewer/indexer.*",

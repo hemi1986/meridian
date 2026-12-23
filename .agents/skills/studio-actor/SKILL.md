@@ -61,6 +61,8 @@ Eine explizite Ausdruckskurve ersetzt nur den genannten Zielkanal des Knotens. V
 
 ## Bereite Nahaufnahmen vor
 
+Vergleiche Konturen und wichtige Merkmale in [zurückgehaltenen Ansichten](../../../docs/Formvergleich.md). Lege mit `schema shape-check` die Grenzen vor der Korrektur fest. Kontrolliere bei `inspect --pixel` neben der Objektkennung auch `material_name`. Verwende für verdeckte Teile andere Blickwinkel. Prüfe neue Körperhaltungen mit derselben GLB-Datei.
+
 Lass die Figur in einem externen Werkzeug anpassen. Übergib ein lokales, freigegebenes GLB mit Haut, Kleidung und den Clips für den Shot. Halte Editor, Rohreferenzen und lizenzierte Modelle aus der Videoauslieferung heraus. Eine Rundumaufnahme hilft bei Silhouette, Frisur und Kostüm. Für das Gesicht helfen zusätzlich eine scharfe frontale Ansicht mit entspannter Mimik und ein seitliches Bild bei ähnlicher Brennweite. Bezeichne ein nach diesen Bildern angepasstes Modell als Annäherung.
 
 Für Makrodetails prüfe die [Materialwerte](../../../docs/Vertraege.md#optionale-oberflächeneigenschaften) direkt in den GLB-Materialien. Richte bei Haarbändern die U-Achse entlang der Strähne aus. Lasse die Bewegung langer Haare und die Verformung der Kleidung vor dem Import auf das Skelett übertragen. Miss die Abstände zwischen Hand und Requisite in der bewegten Pose. Renderteile müssen denselben Takt und dieselbe Linseneinstellung verwenden.

@@ -2,6 +2,8 @@
 
 ## Vom Auftrag zum Dreh
 
+`schema shape-check` beschreibt den [Formvergleich](Formvergleich.md) mit gelieferten Masken. `shape-check SET PLAN --out ORDNER --json` liefert `Shape.html` und `shape.json`. `groups.fit` und `groups.holdout` trennen Aufbau und Kontrolle.
+
 Bei `inspect --pixel` enthält `surfaces.samples[].pin` die [Kontaktmarke](Kontakt.md) eines getroffenen Szenenobjekts. `proof` übernimmt diese Daten als `point` und `support` für `kind: contact`. Messungen verwenden Meter und nullbasierte Bildnummern.
 
 - `brief` übernimmt ein [zeitlich gegliedertes Markdown-Storyboard](LastStop.md) und prüft lokale Standbilder. `schema credit` bezieht sich auf einen Bildnachweis. Die ganze Eingabedatei ordnet diese Nachweise den Dateinamen zu. `schema brief` beschreibt `brief.json`. Der Dreh kann das Dokument mit `brief: brief.json` an den ursprünglichen Auftrag binden.

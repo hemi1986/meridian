@@ -22,6 +22,8 @@ Bewerte die Eignung eines Drehvideos für eine bewegliche Figur. Unterscheide ei
 
 ## Übergabe an eine Rekonstruktion
 
+Lege getrennte Referenzgruppen für Aufbau und unabhängige Kontrolle an. Fordere zu jedem Prüfzeitpunkt PNG-Masken oder Alphabilder, Angaben zu Kamera und Beschnitt und gegebenenfalls beschriftete Merkmale mit Pixelkoordinaten an. Dokumentiere, welche Bilder der Modelllieferant gesehen hat. Übergib nach dem Import einen [Formvergleich](../../../docs/Formvergleich.md) mit `purpose: fit` und `purpose: holdout`. Prüfe die Anzahl verschiedener Kontrollquellen. Verschiebe Ansichten nach einer Korrektur aus der Kontrollgruppe in die Aufbaugruppe.
+
 Eine produktionsfähige Figur braucht konsistente Ansichten, Segmentierung, Kamera- oder Posenschätzung, eine gemeinsame neutrale Form, retopologisierte Gelenkbereiche, beleuchtungsarme Texturen, Skelett, Gewichte und je nach Aufgabe Mimik sowie Haar- und Stoffbewegung. Prüfe nach dem Rigging Schulterrotation, Kniebeuge, Handgriff, Gehzyklus und eine neue Kamerahöhe. Vergleiche Silhouette und Gelenkverformung mit den Vorlagen.
 
 Meridian rekonstruiert aus der Aufnahme kein neues Rig. Prüfe als Nächstes das Ziel der Einstellung.

@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:">
+<title>Meridian · Formvergleich</title>
+<style>
+:root{color-scheme:dark;--base:#101519;--dark:#0d1217;--line:#364148;--quiet:#a3b2b9;--fg:#e4e9e5;--bright:#c2eeaa;--blue:#5bb9e9;--warm:#ff8055}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:34px clamp(14px,4vw,70px) 25px;max-width:1700px;background:var(--base);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+header,.row,.legend,footer,.group{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row,footer{justify-content:space-between}
+header,.micro,footer,.counter{font:12px/1.6 ui-monospace,Consolas,monospace;text-transform:uppercase;letter-spacing:.075em;color:var(--quiet)}
+header{border-bottom:1px solid var(--line);padding-bottom:14px}
+header b{font-weight:550;letter-spacing:.15em;color:var(--fg)}
+h1,h2,p{overflow-wrap:anywhere;margin:0}
+h1{font-size:clamp(23px,2.1vw,38px);font-weight:500;line-height:1.16;letter-spacing:-.034em}
+h2{font-size:21px;font-weight:550;letter-spacing:-.015em}
+.title{padding:27px 0}
+.title p{color:var(--quiet);margin-top:5px}
+button,a{color:var(--fg)}
+button{cursor:pointer;background:transparent;border:1px solid var(--line);font:inherit;border-radius:4px;padding:8px 13px}
+button:hover,a:hover{color:var(--bright)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--bright);outline-offset:3px}
+button[aria-pressed=true]{color:var(--base);background:var(--fg);border-color:var(--fg)}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(285px,24vw,365px);gap:clamp(16px,2.2vw,40px);align-items:start}
+section,aside{min-width:0}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 15px}
+nav button{font:14px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;max-width:100%;text-align:left}
+nav button::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bright);margin:0 9px 2px 0}
+nav button.warn:before{background:var(--warm)}
+nav button[aria-pressed=true]::before{box-shadow:0 0 0 1px #334338}
+.plot{border:1px solid var(--line);position:relative;overflow:auto;background:var(--dark);max-height:68vh}
+#image{cursor:zoom-in}
+#plot.enlarged #image{max-height:none;cursor:zoom-out;image-rendering:pixelated}
+#plot.enlarged #mask{image-rendering:pixelated}
+#zoom{font:14px/1.5 ui-monospace,monospace;min-width:76px}
+#image{display:block;width:100%;max-height:68vh;height:auto}
+svg text{font-family:ui-monospace,Consolas,monospace}
+.controls{margin-top:15px;gap:14px;font-size:14px}
+.controls .group{gap:4px}
+.legend{gap:16px;margin:12px 0 0;font-size:13px;color:var(--quiet)}
+.key::before{content:"";display:inline-block;width:11px;height:11px;margin:0 7px -1px 0;background:var(--color)}
+input{accent-color:var(--bright);margin:0 5px 0 0;vertical-align:-1px}
+aside{padding-top:2px}
+aside>p{margin-top:4px;color:var(--quiet);font-size:13px}
+#status{font:600 12px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.065em}
+.pass{color:var(--bright)}
+.fail{color:var(--warm)}
+.metrics{margin:18px 0 16px}
+.stat{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 14px;padding:13px 0;border-top:1px solid var(--line)}
+.value{font-size:25px;line-height:1.1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+small,.notes{color:var(--quiet);font-size:13px}
+.stat small{grid-column:1/-1}
+.marker{display:flex;justify-content:space-between;align-items:baseline;gap:15px;padding:6px 0;font:14px/1.4 ui-monospace,Consolas,monospace}
+.marker span:first-child{min-width:0;overflow-wrap:anywhere}
+.marker span+span{flex:none}
+.notes{margin-top:15px;max-width:75ch}
+footer{padding-top:17px;border-top:1px solid var(--line);margin-top:25px;letter-spacing:.015em;text-transform:none}
+@media(max-width:850px){body{padding-top:18px}main{display:block}.title{padding:20px 0}.title p{font-size:13px}aside{margin-top:26px}#image{max-height:60vh}.legend{gap:6px 13px}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 18px}.group{gap:6px}}
+@media(max-width:420px){button{padding:7px 10px}.controls{font-size:13px}.legend{font-size:12px}}
+</style>
+</head>
+<body>
+<header><b>Meridian &nbsp; / &nbsp; Formvergleich</b><span id="counts"></span></header>
+<div class="row title">
+<div><h1 id="title"></h1><p id="subjects"></p></div>
+<div class="group"><button id="prev" aria-label="Vorige Ansicht">←</button><span class="counter" id="counter"></span><button id="next" aria-label="Nächste Ansicht">→</button></div>
+</div>
+<main>
+<section>
+<nav id="views" aria-label="Ansichten"></nav>
+<div class="plot" id="plot" tabindex="0" aria-label="Ansicht vergrößern und verschieben">
+<svg id="image" role="img" aria-label="Vergleich der Umrisse" preserveAspectRatio="xMidYMid meet"><image id="mask"/><g id="dots"></g></svg>
+</div>
+<div class="row controls">
+<div class="group" id="modes">
+<button id="overlay" aria-pressed="true">Differenz</button><button id="reference" aria-pressed="false">Vorlage</button><button id="model" aria-pressed="false">Modell</button>
+</div>
+<div class="group"><label id="toggle"><input id="marks" type="checkbox" checked>Merkmale</label><button id="zoom" aria-label="Bildvergrößerung wechseln">Zoom 1×</button></div>
+</div>
+<div class="legend" id="legend">
+<span class="key" style="--color:#d3dace">Übereinstimmung</span>
+<span class="key" style="--color:var(--blue)">Fehlt am Modell</span>
+<span class="key" style="--color:var(--warm)">Steht über</span>
+</div>
+<p class="notes" id="hint"></p>
+</section>
+<aside aria-live="polite">
+<div class="row"><span id="type" class="micro"></span><span id="status"></span></div>
+<h2 id="view"></h2>
+<p id="source"></p>
+<div id="metrics" class="metrics"></div>
+<div id="landmarks"></div>
+<p class="notes" id="notes"></p>
+</aside>
+</main>
+<footer><span>← → Ansicht wechseln &nbsp; · &nbsp; 1–3 Darstellung &nbsp; · &nbsp; Leertaste für die Vorlage halten</span><a href="shape.json">Messwerte öffnen ↗</a></footer>
+<script id="data" type="application/json">__REPORT__</script>
+<script>
+"use strict";
+const by=id=>document.getElementById(id);
+const data=JSON.parse(by("data").textContent),views=data.views;
+const fmt=(x,n=1)=>x==null?"–":x.toLocaleString("de-DE",{maximumFractionDigits:n,minimumFractionDigits:n});
+const pct=x=>(100*x).toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:6})+" %";
+const exact=x=>x.toLocaleString("de-DE",{maximumFractionDigits:8});
+const percent=x=>fmt(100*x,2)+" %";
+const modes=["overlay","reference","model"];
+const put=(id,t)=>{by(id).textContent=t};
+let current=0,mode="overlay",peek=false,zoom=1;
+put("title",data.title);
+put("subjects",data.subjects.join("  ·  "));
+put("counts",data.groups.holdout.passed+" / "+data.groups.holdout.views+" Kontrollansichten · "+data.groups.fit.views+" Aufbau");
+const buttons=views.map((view,i)=>{
+ const b=document.createElement("button");
+ b.textContent=view.id;
+ b.className=view.ok?"":"warn";
+ b.onclick=()=>select(i);
+ by("views").append(b);return b;
+});
+function line(root,cls,text){
+ const span=document.createElement("span");span.className=cls;span.textContent=text;root.append(span);
+}
+function stat(label,value,note,passed){
+ const div=document.createElement("div");div.className="stat";
+ line(div,"",label);line(div,"value "+(passed===null?"":passed?"pass":"fail"),value);
+ const s=document.createElement("small");s.textContent=note;div.append(s);
+ by("metrics").append(div);
+}
+function svg(tag,attrs){
+ const e=document.createElementNS("http://www.w3.org/2000/svg",tag);
+ Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));by("dots").append(e);return e;
+}
+function draw(){
+ const r=views[current],m=peek?"reference":mode;
+ const [w,h]=r.camera.size;
+ by("image").setAttribute("viewBox","0 0 "+w+" "+h);
+ by("image").style.aspectRatio=w+" / "+h;
+ const mask=by("mask");
+ mask.setAttribute("width",w);mask.setAttribute("height",h);
+ mask.setAttribute("href",r.images[m].file);
+ mask.style.opacity=m==="overlay"?"1":"0.86";
+ modes.forEach(k=>by(k).setAttribute("aria-pressed",k===m));
+ by("legend").style.display=m==="overlay"?"flex":"none";
+ by("toggle").hidden=!r.points.length;
+ by("dots").replaceChildren();
+ const show=r.points.length && by("marks").checked;
+ put("hint",show?"Ring und Nummer bezeichnen die Vorlage. Das Kreuz zeigt die Projektion des 3D-Punktes.":"");
+ if(!show)return;
+ const s=Math.max(w,h)/Math.min(1900,800*zoom);
+ r.points.forEach((p,i)=>{
+  const [x,y]=p.expected.map(t=>t+.5),c=p.ok?"#b8ffa1":"#ff9569";
+  if(p.in_frame && m!=="reference"){
+   const [a,b]=p.pixel.map(t=>t+.5);
+   if(m==="overlay")svg("line",{x1:x,y1:y,x2:a,y2:b,stroke:"#0b171c","stroke-width":2*s});
+   for(const [color,width] of [["#0b171c",4],[c,2]]){
+    svg("path",{d:"M"+(a-4*s)+" "+b+"h"+8*s+" M"+a+" "+(b-4*s)+"v"+8*s,stroke:color,"stroke-width":s*width});
+   }
+  }
+  if(m!=="model"){
+   for(const [color,width] of [["#0b171c",4],["#ffffff",1.5]])svg("circle",{cx:x,cy:y,r:7*s,fill:"none",stroke:color,"stroke-width":s*width});
+   const label=svg("text",{x:x+(x>w-36*s?-25:10)*s,y:y+(y<16*s?18:-6)*s,fill:"white",stroke:"#0b171c","stroke-width":3*s,"paint-order":"stroke","font-size":13*s});
+   label.textContent=i+1;
+  }
+ });
+}
+
+
+function scaleView(level,anchor){
+ const plot=by("plot"),image=by("image");
+ const box=plot.getBoundingClientRect();
+ const x=anchor?.clientX??(box.left+box.width*.5),y=anchor?.clientY??(box.top+box.height*.5);
+ const inv=image.getScreenCTM()?.inverse();
+ const hit=inv?new DOMPoint(x,y).matrixTransform(inv):null;
+ if(level===1){
+  plot.classList.remove("enlarged");plot.style.height="";image.style.width="";
+ }else{
+  plot.style.height=box.height+"px";
+  plot.classList.add("enlarged");
+  image.style.width=(plot.clientWidth*level)+"px";
+ }
+ zoom=level;by("zoom").textContent="Zoom "+level+"×";
+ draw();
+ if(hit&&level>1){
+  const pos=hit.matrixTransform(image.getScreenCTM());
+  plot.scrollLeft+=pos.x-x;plot.scrollTop+=pos.y-y;
+ }else{plot.scrollLeft=0;plot.scrollTop=0}
+}
+by("zoom").onclick=()=>scaleView(zoom>=4?1:zoom*2);
+by("image").onclick=e=>scaleView(zoom>1?1:3,e);
+window.addEventListener("resize",()=>{if(zoom>1)scaleView(1)});
+function select(i){
+ if(zoom!==1)scaleView(1);
+ current=(i+views.length)%views.length;
+ const r=views[current],v=r.view,n=r.metrics;
+ buttons.forEach((b,j)=>b.setAttribute("aria-pressed",j===current));
+ put("counter",(current+1)+" / "+views.length);put("view",r.id);
+ put("type",v.purpose==="holdout"?"Kontrollansicht":"Für den Aufbau");
+ by("status").className=r.ok?"pass":"fail";put("status",r.ok?"Bestanden":"Prüfen");
+ put("source","F"+v.frame+" · "+r.camera.size.join(" × ")+" · "+(v.scope==="visible"?"Im Set":"Freigestellt"));
+ by("metrics").replaceChildren();
+ stat("Überdeckung",percent(n.iou),"Mindestens "+pct(v.min_iou)+" · gemeinsame Fläche / Gesamtfläche",!r.failed.includes("iou"));
+ stat("Kontur P95",n.contour_p95_px===null?"–":fmt(n.contour_p95_px)+" px","Höchstens "+exact(v.max_contour_px)+" px · beide Richtungen",!r.failed.includes("contour"));
+ stat("Fehlende Fläche",percent(n.missing/n.expected),fmt(n.missing,0)+" Pixel der Vorlage",null);
+ stat("Überstand",percent(n.extra/n.expected),fmt(n.extra,0)+" Pixel zusätzlich zur Vorlage",null);
+ const list=by("landmarks");list.replaceChildren();
+ if(r.points.length){
+  line(list,"micro","Merkmale · Grenze "+exact(v.max_point_px)+" px");
+  r.points.forEach((p,k)=>{
+   const div=document.createElement("div");div.className="marker";
+   line(div,"",(k+1)+"  "+p.id);
+   line(div,p.ok?"pass":"fail",!p.in_frame?"Außerhalb":!p.visible?p.hit?"Verdeckt":"Kein Treffer":fmt(p.error_px,2)+" px");
+   list.append(div);
+   const detail=document.createElement("small");
+   detail.textContent=p.object+" · "+p.material_name;
+   if(p.in_frame && !p.visible && p.hit){
+    const dist=(p.distance_m-p.hit_m)*1000;
+    detail.textContent+=" · "+p.hit+" / "+p.hit_material+" liegt "+fmt(Math.abs(dist))+" mm "+(dist<0?"dahinter":"davor");
+   }
+   detail.style.overflowWrap="anywhere";
+   list.append(detail);
+  });
+ }
+ let note=n.actual?"Die Konturprüfung verwendet den höheren P95-Wert beider Richtungen. Größter Einzelabstand "+fmt(n.max_px)+" px.":"Die Kamera trifft den gewählten Körper an keiner Stelle.";
+ if(v.purpose==="fit")note+=" Diese Ansicht diente dem Aufbau.";
+ if(!data.groups.holdout.views)note+=" Es liegt keine zurückgehaltene Ansicht vor.";
+ put("notes",note);
+ draw();
+}
+by("next").onclick=()=>select(current+1);by("prev").onclick=()=>select(current-1);
+by("marks").onchange=draw;
+modes.forEach(m=>by(m).onclick=()=>{mode=m;draw()});
+window.addEventListener("keydown",event=>{
+ if(event.altKey || event.ctrlKey || event.metaKey)return;
+ if(event.key==="ArrowLeft")select(current-1);
+ if(event.key==="ArrowRight")select(current+1);
+ if(["1","2","3"].includes(event.key)){mode=modes[Number(event.key)-1];draw()}
+ if(event.code==="Space"&&!event.target.matches("button,input,a")){
+  event.preventDefault();
+  if(!peek){peek=true;draw()}
+ }
+});
+function unpeek(){if(peek){peek=false;draw()}}
+window.addEventListener("keyup",event=>{if(event.code==="Space")unpeek()});
+window.addEventListener("blur",unpeek);
+select(views.findIndex(v=>!v.ok)<0?0:views.findIndex(v=>!v.ok));
+</script>
+</body>
+</html>

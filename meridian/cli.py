@@ -160,6 +160,15 @@ def parser():
         help="New folder for Fit.html, fit.json and validated camera keys",
     )
     c.add_argument("--cache", type=Path)
+    c = cmd(
+        "shape-check", "Compare supplied silhouettes and surface landmarks to posed geometry on the CPU."
+    )
+    c.add_argument("project", type=Path)
+    c.add_argument("spec", type=Path, help="Local mask references and measurements, see schema shape-check")
+    c.add_argument(
+        "--out", type=Path, required=True, help="New folder for Shape.html, masks and shape.json"
+    )
+    c.add_argument("--cache", type=Path)
     c = cmd("stage", "Build reusable locations and choose paired camera paths from a Meridian storyboard.")
     c.add_argument("storyboard", type=Path)
     target = c.add_mutually_exclusive_group(required=True)
@@ -254,6 +263,7 @@ def parser():
             "design",
             "credit",
             "camera-fit",
+            "shape-check",
             "blockout",
             "proof",
             "story",
@@ -666,6 +676,10 @@ def execute(a):
         from .alignment import fit_camera
 
         return fit_camera(a.project, a.spec, a.out, a.cache)
+    if k == "shape-check":
+        from .shapecheck import shape_check
+
+        return shape_check(a.project, a.spec, a.out, a.cache)
     if k == "proof":
         from .proof import review
 
@@ -781,6 +795,7 @@ def execute(a):
         from .production import Production
         from .proof import Proof
         from .score import Score
+        from .shapecheck import ShapeCheck
         from .spec import Emitter, Reference, Scene
         from .staging import Storyboard
         from .venue import Venue
@@ -792,6 +807,7 @@ def execute(a):
                 "design": Guide,
                 "credit": Credit,
                 "camera-fit": CameraFit,
+                "shape-check": ShapeCheck,
                 "blockout": Blockout,
                 "proof": Proof,
                 "stage": Storyboard,

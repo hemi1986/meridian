@@ -46,6 +46,8 @@ $profil = @('--profile','master','--height','1080','--samples','96','--rays','51
 
 ## Vom Storyboard zum ersten Prüfplan
 
+Wenn unabhängige Masken vorliegen, beurteile Kontur und sichtbare Merkmale zuerst mit dem [Formvergleich](Formvergleich.md). Bei derselben Figur in mehreren Bewegungen lassen sich dabei dieselben Marken weiterverwenden.
+
 `stage` schreibt neben `production.yaml` einen Vorschlag in `checklist.yaml`. Er entsteht allein aus dem Drehplan. Das Studio liest dafür keine Testbilder. Ein fehlender Vorschlag oder ausgelassene Prüfungen sind bei `checklist` in `stage.json` vermerkt. Pro Plan gibt es höchstens 256 Regeln und zwei Millionen Einzelmessungen.
 
 - Das Kameraziel muss in der Mitte der Einstellung wenigstens einen kleinen sichtbaren Anteil und mindestens einen schwachen Helligkeitswert aufweisen. Bei einer beabsichtigten Silhouette oder einem Zwischenschnitt ist diese Annahme zu prüfen.

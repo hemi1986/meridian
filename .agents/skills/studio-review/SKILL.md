@@ -19,6 +19,8 @@ $p = 'projects\orbital'
 
 ## Handlung und sichtbare Wirkung prüfen
 
+Nutze für externe Silhouetten und kontrollierte Merkmale den [Formvergleich](../../../docs/Formvergleich.md). Prüfe `groups.holdout` ausdrücklich. Bei leeren Kontrollgruppen ist die Abnahme auf die gelieferten Aufbauansichten beschränkt. Halte Verdeckungen und geometrische Fehler getrennt fest.
+
 Nutze für eine belastete Sohle, einen Griff oder ein Scharnier [Kontaktmarken](../../../docs/Kontakt.md) und `kind: contact`. Wähle die sichtbare Auflageseite sorgfältig. Prüfe `gap_m` und `slip_m` pro Standphase, bei kleinen Auflagen zusätzlich `distance_m`. Vergleiche `contact.drift`, `contact.front` und `contact.back` mit den passenden Quellbildern. Die Prüfung erfasst ausschließlich die gewählten Punkte und ihre lokale Ebene.
 
 Nutze für ein überprüfbares Storyboard `schema proof` und `docs/Abnahme.md`. Lege die erwarteten Endlagen, Toleranzen, Schaltzeiten und Bildbereiche vor der Überarbeitung fest. Eine leuchtende Reklame braucht getrennte Prüfungen für Schalter, Schrift, Spiegelung und eine unbeeinflusste Leuchte. Vergleiche bei Rädern Weg und Drehung sowie die Zeit nach dem Halt. Verwende `mask` für bewegte Motive und `region` für feste Ausschnitte. Bei Schnitten im Prüfzeitraum teile die Bildregel je Ansicht auf.
