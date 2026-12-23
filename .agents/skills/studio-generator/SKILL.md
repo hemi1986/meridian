@@ -11,6 +11,8 @@ description: "Build missing rigid Meridian props as parameterized .kit.yaml reci
 
 Öffne den [Szenenauftrag](../../../docs/Szenenauftrag.md) und `schema kit --json`. Prüfe die ID, wichtigste Einstellung, Auflage und bekannte Maße. Baue einen starren Gegenstand mit `finishes`, `parts` und `anchors`. Lege den Fuß auf y = 0, gib Gruppen gemeinsame Achsen und wiederhole Schrauben oder Streben mit `grid` oder `radial`. Verknüpfe Kameraziele mit eindeutigen Eltern. Verwende deklarierte Zahlen über `$name` für Varianten.
 
+Für die [Modellbeschaffung](../../../docs/Modellbeschaffung.md) kann ein lokaler Katalogeintrag direkt ein `.kit.yaml` benennen. Verwende im Katalog die Prüfsumme des erzeugten `.mprop`. Bewahre das Rezept für Varianten separat auf. Das weiterverwendbare Modell braucht keine Python-Datei aus dem Lieferprojekt.
+
 Nutze `build-prop Modell.kit.yaml --out Modell.mprop --json` und prüfe `lower`, `upper`, `size_m`, `anchors` sowie die Anzahl der Instanzen. Für eine Variante ergänze z. B. `--set tilt=5` und wähle eine neue Ausgabedatei. Verweise aus der Regie direkt auf das Rezept oder auf die fertige Datei. Das Beispiel `fixtures/workshop/Ventilator.kit.yaml` enthält den vollständigen Aufbau. Prüfe eine zweite Ansicht mit demselben Modell.
 
 ## Zuerst eine Form aus Maßen prüfen

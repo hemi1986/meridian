@@ -1,6 +1,6 @@
 ---
 name: studio-assets
-description: "Use to select a versioned Meridian asset, import a rigid GLB or a project-local .mprop with anchors, set its pivot and scale or find missing asset capabilities. Prüft Dateibindung, Lizenz, Texturen und Anschlussmaße."
+description: "Select and source Meridian props using requests.json, source-props and supplier catalogs. Prüft GLB-Maße, Achsen, Modellherkunft, Materialkarten, Rechte und die Wiederverwendung des lokalen Fundus."
 ---
 
 # Meridian · 3D-Bibliothek
@@ -41,6 +41,14 @@ Setze im Objekt die erhaltene ID als `params.source` und zusätzlich in `refs` e
 `origin: base` versetzt die Mitte der Unterseite auf den Ursprung. `center` verwendet die Mitte der umschließenden Box. `authored` bewahrt den exportierten Bezugspunkt. Prüfe nach `compile` die lokalen Maße und nach `inspect` die Weltlage. Vergleiche Vorder- und Rückseite, Lesbarkeit, Glanz und Kontakt mit der Auflage. Halte Dateihash und Maßannahmen fest.
 
 ## Starre Requisiten
+
+## Offene Objektaufträge beschaffen
+
+Nutze die [Modellbeschaffung](../../../docs/Modellbeschaffung.md) und `schema model-catalog --json`. Beschreibe je fehlender Objekt-ID die erforderliche Funktion und bekannte Maße in `props.ID.need`. Ergänze nach Bedarf `maps`, `min_texture_px`, `max_triangles` und `detail`. Prüfe `requests.json` und gleiche zuerst lokale Modelle mit `source-props Auftrag/breakdown.json --catalog Katalog.yaml --out Fundus --json` ab. Mehrere Kataloge lassen sich gemeinsam durchsuchen.
+
+Bei Lücken kann ein Lieferant einen weiteren Katalog zum betroffenen `request` liefern. Prüfe Quelle, Rechte, Freigabe und Hash vor einem externen Abruf. Ein Download braucht pro Aufruf `--fetch-from HOST`. Der Katalog selbst erteilt keine Freigabe. Verwende für unklare Angebote die Ablehnungsgründe in `selection.json`. Prüfe bei Gleichstand die Bilder, bevor du `need.prefer` auf eine ID setzt.
+
+Kontrolliere im Ergebnis `ready`, `needs_placement`, reale Maße, die verwendeten Materialkarten und den Auflagepunkt. Nutze bei überhängender Geometrie `pivot: foot`. Ein gelieferter Fundus lässt sich mit `--catalog Fundus/catalog.yaml` wiederverwenden. Gib den ganzen Ordner weiter, wenn die Rechte das erlauben.
 
 Prüfe für offene IDs des [Szenenauftrag](../../../docs/Szenenauftrag.md) zuerst Funktion, Maßstab und Silhouette. Verwende bei einem passenden Modell den lokalen Fundus. Technische Formen lassen sich mit `schema kit` und `studio-generator` konstruieren. Stelle `mesh.file` relativ zur Regie auf `.kit.yaml`, `.mprop` oder `.glb` und dokumentiere die Rechte für jedes Objekt. Bei einem Rezept gehört die SHA-256 zum gebauten Modell. Für freie Formen kann der Lieferant ein starres GLB bereitstellen. Lass ungelöste IDs offen.
 

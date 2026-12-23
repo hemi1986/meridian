@@ -9,6 +9,8 @@ description: "Use when planning, collecting, generating, inspecting or registeri
 
 Beim [Szenenauftrag](../../../docs/Szenenauftrag.md) kannst du die Bilder beim ersten `breakdown` mit `--images` und `--credits` übergeben. Wähle pro Hauptmotiv eine klare Gesamtansicht, wenn möglich eine zweite Perspektive und ein Maß. Verknüpfe vorhandene Beobachtungen über die Objekt-ID der Regie. Verwende im nächsten Schritt das bereits gespeicherte `brief.json`. Die inhaltliche Zuordnung von Bild und Motiv übernimmt der Agent.
 
+Bei der [Modellbeschaffung](../../../docs/Modellbeschaffung.md) erhält ein Lieferant den betroffenen Eintrag aus `requests.json`. Prüfe vor einer Weitergabe die enthaltenen Hinweise. Angebote benennen Quelle, Urheber, Bedingungen und Freigabe. Bei generierten Modellen gehören auch Modellbezeichnung und Prompt dazu. Markiere ungeklärte Rechte und behalte den Suchauftrag offen. Die Auswahl referenziert die konkrete Datei über SHA-256.
+
 Bei `design` dürfen externe Agenten Beobachtungen gemäß `schema design --json` liefern. Rechtecke und Messstrecken beziehen sich auf das aufrecht angezeigte Bild. Nenne die genaue Datei oder ihre Studien-ID, ihre Rolle und die Annahme für den Maßstab. Prüfe in `Design.html` die markierte Fläche und den verwendeten Farbwert. [Anleitung und Beispiel](../../../docs/Weltenbau.md).
 
 Lies `docs/Referenzen.md` im Studio-Stamm für Aufnahmepläne, Beispielprompts, Quellenangaben und die Aufteilung von realen und erzeugten Studien.

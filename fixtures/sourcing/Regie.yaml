@@ -1,0 +1,23 @@
+version: 1
+density: bare
+seed: 501
+wear: 0.68
+props:
+  modelllaterne:
+    words: [Modelllaterne, miniature street light]
+    need:
+      function: street-light
+      size_m: {height: 0.26, width: 0.155}
+      tolerance: 0.06
+      maps: [base, normal, mr]
+      min_texture_px: 1024
+      max_triangles: 30000
+objects:
+  table: {at: [-1.9, -2.35], yaw: 0, params: {depth: 1.08}}
+  modelllaterne: {at: [0.02, 0.13], yaw: -7}
+  tools: {at: [0.62, 0.12], yaw: 17}
+  oil: {at: [0.28, -0.21], yaw: 35}
+  lamp: {at: [-0.39, -0.18], yaw: 34, color: "623a27"}
+shots:
+  shot-001: {target: modelllaterne, mode: approach, pitch: 15, yaw: 24, radius: 0.31, fov: 40, fill: 0.76, travel: 0.16, iris_mm: 6}
+  shot-002: {target: modelllaterne, mode: orbit, pitch: 9, yaw: -19, radius: 0.143, fov: 32, fill: 0.81, sweep: 24, iris_mm: 2.8}

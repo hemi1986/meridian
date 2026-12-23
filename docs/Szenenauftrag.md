@@ -2,6 +2,8 @@
 
 Die Eingabe ist eine [Zeittabelle](../fixtures/workshop/Storyboard.md). `breakdown` erzeugt eine Objektliste, Fundstellen, vorgeschlagene Einstellungen und eine bearbeitbare Regie. Ein Agent kann fehlende Objekte aus dem Fundus beziehen, selbst als Datenrezept beschreiben oder lokal als starres GLB liefern. Die Ausgabe passt in den üblichen Ablauf aus [Weltenbau](Weltenbau.md), Kameraplan und Filmrender.
 
+Für offene Modellaufträge erzeugt `breakdown` eine Datei `requests.json`. [Modellbeschaffung](Modellbeschaffung.md) beschreibt den automatischen Abgleich mit lokalen und externen Katalogen sowie den Wiederaufbau ohne Netz.
+
 ## Vom Text zur Werkbank
 
 Im Studio-Stamm mit Python 3.12 ausführen. Unter Windows kann `.\studio.cmd` den Teil `python studio.py` ersetzen. Jeder Ausgabeordner muss neu sein.

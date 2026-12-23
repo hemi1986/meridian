@@ -161,6 +161,23 @@ def parser():
     c.add_argument("--credits", type=Path)
     c.add_argument("--id")
     c.add_argument("--fps", type=int)
+    c = cmd("source-props", "Match missing prop requests against local catalogs or supplier replies")
+    c.add_argument("plan", type=Path, help="Verified breakdown.json with its guide.yaml")
+    c.add_argument("--out", type=Path, required=True, help="New portable set directory")
+    c.add_argument(
+        "--catalog",
+        type=Path,
+        action="append",
+        required=True,
+        help="Model catalog YAML or JSON. Repeat to combine catalogs",
+    )
+    c.add_argument(
+        "--fetch-from",
+        action="append",
+        default=[],
+        metavar="HOST",
+        help="Allow pinned HTTPS files from this exact host for this call only. Default offline",
+    )
     c = cmd("set-proof", "Record mesh data and anchor transforms for a staged design")
     c.add_argument("design", type=Path, help="The original design folder or its design.json")
     c.add_argument("--out", type=Path, required=True, help="New JSON file")
@@ -322,6 +339,7 @@ def parser():
             "brief",
             "design",
             "kit",
+            "model-catalog",
             "credit",
             "camera-fit",
             "shape-check",
@@ -832,6 +850,10 @@ def execute(a):
         return breakdown(
             a.source, a.out, images=a.images, credits=a.credits, name=a.id, fps=a.fps, guide=a.guide
         )
+    if k == "source-props":
+        from .sourcing import acquire
+
+        return acquire(a.plan, a.out, catalog=a.catalog, fetch_from=a.fetch_from)
     if k == "build-prop":
         from .kit import build_prop
 
@@ -934,6 +956,7 @@ def execute(a):
         from .proof import Proof
         from .score import Score
         from .shapecheck import ShapeCheck
+        from .sourcing import ModelCatalog
         from .spec import Emitter, Reference, Scene
         from .staging import Storyboard
         from .venue import Venue
@@ -943,6 +966,7 @@ def execute(a):
                 "scene": Scene,
                 "brief": Briefing,
                 "design": Guide,
+                "model-catalog": ModelCatalog,
                 "credit": Credit,
                 "camera-fit": CameraFit,
                 "shape-check": ShapeCheck,

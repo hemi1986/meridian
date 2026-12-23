@@ -24,6 +24,47 @@ class Record(BaseModel):
 RENDER_ROLES = ("texture", "mesh", "plate")
 
 
+Axis = Literal["+x", "-x", "+y", "-y", "+z", "-z"]
+
+
+class ModelAxes(Record):
+    up: Axis = Field("+y", exclude_if=lambda v: v == "+y")
+    front: Axis = Field("+z", exclude_if=lambda v: v == "+z")
+
+    @model_validator(mode="after")
+    def perpendicular(self):
+        if self.up[1] == self.front[1]:
+            raise ValueError("model up and front axes must be perpendicular")
+        return self
+
+
+class Provenance(Record):
+    """Data supplied by a model provider. A source is descriptive, never executed or fetched."""
+
+    candidate: Name
+    source: str = Field(min_length=1, max_length=1200)
+    terms: str = Field(min_length=1, max_length=1000)
+    detail: Literal["background", "main", "hero"]
+    project: Name | None = None
+
+    @model_validator(mode="after")
+    def documented(self):
+        for label in ("source", "terms"):
+            if getattr(self, label).strip().casefold() in (
+                "",
+                "?",
+                "-",
+                "unknown",
+                "none",
+                "pending",
+                "tbd",
+                "unbekannt",
+                "offen",
+            ):
+                raise ValueError(f"unresolved model {label}")
+        return self
+
+
 class Reference(Record):
     """What to take from each corresponding references.yaml entry."""
 
@@ -44,6 +85,7 @@ class Reference(Record):
     use: str = Field(min_length=8, max_length=1500)
     credit: str = Field(min_length=1, max_length=1200)
     rights: Literal["study", "licensed", "own", "project"] = "study"
+    provenance: Provenance | None = Field(None, exclude_if=lambda v: v is None)
     window: tuple[float, float] | None = None
     model: str | None = None
     prompt: str | None = None

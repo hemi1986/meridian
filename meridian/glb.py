@@ -494,13 +494,51 @@ class Model:
         )
 
 
-def build(source, model, origin, scale, **_):
-    pivot = (model.low + model.high) * 0.5
+def alignment(model, origin, up="+y", front="+z"):
+    """Remap authored axes with a proper rotation, then choose the support in that frame."""
+
+    def axis(name):
+        return np.eye(3)["xyz".index(name[1])] * (1 if name[0] == "+" else -1)
+
+    y, z = axis(up), axis(front)
+    require(not y @ z, "up and front axes must be perpendicular")
+    matrix = np.stack((np.cross(y, z), y, z))
+    endpoints = np.stack((model.low, model.high)) @ matrix.T
+    low, high = endpoints.min(0), endpoints.max(0)
+    pivot = (low + high) * 0.5
     if origin == "authored":
         pivot = np.zeros(3)
-    elif origin == "base":
-        pivot[1] = model.low[1]
+    elif origin in ("base", "foot"):
+        pivot[1] = low[1]
+        if origin == "foot":
+            # Use the bottom footprint instead of centring an overhanging shade or arm.
+            cutoff = low[1] + max(1e-8, (high[1] - low[1]) * 0.001)
+            points = [xyz[xyz @ y <= cutoff] @ matrix.T for xyz, *_ in model.parts]
+            plane = np.concatenate(points)[:, [0, 2]]
+            pivot[[0, 2]] = (plane.min(0) + plane.max(0)) / 2
+    return matrix, pivot, low, high
+
+
+def material_report(model):
+    """Only material slots actually referenced by the active mesh count as evidence."""
+    active = sorted({part[-1] for part in model.parts})
+    maps = {}
+    for i in active:
+        for slot, image in model.materials[i].maps.items():
+            maps[slot] = max(maps.get(slot, 0), min(model.image_sizes[image]))
+    return dict(
+        slots=len(active),
+        maps_px=maps,
+        masked=sum(model.materials[i].masked for i in active),
+        fallback=model._default in active,
+    )
+
+
+def build(source, model, origin, scale, up="+y", front="+z", **_):
+    matrix, pivot, _, _ = alignment(model, origin, up, front)
     for xyz, f, n, c, uv, material in model.parts:
+        if up != "+y" or front != "+z":
+            xyz, n = xyz @ matrix.T, n @ matrix.T
         geo.emit((xyz - pivot) * scale, f, n, FIRST + model.offset + material, c, uv)
 
 

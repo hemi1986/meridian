@@ -1,0 +1,20 @@
+# The remote binary is optional, hash pinned and not distributed with the studio.
+version: 1
+models:
+  lantern-2017:
+    file: Lantern.glb
+    download: https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Lantern/glTF-Binary/Lantern.glb
+    sha256: a79458c4b02d695187a952f23a63b8bf278e7bc3d316a3c2a314f2d6974181f1
+    words: [Holzlaterne, street lantern, wooden street lamp]
+    functions: [street-light]
+    detail: hero
+    unit: cm
+    pivot: foot
+    up: "+y"
+    front: "+z"
+    source: https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Lantern
+    terms: CC0-1.0
+    credit: "Lantern · Microsoft, sbtron (2017) · Khronos glTF Sample Assets"
+    origin: supplied
+    rights: licensed
+    use: Die Laterne als verkleinertes Anschauungsmodell auf der Werkbank zeigen.

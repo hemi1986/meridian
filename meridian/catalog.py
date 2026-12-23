@@ -44,7 +44,7 @@ from .generators import (
 )
 from .generators import hardware as hw
 from .skin import ActorSpec
-from .spec import Color, Industrial, Pane, Point, Pose, Record, RefId
+from .spec import Color, Industrial, ModelAxes, Pane, Point, Pose, Record, RefId
 
 
 class Empty(Record):
@@ -523,9 +523,9 @@ class ToolCase(Record):
     tag: str = Field("SPARES", pattern=r"^[A-Z0-9-]{1,12}$")
 
 
-class Prop(Record):
+class Prop(ModelAxes):
     source: RefId
-    origin: Literal["authored", "center", "base"] = "authored"
+    origin: Literal["authored", "center", "base", "foot"] = "authored"
     scale: float = Field(1.0, gt=0.00001, le=500)
 
 

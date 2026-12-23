@@ -493,6 +493,17 @@ def frame(a, beat, text, i):
         lens.update(edits)
     asset = recipe(a.items[key]["asset"])
     _, _, socket = lens["target"].partition(":")
+    # A custom framing radius turns off coverage's automatic centre estimate.
+    # On a newly sourced prop its mounting point may be far below the subject.
+    model = a.props.get(key, {})
+    if (
+        not socket
+        and "radius" in lens
+        and "bias" not in lens
+        and ("provenance" in model or model.get("params", {}).get("origin") == "foot")
+        and "center_m" in model
+    ):
+        lens["bias"] = model["center_m"]
     available = a.props[key]["anchors"] if key in a.props else asset.anchors(a.specs[key])
     if socket and socket not in available:
         raise ValueError(f"{beat['shot']}: missing anchor {lens['target']} on {a.items[key]['asset']}")
@@ -568,7 +579,7 @@ def compile_set(root, doc, roles, guide, folder=None, *, source=None):
         colors, observations, subjects = palette(root, doc, roles, guide)
         arrangement = Arrangement(doc, analysis, guide, colors, subjects, observations)
         arrangement.props, portable = bind_props(
-            guide, arrangement.reason, analysis, folder, root, roles, arrangement.dimensions
+            guide, arrangement.reason, analysis, folder, root, roles, arrangement.dimensions, project=doc.id
         )
         venue = arrangement.build()
         write_yaml(root / "venue.yaml", venue.model_dump(exclude_none=True, exclude_unset=True))
@@ -695,6 +706,10 @@ def design(
         report = compile_set(
             root, doc, roles, guide, guide_path.parent if guide_path else None, source=source
         )
+        if plan is not None and plan.get("selections"):
+            from .sourcing import verify_selection
+
+            verify_selection(plan, report.get("props", {}), doc.id)
         result = dict(
             ok=True,
             rendered=False,

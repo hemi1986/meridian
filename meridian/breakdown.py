@@ -123,6 +123,8 @@ def inventory(root, folder, doc, roles, guide):
             portable[key] = prop
             support = prop.on
             if prop.mesh:
+                if prop.mesh.provenance and prop.mesh.provenance.project not in (None, doc.id):
+                    raise ValueError(f"{key}: model permission is for another project")
                 info, _ = inspect_prop(key, prop, folder, root, a.dimensions.get(key))
                 mesh = prop.mesh.model_copy(update=dict(file=info["file"], sha256=info["sha256"]))
                 portable[key] = prop.model_copy(update=dict(mesh=mesh))
@@ -149,6 +151,7 @@ def inventory(root, folder, doc, roles, guide):
             requested_count=opt.count or modifiers.pop("count", None),
             modifiers=modifiers,
             placement=opt.model_dump(exclude_unset=True),
+            **({"measured_m": a.dimensions[key]} if key in a.dimensions else {}),
             references=analysis["observations"].get(key, []),
         )
     for key, entry in guide.props.items():
@@ -201,6 +204,11 @@ def breakdown(path, out, *, guide=None, images=None, credits=None, name=None, fp
         root = Path(tmp) / "inventory"
         doc, roles = import_studies(path, root, images, credits, name, fps)
         report = inventory(root, path_guide.parent if path_guide else None, doc, roles, guide)
+        from .sourcing import requests
+
+        write_json(
+            root / "requests.json", requests(report, Guide.model_validate(read(root / "guide.yaml")))
+        )
         write_json(root / "breakdown.json", report)
         write_inventory(root, report)
         root.rename(out)
@@ -210,6 +218,7 @@ def breakdown(path, out, *, guide=None, images=None, credits=None, name=None, fp
         report=out / "breakdown.json",
         guide=out / "guide.yaml",
         viewer=out / "Auftrag.html",
+        requests=out / "requests.json",
         brief=out / "brief.json",
         objects=len(report["objects"]),
         shots=len(doc.shots),

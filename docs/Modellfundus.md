@@ -2,6 +2,8 @@
 
 Ein Agent kann der Entwicklungsversion von `design` eine lokale Liste aus Begriffen, starren Modellen und Aufstellorten geben. Beispielhaft steht im Text „North Öldose“. Meridian legt dann eine eigene Dose auf eine passende Werkbank, richtet die Nahaufnahme auf die Beschriftung und nimmt das Modell mit ins Set. Die Datei enthält die Geometrie, die Herkunftsangaben stehen in der Regie. Ein anderes Projekt kann dieselbe Liste verwenden.
 
+Für mehrere Angebote pro Motiv und einen transportablen Fundus siehe [Modellbeschaffung](Modellbeschaffung.md). Dort sind auch Einheiten, Quellachsen, der Auflagepunkt `foot`, Quellenangaben und optionaler HTTPS-Abruf erklärt.
+
 ## In wenigen Minuten auf der CPU ausprobieren
 
 Die [Geschichte](../fixtures/fundus/Storyboard.md) hat drei Einstellungen. Die [Regie](../fixtures/fundus/Regie.yaml) verknüpft zwei Begriffe mit lokalen Beispielen. In PowerShell nach der Einrichtung im Studio-Stamm ausführen. Für einen erneuten Versuch einen frischen Ordner wählen.
