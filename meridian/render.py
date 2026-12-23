@@ -166,6 +166,13 @@ def exposure_center(first, stop, frame, width):
     return max(first + width * 0.5, min(stop - 1 - width * 0.5, frame))
 
 
+def exposure_times(first, stop, frame, profile, grid):
+    """Use one shutter schedule for film acquisition and camera comparisons."""
+    width = profile.shutter / 360 if profile.samples > 1 else 0.0
+    center = exposure_center(first, stop, frame, width)
+    return width, tuple(center + dt * width for _, dt, _, _ in grid)
+
+
 def optics(cam, w, h, jitter, lens, clearance=0.0):
     d = math.tan(math.radians(cam.fov) * 0.5)
     u = cam.right * d * w / h
@@ -889,18 +896,17 @@ class Renderer:
     def frame(self, frame, linear=False, *, receipt=None):
         shot = self.p.rig.shot(frame)
         a, b = self.p.rig.spans[shot]
-        width = self.options.shutter / 360 if self.options.samples > 1 else 0.0
-        center = exposure_center(a, b, frame, width)
+        width, times = exposure_times(a, b, frame, self.options, self.grid)
         self.sum.use()
         self.sum.clear(0, 0, 0, 0)
         if self.signals:
             self.signals.start(frame, a, b, width)
         partial = exposure.for_frame(self, frame, shot, receipt)
         first = partial.load(self.ctx, self.accum) if partial else 0
-        for i, (jitter, dt, sun, lens) in enumerate(self.grid):
+        for i, (jitter, _, sun, lens) in enumerate(self.grid):
             if i < first:
                 continue
-            time = center + dt * width
+            time = times[i]
             with gpu_work(self.ctx):
                 self.sample(time, shot, jitter, sun, lens, i + 1, exposure=frame)
                 if partial:

@@ -81,6 +81,24 @@ Der Wert `locked_mounts` zählt festgehaltene Kameras über beide Formate. Fünf
 
 Für Berichte vor `0.6.1.dev6` braucht die Option den unveränderten ursprünglichen Ordner `sets` neben `stage.json`. Das Studio vergleicht dessen Projektkennung mit der des Berichts. Spätere Dateien enthalten den Bezugsrahmen pro Format unter `shots[].lenses.<Format>.mount`. Dort steht `null` bei einem animierten Ziel. Zum erneuten Ausrichten auf einen verschobenen Pfosten lasse beide Schalter weg und erzeuge eine neue Aufnahme.
 
+### Kamerafahrten während der Belichtung prüfen
+
+Für einen Bildvergleich mit Bewegungsunschärfe können gleiche Positionen am Bildanfang zu wenig sein. Eine andere Kurve kann zwischen zwei Bildern ausscheren und im nächsten wieder dieselbe Position erreichen. Übernimm Probenzahl und Verschlusswinkel aus dem geplanten Dreh. Das folgende Beispiel nutzt 21 Proben und 90 Grad pro Bild.
+
+```powershell
+.\studio.cmd camera-check .work/alt/shoot/stage.json .work/neu/shoot/stage.json --samples 21 --shutter 90 --json
+```
+
+Beide `stage.json` benötigen jeweils ihre unveränderten `sets`. Die Prüfung wertet die echten Kameras einschließlich animierter Aufhängungen und Schärfepunkte aus. Sie prüft auch die gespeicherten Projektkennungen und vorhandenen Prüfsummen der betrachteten Bildfolgen. Alternativ kannst du zwei einzelne Projektordner, Szenendateien oder fertige `production.yaml` mit festem Schnitt verwenden. Plane eine angeforderte `coverage` vor dem Vergleich und gib die erzeugten Sets an. Weltbezeichnungen, Einstellungen, Reihenfolge, Bildrate und Zeitbereiche müssen übereinstimmen.
+
+Die Vorgabe prüft beide Bildformate bei einer Probe pro Bild. Mit `--format 16x9` oder `--format 9x16` wählst du eine einzelne Spur. `frame_checks` zählt die ganzzahligen Kamerastände. `sample_checks` zählt zusätzlich jede Probe im Belichtungsfenster. Dabei nutzt der Vergleich dieselben Zeitpunkte wie der Film, einschließlich der Verschiebung am Anfang und Ende einer Einstellung. Bei einer einzigen Probe oder null Grad liegen alle Proben auf dem ganzzahligen Zeitpunkt. Die Prüfsummen umfassen Position, Ziel, Blickrichtung, Bildhochachse, Bildwinkel, Schärfeabstand, Blendenradius und Belichtung als ungerundete 64-Bit-Werte.
+
+- Bei Exitcode `0` stimmen alle geprüften Kamerastände bitweise überein. Für eine Einstellung mit abweichender Beleuchtung können die Kamerawerte vollständig gleich sein.
+- Bei Exitcode `3` zeigt `first_difference` das erste abweichende Filmbild ab 0. `sample` zählt ab 1 und ist bei der ganzzahligen Prüfung `null`. `local_time` misst die Zeit in Bildern ab Setbeginn. `tracks[].max_delta` führt die größten Abstände pro Feld in Metern, Grad oder Belichtungsstufen sowie die euklidischen Abstände der Richtungsvektoren auf.
+- Bei Exitcode `2` korrigiere zuerst Eingaben, Zeitplan oder veraltete Zuordnungen.
+
+Die Prüfung öffnet keinen Grafikkontext. Sie vergleicht die Kamera in Weltkoordinaten. Sichtlinien, Kollisionen, die tatsächlich gerasterten Bildpunkte sowie Abweichungen zwischen unterschiedlichen Verschlusswinkeln prüfst du gesondert. Nutze anschließend `check` und eine gerenderte Stichprobe für beide Varianten.
+
 ## Sicht auf ein Detail freihalten
 
 Bei Kameraangaben unter `shots` stehen unter `must_see` die Punkte, die während einer Einstellung zwingend sichtbar bleiben sollen. Für das Tor zum Schrein setzt der Bergdorfentwurf zum Beispiel die Glocke und die Vorderseiten der Laternen voraus. Sind alle Kameravorschläge für eine Ansicht unbrauchbar, kann das Studio begrenzt in die Dekoration eingreifen.

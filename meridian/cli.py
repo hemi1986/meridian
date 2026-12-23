@@ -226,6 +226,12 @@ def parser():
         default=0,
         help="up to this many additional frames, stopping at a cut or invalid motion",
     )
+    c = cmd("camera-check", "Compare two camera paths at whole frames and the actual shutter times on CPU.")
+    c.add_argument("original", type=Path, help="first set, stage.json or assembled production.yaml")
+    c.add_argument("revised", type=Path, help="second set, stage.json or assembled production.yaml")
+    c.add_argument("--format", choices=("both", "16x9", "9x16"), default="both")
+    c.add_argument("--samples", type=int, default=1, help="use the film sample count (1–256)")
+    c.add_argument("--shutter", type=float, default=144.0, help="shutter in degrees (0–360)")
     c = cmd("compare", "Create a local split-screen player for a stage, proxy channels and optional film.")
     c.add_argument("spec", type=Path)
     c.add_argument("--out", type=Path, required=True)
@@ -685,6 +691,10 @@ def execute(a):
         from .measure import probe
 
         return probe(a.reference, a.frame, *a.pixel, follow=a.follow)
+    if k == "camera-check":
+        from .camera_audit import compare_cameras
+
+        return compare_cameras(a.original, a.revised, a.format, a.samples, a.shutter)
     if k == "compare":
         from .compare import compare
 

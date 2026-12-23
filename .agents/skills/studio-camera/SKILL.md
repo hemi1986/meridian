@@ -50,6 +50,8 @@ Prüfe `ok`, `cameras_from_sha256` und die `camera_sha256` beider Formate je Ein
 
 Bei einer Maßkorrektur kann der Zielanker mitwandern. Soll die Kamera am bisherigen Ort bleiben, übernimm `--cameras-from` mit `--lock-mounts`. Halte bei früheren Fassungen als `0.6.1.dev6` den Ordner `sets` daneben bereit. Prüfe `locked_mounts` für beide Formate und alle Kameraprüfsummen. Bewegliche Ziele und animierte Schärfepunkte bleiben an ihre Bewegungen gebunden. Beurteile zusätzlich die Schärfe am verschobenen Motiv. Ein unveränderter Fokus kann jetzt davor oder dahinter liegen. [Beispiel mit Messpunkten](../../../docs/See.md#den-pfosten-versetzen)
 
+Bei einem A/B-Vergleich mit Bewegungsunschärfe spiele vor dem Render beide Sets durch. Nutze zum Beispiel `camera-check A/shoot/stage.json B/shoot/stage.json --samples 21 --shutter 90 --json`. Ersetze beide Werte durch das geplante Aufnahmeprofil. Behalte je Bericht auch den Ordner `sets`. Prüfe bei Exitcode 3 die betroffene Kamera und `first_difference` im [Belichtungsvergleich](../../../docs/Weltenbau.md#kamerafahrten-während-der-belichtung-prüfen).
+
 ## Manuelle Kamera
 
 Gib unter `camera.keys` mindestens Anfang und Ende mit `t` von 0 bis 1, `eye`, `aim` und vertikalem `fov` an. Über `eye_on` und `aim_on` können Auge und Ziel verschiedene Bezugssysteme verwenden. Standardfokus ist die Entfernung zum Ziel. Gib bei einer Schärfeverlagerung `focus_m` an jedem Key an. `iris_mm` ist der Eintrittspupillendurchmesser. Reduziere ihn bei zu starker Unschärfe. Setze `subject` für die Prüfung des projizierten Motivankers. Für Hochformat ist ein eigener Satz `portrait.keys` erforderlich.
