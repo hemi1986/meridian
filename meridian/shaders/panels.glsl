@@ -17,7 +17,10 @@ float beamProfile(Card c,vec3 l){
     return (1.-smoothstep(.42,1.,r2))/(1.+.8*r2);
 }
 
-vec3 cardSample(vec3 p,int i,vec2 xi,out vec3 toLamp,out float dist){
+// Positive areaWeight means a uniform solid-angle draw, negative a uniform
+// area draw. Magnitude is the reciprocal directional density divided by pi.
+vec3 cardDraw(vec3 p,int i,vec2 xi,out vec3 toLamp,out float dist,out float areaWeight){
+    areaWeight=0.;
     Card c=cards[i];
     vec3 delta=c.anchor.xyz-p;
     vec3 into=normalize(cross(c.u.xyz,c.v.xyz));
@@ -55,6 +58,7 @@ vec3 cardSample(vec3 p,int i,vec2 xi,out vec3 toLamp,out float dist){
             vec3 dir=U*x+V*y+into*d;
             dist=length(dir);
             toLamp=dir/dist;
+            areaWeight=omega*.31830988618;
             return c.emission.rgb*(beamProfile(c,toLamp)*omega*.31830988618);
         }
     }
@@ -62,5 +66,10 @@ vec3 cardSample(vec3 p,int i,vec2 xi,out vec3 toLamp,out float dist){
     float d2=max(1e-9,dot(dir,dir));
     dist=sqrt(d2);
     toLamp=dir/dist;
+    areaWeight=-c.anchor.w*d/(d2*dist);
     return c.emission.rgb*(beamProfile(c,toLamp)*c.anchor.w*d/(d2*dist));
+}
+vec3 cardSample(vec3 p,int i,vec2 xi,out vec3 toLamp,out float dist){
+    float unused;
+    return cardDraw(p,i,xi,toLamp,dist,unused);
 }

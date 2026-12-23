@@ -2,6 +2,18 @@
 
 Die Lichtprobe ist ein reproduzierbarer Test für Änderungen an Material, Reflexion und Kamera. Die Bühne besteht aus einem Hohlkehlenhintergrund, zwei Metallkugeln und drei neutralen Feldern. Die beiden Kugeln sind 45 cm groß und haben dieselbe Grundfarbe. Nur ihre Rauheit unterscheidet sich. Links ist sie 0,59 und rechts 0,16. Die Felder in der Mitte haben von oben nach unten 80, 18 und 2,5 Prozent lineare Grundfarbe. Wie hell sie im Film erscheinen, hängt von der jeweiligen Beleuchtung ab.
 
+## Wie Meridian polierte Flächen berechnet
+
+Bei einer glänzenden Oberfläche trägt oft nur ein kleiner Teil einer großen Leuchte zum hellsten Reflex bei. Eine einzelne zufällig gewählte Stelle der Lichtquelle kann den Reflex deshalb leicht verfehlen. Meridian kombiniert für den Glanz der Grundschicht zwei Schätzungen pro Kameraprobe.
+
+1. Wähle eine Richtung zur Leuchte, bei nahen Leuchten gleichverteilt im Raumwinkel und sonst gleichverteilt auf ihrer Fläche.
+2. Wähle eine Richtung aus den sichtbaren GGX-Mikrofacetten und prüfe, ob sie eine Leuchte trifft. Die Richtung lässt sich für alle rechteckigen Leuchten wiederverwenden. Der [Shader](../meridian/shaders/ggx_cap.glsl) folgt der Konstruktion mit Kugelkappen von [Dupuy und Benyoub](https://arxiv.org/abs/2306.05044).
+3. Für jede Richtung bestimmen beide Wahrscheinlichkeitsdichten im selben Raumwinkel ihren Anteil. Bei Dichten `p` und `q` erhält der erste Schätzer das Gewicht `p² / (p² + q²)`. Die zweite Schätzung verwendet den umgekehrten Anteil am eigenen Treffpunkt. Beide testen auf Verdeckung und die Lichtdurchlässigkeit im Strahlweg.
+
+Der [Oberflächenshader](../meridian/shaders/surface.frag) nutzt die Kombination bei einer Rauheit unter 0,54 und ausreichender scheinbarer Größe der Leuchte. Für Fasern, vollständig überlagernde Wasserfilme, direktes Sonnenlicht, Klarlack und diffuse Beiträge gelten eigene Berechnungen. Der [Integrationstest](../tests/test_glints.py) vergleicht den tatsächlichen Shader mit einer unabhängigen numerischen Flächenintegration, auch bei einem Blickwinkel von 82° und abgeschwächter Einstrahlung.
+
+## Die Fahrt nachstellen
+
 Starte in einem eingerichteten Studio. Alle Modelle und Studioprojekte entstehen lokal aus [dem Messaufbau](../tools/light_chart.py). Der erste Aufruf erstellt ein Set in direktem Sonnenlicht, eines unter einer Softbox sowie eine dritte Variante mit warmem Streiflicht und kühlem Aufheller. Der Vorgang lädt keine Fotos und benötigt für die Planung keine Grafikkarte.
 
 ```powershell
@@ -44,3 +56,5 @@ Die Messung folgt festen Punkten der Oberfläche mit Abstand zu den Rändern. Di
 | `seconds` | Median der gemessenen Bildzeiten ohne erstes Bild. Enthält gewählte Wartezeiten und kann durch andere Prozesse beeinflusst werden. |
 
 Eine echte Glanzwanderung erscheint auch in der Referenz. Erst der verbleibende Unterschied geht in die zeitliche Messung ein. Im Einzelbericht ist es die höher abgetastete Referenz des eigenen Laufs. Im direkten Vergleich ist es für beide Verfahren die gleiche Referenz aus B. Auch darin können Rauschen und systematische Fehler stecken. Prüfe daher die Standbilder, die Bewegung und gegebenenfalls eine unabhängige Lichtberechnung. Das SDR-Vorschaubild im Browser ersetzt keine Sichtung auf einem HDR-Display.
+
+Für eine Gegenprobe vertausche A und B, passe die Beschriftung an und schreibe in eine neue Datei. Dadurch wechselt die gemeinsame Referenz. Prüfe, ob sich die Reihenfolge nach Bildfehler und Unruhe auch dann bestätigt. Die hohen Abtastraten werden nur für sieben mittlere Bilder gerechnet. Außerhalb dieses Bereichs ist die Sichtung qualitativ.

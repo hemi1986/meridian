@@ -100,8 +100,9 @@ vec3 coatReflection(vec3 origin,vec3 dir) {
     }
     return incoming;
 }
+#include "glints.glsl"
 vec3 directEmitter(vec3 incoming,vec3 L,vec3 N,vec3 V,vec3 diffuse,vec3 f0,float alpha2,float nv,
-                 vec3 T,float fiber,float rough,float specScale,inout vec3 scattered){
+                 vec3 T,float fiber,float rough,float specScale,float invLight,inout vec3 scattered){
     float nl=dot(N,L);
     vec3 h=normalize(L+V);
     float nh=sat(dot(N,h)),hv=sat(dot(h,V));
@@ -109,6 +110,10 @@ vec3 directEmitter(vec3 incoming,vec3 L,vec3 N,vec3 V,vec3 diffuse,vec3 f0,float
     float D=alpha2/sq(nh*nh*(alpha2-1.)+1.);
     float G=.5/max(.00001,nl*sqrt(nv*nv*(1.-alpha2)+alpha2)+nv*sqrt(nl*nl*(1.-alpha2)+alpha2));
     vec3 spec=F*D*G;
+    if(invLight>0.){
+        float pdfPi=D/(2.*(nv+sqrt(nv*nv*(1.-alpha2)+alpha2)));
+        spec*=1./(1.+sq(pdfPi*invLight));
+    }
     if(fiber>0.)spec=mix(spec,filament(T,h,diffuse,rough),fiber);
     scattered+=(1.-F)*diffuse*incoming*nl;
     return ((1.-F)*diffuse+spec*specScale)*incoming*nl;
@@ -555,22 +560,33 @@ void main(){
     }
     vec3 envF=F0+(max(vec3(glazing),F0)-F0)*pow5(1.-nv);
     uint pixelSeed=hash(uint(gl_FragCoord.x)*71893u+uint(gl_FragCoord.y)*398293u);
+    bool useLobe=cardCount>0&&rough<.54&&optics.y==0.&&film<1.&&nv>.001;
+    Glint lobe;
+    if(useLobe){
+        seed=hash(pixelSeed+472431u);
+        lobe=microfacet(N,V,F0,nv,alpha2,fract(stratum.yx+vec2(rand(),rand())));
+    }
     seed=hash(pixelSeed+975372u);
     for(int i=0;i<cardCount;i++){
         vec2 xi=fract(stratum+vec2(rand(),rand()));
-        float dist;int inst;vec3 ln;
-        vec3 incoming=cardSample(root,i,xi,ln,dist);
+        float dist,areaWeight;int inst;vec3 ln;
+        vec3 incoming=cardDraw(root,i,xi,ln,dist,areaWeight);
+        float scale=(1.-film)*specularScale(cards[i]);
+        vec3 offset=cards[i].anchor.xyz-root;
+        bool combine=useLobe&&scale>0.&&areaWeight!=0.&&cards[i].anchor.w>.25*alpha2*dot(offset,offset);
+        if(combine&&dot(lobe.dir,N)>0.)direct+=scale*cardGlint(cards[i],root,lobe,areaWeight);
         if(dot(N,ln)<=0.||dot(incoming,incoming)==0.||intersectAll(root,ln,true,dist,inst)>=0)continue;
         incoming*=lightThrough(root,ln,dist);
         if(pigment>0.)direct+=incoming*specularScale(cards[i])*baseLobe(N,V,ln,baseDiffuse,pigment,rough);
-        direct+=directEmitter(incoming,ln,N,V,diffuse,F0,alpha2,nv,T,optics.y,rough,(1.-film)*specularScale(cards[i]),diffusePart);
+        direct+=directEmitter(incoming,ln,N,V,diffuse,F0,alpha2,nv,T,optics.y,rough,scale,
+                              combine?abs(areaWeight):0.,diffusePart);
     }
     for(int i=0;i<sparkCount;i++){
         vec3 ln;float dist,spread;int inst;
         vec3 flux=sparkSample(i,root,ln,dist,spread);
         if(dot(N,ln)<=0.||intersectAll(root,ln,true,dist,inst)>=0)continue;
         flux*=lightThrough(root,ln,dist);
-        direct+=directEmitter(flux,ln,N,V,diffuse,F0,min(1.,alpha2+.39*spread),nv,T,optics.y,rough,1.,diffusePart);
+        direct+=directEmitter(flux,ln,N,V,diffuse,F0,min(1.,alpha2+.39*spread),nv,T,optics.y,rough,1.,0.,diffusePart);
     }
     vec3 bounce=indirect(root,Ng,L,pixelSeed);
     vec3 outLight=direct+cavity*(bounce*diffuse+envF*specEnv*(1.-.31*rough))+emit*a+behind;
