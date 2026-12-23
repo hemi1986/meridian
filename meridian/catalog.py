@@ -13,6 +13,7 @@ from .generators import (
     civic,
     coachwork,
     concourse,
+    courtyard,
     finishes,
     forecourt,
     forming,
@@ -28,6 +29,7 @@ from .generators import (
     props,
     pump,
     rail,
+    reading,
     recorder,
     rural,
     servicestation,
@@ -139,6 +141,18 @@ class Elevation(Record):
     trim: Color = "d2bd9a"
     roof: Color = "695e54"
     canopies: bool = True
+
+
+class Courtyard(Record):
+    length: float = Field(10, ge=6, le=60)
+    distance: float = Field(18, ge=16, le=30)
+    floors: int = Field(4, ge=3, le=6, strict=True)
+    wall: Color = "b68e6a"
+    trim: Color = "d1c9af"
+    roof: Color = "5c5452"
+    leaf: Color = "798d53"
+    trees: bool = True
+    night: bool = False
 
 
 class Shops(Elevation):
@@ -453,6 +467,18 @@ class EngineHall(HallFinish):
     width: float = Field(10, ge=6, le=36)
     depth: float = Field(12, ge=6, le=60)
     height: float = Field(5.2, ge=3.4, le=12)
+
+
+class ArchiveFinish(HallFinish):
+    timber: Color = "835938"
+    paper: Color = "d5c6a9"
+    wear: float = Field(0.4, ge=0, le=1, strict=True)
+    fill: float = Field(0.78, ge=0, le=1, strict=True)
+    lamps: bool = True
+
+
+class ReadingRoom(ArchiveFinish, EngineHall):
+    """Use the same clear floor rectangle as the other halls."""
 
 
 class WaterPump(Record):
@@ -947,8 +973,25 @@ def builder_sources(draw):
         "generators/forecourt.py",
     ):
         files.extend(("generators/finishes.py", "generators/forming.py", "generators/layby.py"))
-    if source in ("generators/atelier.py", "generators/letterpress.py", "generators/stockroom.py"):
+    if source in (
+        "generators/atelier.py",
+        "generators/letterpress.py",
+        "generators/stockroom.py",
+        "generators/reading.py",
+    ):
         files.append("generators/finishes.py")
+    if source == "generators/reading.py":
+        files.extend(("generators/letterpress.py", "generators/archive.py"))
+    if source == "generators/courtyard.py":
+        files.extend(
+            (
+                "generators/civic.py",
+                "generators/grove.py",
+                "generators/finishes.py",
+                "generators/fittings.py",
+                "generators/joinery.py",
+            )
+        )
     if source == "generators/archive.py":
         files.extend(("generators/finishes.py", "generators/letterpress.py"))
     if source in ("generators/rural.py", "generators/landscape.py"):
@@ -1367,6 +1410,12 @@ ASSETS = {
         Windfall,
         grove.litter,
     ),
+    "city.courtyard@1": Recipe(
+        "Opposite street elevation with two trees. Near edge at the origin, paving on -Z, daylight or occupied at night.",
+        Courtyard,
+        courtyard.court,
+        lambda p: fixed(street=(0, 0, -p.distance / 2), windows=(0, 5.075, -p.distance))(p),
+    ),
     "city.block@1": Recipe(
         "An exterior elevation with recessed windows, awnings, dormers and roof stacks. Each bay is 2.86 m. Front at +Z.",
         Elevation,
@@ -1525,6 +1574,15 @@ ASSETS = {
         SignalLight,
         switchgear.pilot,
         fixed(lens=(0, 0, 0.039)),
+    ),
+    "room.archive@1": Recipe(
+        "Reading room with a book press, card index, panelled entrance and optional divided side windows.",
+        ReadingRoom,
+        reading.hall,
+        lambda p: {
+            name: Pose(pos=point, rot=(0, yaw, 0))
+            for name, (point, yaw) in reading.Plan(p.width, p.depth, p.height).landmarks(p.windows).items()
+        },
     ),
     "room.works@2": Recipe(
         "Machine hall with a flush drain, lined walls, pipework and switch boxes in the reveals.",

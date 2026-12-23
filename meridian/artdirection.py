@@ -62,7 +62,7 @@ SETTINGS = {
     "valley": "bergdorf* bergdoerfer weiler holzhaus* holzhaeus* shrine* schrein schreine schreins torii* mountain-village village* minka* rural",
     "glasshouse": "gewaechshaus* glashaus* greenhouse* glasshouse* orangerie* conservatory palmarium pflanzbank",
     "pump-room": "pumpenraum* pumpenhalle* wasserwerk* pumpwerk* maschinenhalle* pumphouse waterworks pump-room",
-    "archive": "archiv* bibliothek* kartei* lesesaal buero* archive* library office study",
+    "archive": "archiv* bibliothek* kartei* lesesaal* regalwand* katalogfach* buecherregal* buero* archive* library office study bookshelves bookshelf bookcase* reading-room card-catalog* drawer-pull*",
     "workshop": "werkstatt* atelier* werkraum* schreinerei* garage* workshop* shop-floor werkbank* workbench*",
     "interior": "zimmer* innenraum* haus raum apartment* room* interior* studio hut cabin hausinner*",
 }
@@ -501,6 +501,11 @@ class Guide(Record):
     props: dict[Name, PropEntry] = Field(default_factory=dict, max_length=128)
     shots: dict[Name, Framing] = Field(default_factory=dict, max_length=999)
     room: tuple[float, float, float] | None = None
+    architecture: Literal["archive", "works"] | None = Field(None, exclude_if=lambda x: x is None)
+    windows: bool | None = Field(None, strict=True, exclude_if=lambda x: x is None)
+    shelf_fill: float | None = Field(None, strict=True, ge=0, le=1, exclude_if=lambda x: x is None)
+    shelf_lights: bool | None = Field(None, strict=True, exclude_if=lambda x: x is None)
+    courtyard: bool | None = Field(None, strict=True, exclude_if=lambda x: x is None)
     # Distinct locations may use the same setting. This string only salts the stable seed.
     location: Name | None = None
 
@@ -554,6 +559,21 @@ def library(guide_path=None):
     info = dict(
         settings=SETTINGS,
         variants={
+            "archive": {
+                "hall": {
+                    "asset": "room.archive@1",
+                    "channels": [
+                        "wall:plaster",
+                        "frame:frame",
+                        "stripe:paint",
+                        "timber:wood",
+                        "paper:paper",
+                    ],
+                    "views": BUILDING,
+                    "targets": ["center", "shelves", "index", "left_window", "right_window", "entrance"],
+                    "exterior": "city.courtyard@1",
+                },
+            },
             "shore": {
                 "gate": {"asset": WATERGATE.asset, "channels": WATERGATE.colors, "support": "site"},
                 "pier": {
@@ -562,7 +582,7 @@ def library(guide_path=None):
                     "support": "site",
                     "when": "rope knot or explicit hitch parameter",
                 },
-            }
+            },
         },
         slots=list(get_args(Slot)),
         objects={
@@ -692,6 +712,9 @@ def stock_words(word):
 def mentions(text, lookup=None):
     hits, negative, modifiers = {}, {}, {}
     for context, word, minus, prop in phrases(text, lookup):
+        if not prop and matches(word, "buecherregal* karteifach* drawer-pull*"):
+            # These compound nouns belong to the casework, not to a loose ledger or cabinet.
+            continue
         options = [prop] if prop else stock_words(word)
         # A standalone "Buchs" can be a box tree. The genitive article
         # distinguishes the insert "des abgewetzten Buchs".
@@ -755,7 +778,7 @@ def timed_location(token):
     return token, None
 
 
-def location(text, explicit, hits):
+def location(text, explicit, hits, *, fallback=None):
     if explicit:
         return explicit
     scores = {k: 0 for k in SETTINGS}
@@ -785,6 +808,8 @@ def location(text, explicit, hits):
         return "archive"
     if scores["interior"] or hits:
         return "interior"
+    if fallback:
+        return fallback
     raise ValueError(
         "no supported setting or object found. Choose setting or objects via --guide and design-library"
     )
@@ -1012,12 +1037,115 @@ def mooring(text):
     return False
 
 
+SHELVES = "regalwand* regal regals regale regalen archivregal* buecherregal* buchruecken* shelving shelves bookshelf bookshelves bookcase* spines"
+WINDOWS = "fenster fensters fenstern sprossenfenster* window windows sash"
+BUILDING = {
+    "index": "katalogfach* karteifach* messinggriff* schubfront* index-drawer* drawer-pull* card-catalog*",
+    "shelves": SHELVES,
+    "entrance": "eingangstuer* fluegeltuer* eingang* ausgang* doppeltuer* entrance doorway doors door",
+    "window": WINDOWS,
+    "center": "totale* raum saal lesesaal* archiv archive library reading-room wide establishing",
+}
+
+
+def architecture(setting, story, guide):
+    options = dict(shelf_fill=guide.shelf_fill, shelf_lights=guide.shelf_lights, courtyard=guide.courtyard)
+    selected = [k for k, v in options.items() if v is not None]
+    if setting in ("valley", "shore", "glasshouse"):
+        if guide.architecture or selected or guide.windows is not None:
+            raise ValueError(f"{setting}: hall options require an interior with a generated room")
+        return {}
+    kind = guide.architecture or ("archive" if setting == "archive" else "works")
+    if kind == "works":
+        if selected:
+            raise ValueError(f"{selected[0]} requires architecture: archive")
+        if guide.architecture or guide.windows is not None:
+            return dict(asset="room.works@2", windows=guide.windows is not False)
+        return {}
+    fill = {"bare": 0.0, "sparse": 0.32, "normal": 0.78, "rich": 0.96}[guide.density]
+    windows = True
+    lamps = True
+    for context, word, minus in clauses(story):
+        if minus and matches(
+            word,
+            "regalbeleuchtung regalleuchte* beleuchtung licht lichtquellen leuchten lampe* lamp lamps lights lighting",
+        ):
+            lamps = False
+        if minus and matches(word, WINDOWS) or not minus and matches(word, "fensterlos* windowless"):
+            windows = False
+        if (
+            not minus
+            and matches(word, SHELVES)
+            and any(matches(prev, "leer leere leeren leerer leeres leerem empty") for prev in context[-2:])
+            and not {"nicht", "not"}.intersection(context)
+        ):
+            fill = 0.0
+    if guide.windows is not None:
+        windows = guide.windows
+    if guide.courtyard and not windows:
+        raise ValueError("courtyard needs windows on the archive")
+    return dict(
+        asset="room.archive@1",
+        windows=windows,
+        courtyard=windows and (guide.density != "bare" if guide.courtyard is None else guide.courtyard),
+        lamps=lamps if guide.shelf_lights is None else guide.shelf_lights,
+        fill=fill if guide.shelf_fill is None else guide.shelf_fill,
+    )
+
+
+def building_view(text, hall, shot):
+    if hall.get("asset") != "room.archive@1":
+        return None
+    hits = {}
+    for context, word, minus in clauses(text):
+        if minus or set(context) & {"nicht", "not"}:
+            continue
+        for anchor, pattern in BUILDING.items():
+            if matches(timed_location(word)[0], pattern):
+                hits.setdefault(anchor, context)
+    for anchor in BUILDING:
+        if anchor not in hits:
+            continue
+        if anchor == "window":
+            if not hall["windows"]:
+                raise ValueError(f"{shot}: window view in a windowless archive. Check windows and the text")
+            right = any(matches(w, "recht* right") for w in hits[anchor])
+            return "right_window" if right else "left_window"
+        return anchor
+    return None
+
+
+def compounds(text, lookup):
+    """Spaced English names in the direction only. Never split a supplied alias."""
+    protected = {token for key in lookup for token in key}
+    variants = {
+        ("book", "shelf"): "bookshelf",
+        ("book", "shelves"): "bookshelves",
+        ("card", "catalog"): "card-catalog",
+        ("card", "catalogue"): "card-catalog",
+        ("drawer", "pull"): "drawer-pull",
+        ("drawer", "pulls"): "drawer-pulls",
+    }
+
+    def group(match):
+        seq = tuple(words(match[0]))
+        if protected.intersection(seq):
+            return match[0]
+        return variants.get(seq, match[0])
+
+    return re.sub(
+        r"\b(?:book +shel(?:ves|f)|card +catalog(?:ue)?|drawer +pulls?)\b", group, text, flags=re.I
+    )
+
+
 def describe(doc, text, guide):
     # Exclude table header and time column. The parsed, verified beats carry the shot text.
     prose = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("|"))
     review = []
     lookup = prop_words(guide.props)
     (prose, *directions), marks = read_marks(guide, [prose, *(b.text for b in doc.shots)], lookup, review)
+    prose = compounds(prose, lookup)
+    directions = [compounds(s, lookup) for s in directions]
     story = "\n".join([prose, *directions])
     found, negative, hints = mentions(story, lookup)
     camera_props = prop_targets(guide)
@@ -1028,7 +1156,9 @@ def describe(doc, text, guide):
                 raise ValueError(f"{subject}: unknown observed subject. Define it in objects")
             subjects.setdefault(subject, []).append(obs.source)
     cues = {**found, **subjects, **guide.objects, **camera_props}
-    setting = location(story, guide.setting, cues)
+    default = {"works": "interior", "archive": "archive"}.get(guide.architecture)
+    setting = location(story, guide.setting, cues, fallback=default)
+    building = architecture(setting, story, guide)
     if setting == "shore":
         shore_words(found, hints)
         shore_words(negative, {})
@@ -1071,7 +1201,11 @@ def describe(doc, text, guide):
                     yarn.append(key)
                 if not signals:
                     signals["pier"] = "hitch"
-        if not signals and key not in guide.shots:
+        target = None
+        aim = guide.shots.get(key)
+        if not signals and not (aim and aim.target):
+            target = building_view(shot_text, building, key)
+        if not signals and not target and key not in guide.shots:
             review.append(dict(shot=key, issue="no_subject_word", text=b.text))
         if seen(shot_text, "figur* mensch* person* woman man frau mann kind character*"):
             if any(
@@ -1081,7 +1215,10 @@ def describe(doc, text, guide):
                 review.append(dict(shot=key, issue="performance_requires_asset", text=b.text))
         if seen(shot_text, "tropfen* droplet* trifft* loest bewegt* zerbricht* faehrt* opens* oeffnet*"):
             review.append(dict(shot=key, issue="confirm_action", text=b.text))
-        rows.append(dict(shot=key, words=signals, absent=list(omitted)))
+        row = dict(shot=key, words=signals, absent=list(omitted))
+        if target:
+            row["architecture"] = target
+        rows.append(row)
     from .prop_cues import collect
 
     cues = collect(guide, doc, prose, lookup, review)
@@ -1095,6 +1232,7 @@ def describe(doc, text, guide):
             )
     return dict(
         setting=setting,
+        **({"architecture": building} if building else {}),
         **({"close_detail_shots": inserts} if inserts else {}),
         **({"drinks": beverages} if beverages else {}),
         **({"inscriptions": marks} if marks else {}),

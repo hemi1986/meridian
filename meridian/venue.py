@@ -9,7 +9,7 @@ import numpy as np
 from pydantic import Field, model_validator
 
 from .assembly import Assembly, _angles, load_prefabs
-from .catalog import EngineHall, HallFinish, recipe
+from .catalog import ArchiveFinish, HallFinish, recipe
 from .detail import Detail
 from .geo import RY
 from .io import digest, local, read
@@ -96,6 +96,10 @@ class Hall(HallFinish):
     asset: Literal["room.works@1", "room.works@2"] = "room.works@1"
 
 
+class ReadingHall(ArchiveFinish):
+    asset: Literal["room.archive@1"]
+
+
 class Venue(Record):
     """Reusable set data. Distinct from the shot list, which can change from episode to episode."""
 
@@ -111,7 +115,7 @@ class Venue(Record):
     references: dict[RefId, Reference] = Field(default_factory=dict)
     swatches: list[Swatch] = Field(default_factory=list, max_length=128)
     floor: Floor | None = None
-    hall: Hall | None = None
+    hall: Hall | ReadingHall | None = None
     camera_inside: bool = True
     detail: Detail | None = Field(None, exclude_if=lambda x: x is None)
     objects: list[Object] = Field(default_factory=list, max_length=512)
@@ -186,7 +190,7 @@ def expand(venue, root):
     objects = list(venue.objects)
     if venue.hall:
         width, depth = venue.floor.size
-        hall = EngineHall(
+        hall = recipe(venue.hall.asset).schema(
             width=width, depth=depth, height=venue.floor.height, **venue.hall.model_dump(exclude={"asset"})
         )
         objects.append(Object(id="hall", asset=venue.hall.asset, params=hall.model_dump()))

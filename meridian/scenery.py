@@ -853,6 +853,63 @@ class Arrangement:
                 raise ValueError(f"{name}: move the structure within the guaranteed stretch of open water")
         return {"camera_inside": False}
 
+    def outside_archive(self):
+        for side, label in ((-1, "west"), (1, "east")):
+            key = "court-" + label
+            if key in self.reason:
+                raise ValueError(f"{key}: reserved by courtyard. Rename the object or set courtyard: false")
+            self.fixed.append(
+                dict(
+                    id=key,
+                    asset="city.courtyard@1",
+                    pos=(side * (self.width / 2 + 0.522), -3.49, 0),
+                    rot=(0, -side * 90, 0),
+                    params=dict(
+                        length=self.depth,
+                        distance=17.87 if side > 0 else 21.31,
+                        floors=4 if side > 0 else 3,
+                        night=self.condition["light"] in ("night", "dusk", "dawn"),
+                        # Keep both the materials and the positions explicit in the handoff.
+                        trim=self.palette["plaster"]["color"],
+                        wall=self.palette["clay"]["color"] if side > 0 else self.palette["stone"]["color"],
+                        roof=self.palette["roof"]["color"],
+                        leaf=self.palette["leaf"]["color"],
+                        trees=self.guide.density not in ("bare", "sparse"),
+                    ),
+                )
+            )
+
+    def illuminate_archive(self, env, shell):
+        from .generators.reading import Plan
+
+        plan = Plan(self.width, self.depth, self.height)
+        if shell["windows"]:
+            # The blue sky fill comes from outside the glass, with visibility
+            # and colour response from the real timber bars and interior.
+            env["panes"] = list(plan.glass(self.condition["wear"], self.condition["rain"]))
+            for side in (-1, 1):
+                env["panels"].append(
+                    dict(
+                        pos=(side * (self.width / 2 + 0.723), (0.955 + plan.lintel) / 2, 0),
+                        aim=(0, (0.955 + plan.lintel) / 2, 0),
+                        size=(min(self.depth, 12), plan.lintel - 0.955),
+                        radiance=[v * 2.35 for v in env["fill"]],
+                        specular=0.28,
+                    )
+                )
+        if shell["lamps"]:
+            strength = 1.0 if self.condition["light"] == "night" else 1.79
+            for x, y, z in plan.fixtures():
+                env["panels"].append(
+                    dict(
+                        pos=(x, y - 0.042, z),
+                        aim=(x, 1.08, -self.depth / 2 - 0.27),
+                        size=(1.237, 0.089),
+                        radiance=[v * strength for v in (13.7, 9.71, 5.86)],
+                        specular=0.35,
+                    )
+                )
+
     def interior(self):
         floor = dict(size=(self.width, self.depth), height=self.height, gap=0.105)
         room = dict(floor=floor)
@@ -873,6 +930,16 @@ class Arrangement:
                 stripe=self.palette["paint"]["color"],
                 frame=self.palette["frame"]["color"],
             )
+            if geometry := self.analysis.get("architecture"):
+                room["hall"].update({k: v for k, v in geometry.items() if k != "courtyard"})
+                if geometry.get("courtyard"):
+                    self.outside_archive()
+                if geometry["asset"] == "room.archive@1":
+                    room["hall"].update(
+                        timber=self.palette["wood"]["color"],
+                        paper=self.palette["paper"]["color"],
+                        wear=self.condition["wear"],
+                    )
         if "leaves" in self.reason:
             self.put(
                 "leaves",
@@ -1183,6 +1250,10 @@ class Arrangement:
                         specular=0.3,
                     )
                 )
+        elif self.analysis.get("architecture", {}).get("asset") == "room.archive@1":
+            if light == "day":
+                env["sun"] = (-0.718, 0.376, 0.554)
+            self.illuminate_archive(env, self.analysis["architecture"])
         elif self.setting != "valley":
             panels.append(
                 dict(

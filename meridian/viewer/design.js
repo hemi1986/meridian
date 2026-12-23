@@ -7,6 +7,7 @@ const methods={region:"Ausschnitt",nearest:"Farbannäherung",guide:"Regievorgabe
 const modes={orbit:"Bogen",hold:"Stativ",approach:"Annäherung",depart:"Rückfahrt",cross:"Querfahrt",crane:"Hub"};
 const issues={prop_lighting:"Treffer der Lichtachse prüfen.",prop_neighbour:"Abstand und Anordnung prüfen.",conflicting_placement:"Widersprüchliche Positionen im Storyboard.",cyclic_placement:"Widersprüchliche Reihenfolge der Gegenstände.",layout:"Standfläche prüfen.",measurement:"Maß prüfen.",lightning:"Blitzkanal prüfen.",no_subject_word:"Kein bekanntes Motiv erkannt. Ziel kontrollieren.",confirm_action:"Ablauf und Zeitpunkt der Bewegung prüfen.",performance_requires_asset:"Für eine Figur wird eine eigene Aufnahme oder ein Modell benötigt.",outside_setting:"Das Motiv passt nicht zum gewählten Ort.",unsupported_count:"Menge außerhalb des unterstützten Bereichs.",implicit_fallback:"Vorgeschlagenes Ziel prüfen."};
 Object.assign(issues,{
+    room_visibility:"Anteil des Raumdetails oder Ausblick durch das Fenster prüfen.",
     unsupported_inscription:"Die Aufschrift passt nicht in den verfügbaren Zeichensatz oder auf das Etikett.",
     conflicting_inscriptions:"Verschiedene Aufschriften für dieselbe Mappe. Bitte eine Fassung angeben.",
     inscription_overridden:"Die Regie hat eine andere Aufschrift gewählt.",
@@ -94,6 +95,19 @@ function show(index){
         if(value==null)continue;
         add("dt",$("detail"),k);
         add("dd",$("detail"),value);
+    }
+    const room=plan.room_checks?.[s.id];
+    if(room){
+        const names={shelves:"Regalwand",index:"Katalogfach",left_window:"Linkes Fenster",right_window:"Rechtes Fenster",entrance:"Eingangstür"};
+        add("dt",$("detail"),"Sichtprobe");
+        add("dd",$("detail"),(names[room.target]||room.target)+" · "+room.landscape.rays_per_frame+" Strahlen je Bild");
+        for(const [key,label] of [["landscape","Querformat"],["portrait","Hochformat"]]){
+            const a=room[key],n=x=>fmt(100*x,1)+" %";
+            const street=a.court_minimum==null?"":" · mindestens "+n(a.court_minimum)+" bis zum Hof";
+            const first=a.first_failures?" · ab Bild "+Math.min(...Object.values(a.first_failures))+" prüfen":"";
+            add("dt",$("detail"),label);
+            add("dd",$("detail"),a.frames+" Bilder · Minimum "+n(a.minimum)+" bei Bild "+a.weakest+street+first);
+        }
     }
     const mark=plan.print_checks?.[s.id];
     if(mark){
@@ -250,6 +264,19 @@ for(const [k,c] of Object.entries(plan.palette)){
         inspect(index);
         $("inspect").scrollIntoView({block:"center"});
     };
+}
+if(plan.architecture){
+    const block=plan.architecture,room=block.hall;
+    const inside=add("details",$("inventory")),row=add("summary",inside);
+    for(const text of ["Lesesaal",room.asset,"Raumhülle",block.size_m.map(x=>fmt(x,2)).join(" × ")+" m"])add("span",row,text);
+    add("p",inside,"Zielwert für die Regalbelegung "+pc(room.fill)+" · "+(room.windows?"Sprossenfenster":"Geschlossene Wände")+" · Regalleuchten "+(room.lamps?"an":"aus"));
+    if(plan.room_checks)add("p",inside,"Die Sichtprobe zählt in jedem Bild die ersten Treffer im angefragten Bereich. Bei Fenstern zählt der freie Durchblick. Glas, Licht und Schärfe bitte im Filmbild prüfen.");
+    add("pre",inside,JSON.stringify(room,null,2));
+    for(const [key,record] of Object.entries(block.exterior)){
+        const part=add("details",$("inventory")),head=add("summary",part);
+        for(const cell of [key,record.asset,"Blick in den Hof",fmt(record.params.distance,2)+" m"])add("span",head,cell);
+        add("pre",part,JSON.stringify(record,null,2));
+    }
 }
 for(const [name,rec] of Object.entries(plan.objects)){
     const detail=add("details",$("inventory"));

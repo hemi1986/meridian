@@ -288,8 +288,57 @@ def shore_lens(a, key, text, close):
     )
 
 
+def room_lens(a, beat, text, i, override, target):
+    """Frame a local feature on the hall, with the camera on its room side."""
+    from .generators.reading import Plan
+
+    shell = a.analysis.get("architecture", {})
+    anchor = target.partition(":")[2] or "center"
+    plan = Plan(a.width, a.depth, a.height)
+    if shell.get("asset") != "room.archive@1" or anchor not in plan.landmarks(shell.get("windows")):
+        raise ValueError(f"{beat['shot']}: no anchor hall:{anchor} on this room")
+    close = close_view(text)
+    mode = motion(text, i)
+    lens = dict(
+        target=f"hall:{anchor}",
+        mode=mode,
+        radius=0.76,
+        fill=0.74,
+        yaw=13 if i % 2 == 0 else -16,
+        pitch=6,
+        sweep=12,
+        travel=0.16 if mode in ("approach", "depart") else 0.69,
+        fov=48,
+        arc=21,
+        pitch_arc=5,
+        iris_mm=5.1,
+    )
+    if anchor == "center":
+        # Portrait has a narrower horizontal field. Limit the entire dolly by
+        # the distance to the walls, even in a 6 m square room.
+        radius = min(1.81, min(a.width, a.depth) * 0.136)
+        lens.update(fov=61, fill=0.76, radius=radius, yaw=16, pitch=5, arc=24, pitch_arc=4)
+    elif anchor == "index":
+        lens.update(radius=0.122 if close else 0.316, pitch=16, fov=34 if close else 42, iris_mm=2.7)
+    elif anchor == "shelves":
+        lens.update(radius=0.234 if close else 0.876, yaw=21, pitch=3, fov=36 if close else 50)
+    elif anchor == "entrance":
+        lens.update(radius=0.382 if close else 1.099, fov=54, yaw=-9, pitch=4)
+    elif anchor.endswith("_window"):
+        lens.update(radius=0.32 if close else 0.957, pitch=-5, yaw=22, fov=54)
+    if override:
+        edits = override.model_dump(exclude_none=True, exclude={"target"})
+        lens.update(edits)
+    return lens
+
+
 def frame(a, beat, text, i):
     override = a.guide.shots.get(beat["shot"])
+    target = override.target if override else None
+    if not target and (anchor := beat.get("architecture")):
+        target = f"hall:{anchor}"
+    if target and target.partition(":")[0] == "hall":
+        return room_lens(a, beat, text, i, override, target)
     key = subject(a, beat, text)
     if override and override.target:
         key = override.target.partition(":")[0]
@@ -505,6 +554,21 @@ def compile_set(root, doc, roles, guide, folder=None):
         palette=colors,
         observations=observations,
         objects=arrangement.audit,
+        **(
+            {
+                "architecture": {
+                    "hall": venue.hall.model_dump(),
+                    "size_m": [arrangement.width, arrangement.depth, arrangement.height],
+                    "exterior": {
+                        obj.id: obj.model_dump(exclude_defaults=True)
+                        for obj in venue.objects
+                        if obj.asset == "city.courtyard@1" and obj.id in ("court-west", "court-east")
+                    },
+                }
+            }
+            if venue.hall and venue.hall.asset == "room.archive@1"
+            else {}
+        ),
         **({"props": arrangement.props} if arrangement.props else {}),
         files={k: checksum(root / k) for k in ("venue.yaml", "board.yaml", "guide.yaml")},
         frames=doc.shots[-1].frames[1],
@@ -642,10 +706,15 @@ def design(
                     **report["stage"],
                 )
                 from .print_check import inspect
+                from .room_check import inspect as inspect_room
 
                 checks, view = inspect(root, work, report)
                 if checks:
                     result["print_checks"] = report["print_checks"] = checks
+                    result["review"] = report["analysis"]["review"]
+                features, view = inspect_room(root, work, report, view)
+                if features:
+                    result["room_checks"] = report["room_checks"] = features
                     result["review"] = report["analysis"]["review"]
                 for key in ("cameras_from_sha256", "locked_mounts"):
                     if key in trial:
