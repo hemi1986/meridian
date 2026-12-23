@@ -1,6 +1,7 @@
 """Resumable content-addressed frames, exact-length footage and review sheets."""
 
 import json
+import os
 import shutil
 import subprocess
 import time
@@ -17,6 +18,41 @@ from PIL import Image, ImageDraw, ImageFont
 from .device import backend
 from .io import checksum, digest, log, publish, safe_name, write, write_json
 from .render import Renderer
+
+
+def sheet_heading(title, fallback, size=21):
+    """Use a readable local review font. Never substitute fonts on an in-scene surface."""
+    title = " ".join(title.split())
+    chars = {c for c in title if not c.isascii()}
+
+    def covers(font):
+        missing = bytes(font.getmask("\u0378"))  # Reserved code point, the font's .notdef glyph.
+        return all(bytes(font.getmask(c)) != missing for c in chars)
+
+    face = ImageFont.load_default(size=size)
+    if not title:
+        return fallback, face
+    if not chars or covers(face):
+        return title, face
+    if os.name == "nt":
+        folder = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
+        choices = [folder / f for f in ("segoeui.ttf", "arial.ttf", "YuGothM.ttc", "meiryo.ttc")]
+    else:
+        choices = [
+            Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+            Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
+            Path("/System/Library/Fonts/Supplemental/Arial.ttf"),
+            Path("/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc"),
+        ]
+    for path in choices:
+        if path.is_file():
+            try:
+                font = ImageFont.truetype(str(path), size)
+                if covers(font):
+                    return title, font
+            except OSError:
+                continue
+    return fallback, face
 
 
 def linear_exr(path, array):
@@ -258,7 +294,7 @@ class RenderJob:
             raise ValueError("split this sheet into smaller groups")
         bg = Image.new("RGB", dim, "#101419")
         d = ImageDraw.Draw(bg)
-        hero = ImageFont.load_default(size=21)
+        title, hero = sheet_heading(self.p.scene.title, self.p.scene.id)
         font = ImageFont.load_default(size=13)
 
         def fit(width, face, *labels):
@@ -270,7 +306,6 @@ class RenderJob:
                 value = value[:-1]
             return value + "…"
 
-        title = self.p.scene.title.replace("—", "/").replace("–", "/")
         d.text((pad, pad), fit(dim[0] - pad * 2, hero, title, self.p.scene.id), font=hero, fill="#eee9e0")
         count = f"{len(ids)} frames   /   {self.fps} fps"
         full = f"{count}   /   {self.profile.size[0]} x {self.profile.size[1]}   /   {self.key[:12]}"

@@ -10,7 +10,7 @@ import numpy as np
 from scipy.io import wavfile
 
 from meridian.coreslopper import Board, stage
-from meridian.delivery import RenderJob, frame_list, linear_exr, measure
+from meridian.delivery import RenderJob, frame_list, linear_exr, measure, sheet_heading
 from meridian.handoff import handoff
 from meridian.hdr import LUT, eotf, planar
 from meridian.io import HOME, checksum, read, write, write_yaml
@@ -21,6 +21,17 @@ from meridian.sound import mix, video_hash
 
 
 class Signal(unittest.TestCase):
+    def test_contact_sheet_avoids_missing_glyphs(self):
+        title = "Gewitter über dem Prüfspiegel"
+        shown, font = sheet_heading(title, "sky")
+        self.assertIn(shown, (title, "sky"))
+        for c in set(shown):
+            if not c.isspace():
+                self.assertNotEqual(bytes(font.getmask(c)), bytes(font.getmask("\u0378")))
+        self.assertEqual(sheet_heading("A\nB", "sky")[0], "A B")
+        self.assertEqual(sheet_heading(" \u0378", "sky")[0], "sky")
+        self.assertEqual(sheet_heading("   ", "sky")[0], "sky")
+
     def test_pq_neutral_steps(self):
         self.assertAlmostEqual(float(eotf(0.5080784215)), 100.0, places=4)
         self.assertAlmostEqual(float(eotf(0.7518270962)), 1000.0, places=3)
