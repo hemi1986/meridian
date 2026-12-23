@@ -111,18 +111,53 @@ def perimeter(w, h, r, segments=7, flats=1):
     return np.vstack([points, points[0]]), np.vstack([n, n[0]])
 
 
-def _fill(loop, z, m, c, reverse):
+def sampled_face(loops, divisions):
+    """Uniform interior samples for a convex skin with circular holes, in local metres.
+
+    Keep the supplied boundary vertices. Each circular aperture is an empty
+    circumdisk, so its consecutive edges are Delaunay edges. Discard its cap.
+    """
+    from scipy.spatial import ConvexHull, Delaunay
+
+    outline = loops[0]
+    pitch = max(0.0012, np.ptp(outline, axis=0).max() / divisions)
+    lo, hi = outline.min(axis=0), outline.max(axis=0)
+    i, j = np.meshgrid(np.arange(lo[0], hi[0], pitch), np.arange(lo[1], hi[1], 0.866 * pitch))
+    i[1::2] += pitch * 0.5
+    samples = np.stack((i.ravel(), j.ravel()), axis=1)
+    # A small deterministic jitter keeps the indirect-light samples off long diagonals.
+    samples += 0.135 * pitch * np.sin(samples[:, ::-1] / pitch * [92.17, 35.8])
+    planes = ConvexHull(outline).equations
+    samples = samples[np.all(samples @ planes[:, :2].T + planes[:, 2] < -0.40 * pitch, axis=1)]
+    for circle in loops[1:]:
+        origin = circle.mean(axis=0)
+        safe = np.linalg.norm(circle[0] - origin) + 0.40 * pitch
+        samples = samples[np.sum((samples - origin) ** 2, axis=1) > safe**2]
+    uv = np.vstack([*loops, samples])
+    f = Delaunay(uv).simplices
+    if len(loops) > 1:
+        group = np.repeat([*range(len(loops)), 0], [*map(len, loops), len(samples)])
+        h = group[f]
+        f = f[(h[:, 0] == 0) | (h[:, 1] != h[:, 0]) | (h[:, 2] != h[:, 0])]
+    return uv, f
+
+
+def _fill(loop, z, m, c, reverse, divisions=1):
     # A fan avoids narrow triangles across an elongated cap and integrates GI
     # at its centre, instead of interpolating only between the four edges.
     pts = loop[:-1]
     center = pts.mean(axis=0)
+    if divisions > 1:
+        uv, faces = sampled_face([pts], divisions)
+        emit(coord(*uv.T, z), faces, Z, m, c, uv, flip=reverse)
+        return
     n = len(pts)
     v = np.vstack((pts, center))
     j = np.arange(n)
     emit(np.c_[v, np.full(n + 1, z)], np.c_[j, (j + 1) % n, np.full(n, n)], Z, m, c, v, flip=reverse)
 
 
-def draw(p, size, corner, section, m, c, segments=7, flats=1, *, cap=True):
+def draw(p, size, corner, section, m, c, segments=7, flats=1, *, cap=True, divisions=1):
     """Sweep (inset, depth) along a rounded rectangle. Useful for stamped
     recesses, returning flanges and closed profiles. Depths are local to p."""
     w, h = size
@@ -138,11 +173,11 @@ def draw(p, size, corner, section, m, c, segments=7, flats=1, *, cap=True):
     with tr(p):
         skin(g, m, c, loop=True, wrap=closed, normal=ns)
         if cap and not closed:
-            _fill(rows[0], profile[0, 1], m, c, True)
-            _fill(rows[-1], profile[-1, 1], m, c, False)
+            _fill(rows[0], profile[0, 1], m, c, True, divisions)
+            _fill(rows[-1], profile[-1, 1], m, c, False, divisions)
 
 
-def press(p, size, r, m, c, lip=0.005, segments=7, flats=1, returns=4):
+def press(p, size, r, m, c, lip=0.005, segments=7, flats=1, returns=4, *, divisions=1):
     """Double-sided rolled part. No projection of the corners into the sheet."""
     w, h, d = size
     b = min(lip, d * 0.4999, r * 0.9999)
@@ -151,7 +186,7 @@ def press(p, size, r, m, c, lip=0.005, segments=7, flats=1, returns=4):
     a = np.linspace(0, pi / 2, returns + 1)
     row = np.c_[b * (1 - np.sin(a)), -d / 2 + b * (1 - np.cos(a))]
     profile = np.vstack([row, row[::-1] * [1, -1]])
-    draw(p, (w, h), r, profile, m, c, segments, flats)
+    draw(p, (w, h), r, profile, m, c, segments, flats, divisions=divisions)
 
 
 def spin(profile, m, c, segments=64, *, angle=(0.0, tau), flip=False):

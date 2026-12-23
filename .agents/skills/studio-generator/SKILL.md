@@ -26,6 +26,10 @@ Für die [Modellbeschaffung](../../../docs/Modellbeschaffung.md) kann ein lokale
 
 Nutze `build-prop Modell.kit.yaml --out Modell.mprop --json` und prüfe `lower`, `upper`, `size_m`, `anchors` sowie die Anzahl der Instanzen. Für eine Variante ergänze z. B. `--set tilt=5` und wähle eine neue Ausgabedatei. Verweise aus der Regie direkt auf das Rezept oder auf die fertige Datei. Das Beispiel `fixtures/workshop/Ventilator.kit.yaml` enthält den vollständigen Aufbau. Prüfe eine zweite Ansicht mit demselben Modell.
 
+## Abgenutzte und beschädigte Teile bauen
+
+Nutze für [Alterung und Schäden](../../../docs/Bauteile.md#alterung-und-schäden) das Originalrezept. Probiere etwa `build-prop fixtures/hardware/Wagen.kit.yaml --wear 0.75 --damage 0.4 --aging-seed 378 --out Arbeit/Gebraucht.mprop --json`. Lege für wiederholte Builds `aging` im Rezept ab. Mit `protect` bleiben ausgewählte Gruppen samt Kindern intakt. Gib geschützte `links` separat an. Verwende beim Umlegen dasselbe Rezept und denselben Seed. Prüfe am fertigen Modell `aging`, `size_m`, Auflage und offene Durchbrüche. Für eine neue Variante starte wieder von `.kit.yaml`.
+
 ## Zuerst eine Form aus Maßen prüfen
 
 Öffne `docs/Formteile.md` und `describe`. Prüfe für ein Gehäuse `kit.press@1` oder `kit.punch@1`, für einen Körper mit wechselnden Querschnitten `kit.loft@1`, für ein Drehteil `kit.turn@1` und für einen Riemen `kit.belt@1`. `kit.letters@1` bildet erhabene Buchstaben und `kit.neon@1` eine gebogene Röhre mit Halterungen. `kit.slab@1` liefert eine Platte mit Gebrauchsspuren. Verwende gemeinsam bekannte Maßbezüge und prüfe aus der Rückansicht, ob eine Öffnung wirklich frei ist.

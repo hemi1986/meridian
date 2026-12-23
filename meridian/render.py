@@ -74,6 +74,8 @@ class Profile:
             "textures.py",
         ]
         files.extend(("placards.py", "generators/finishes.py"))
+        if any("aging" in ref for ref in p.refs.values()):
+            files.append("aging.py")
         if p.scene.environment.sample_emitters:
             files.append("mesh_lights.py")
         if self.instances:

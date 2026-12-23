@@ -14,6 +14,7 @@ from typing import Annotated, Literal
 import numpy as np
 from pydantic import Field, model_validator
 
+from .aging import Aging
 from .forge import load_mesh
 from .io import checksum, local, publish, read, safe_name, write_json, write_yaml
 from .spec import FinishMap, ModelAxes, Name, Provenance, Record, Reference
@@ -80,6 +81,7 @@ class Need(Record):
 
 
 class PropEntry(ModelAxes):
+    kit_aging: Aging | None = Field(None, exclude_if=lambda x: x is None)
     words: list[Annotated[str, Field(min_length=1, max_length=96)]] = Field(
         default_factory=list, max_length=32
     )
@@ -146,7 +148,9 @@ def inspect_prop(name, entry, folder, root=None, dimensions=None):
         # The portable reference and its optional pin describe the compiled prop.
         with tempfile.TemporaryDirectory(prefix="meridian-kit-") as tmp:
             dest = Path(tmp) / "compiled.mprop"
-            build = build_prop(src, dest, need=entry.need.size_m if entry.need else None)
+            build = build_prop(
+                src, dest, need=entry.need.size_m if entry.need else None, aging=entry.kit_aging
+            )
             mesh = spec.model_copy(update={"file": dest.name})
             info, ref = inspect_prop(
                 name, entry.model_copy(update={"mesh": mesh}), dest.parent, root, dimensions
@@ -204,6 +208,8 @@ def inspect_prop(name, entry, folder, root=None, dimensions=None):
         triangles=details["triangles"],
         vertices=details["vertices"],
     )
+    if "aging" in details:
+        info["aging"] = details["aging"]
     if ext == ".glb":
         info["alignment"] = dict(
             unit=entry.unit,

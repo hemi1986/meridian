@@ -22,6 +22,7 @@ uniform float pixelsPerMm;
 in vec3 p, localPoint, n, tint;
 in vec4 gi;
 in vec2 uv, aoUV;
+in vec2 aging;
 in float opacity;
 flat in int kind;
 layout(location=0) out vec4 outColor;
@@ -74,6 +75,7 @@ float hash2(vec2 v){
 #include "reflections.glsl"
 #include "industrial.glsl"
 #include "coatings.glsl"
+#include "aging.glsl"
 #include "landscape.glsl"
 #ifdef INSERTS
 #include "closeups.glsl"
@@ -451,6 +453,7 @@ void main(){
     }else if(kind>=160){
         workshop(a, N, V, rough, metal, microN, patina, cavity, emit, water);
     }
+    if(aging.y>0.) ageFinish(a,N,rough,metal,clearLayer,cavity);
     if(imported(kind)){
         int layer=kind-32;
         vec4 params=texelFetch(propLayers,ivec2(layer,0),0);

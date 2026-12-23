@@ -20,6 +20,38 @@ python studio.py build-prop Arbeit/Wagen.kit.yaml --size width=0.90 --size heigh
 | `bench` | [Liege mit Gelenken](../fixtures/hardware/Liege.kit.yaml) | Höhe, `tilt` für den Rücken, `spokes` für das Handrad |
 | `lamp` | [Abgehängte Leuchte](../fixtures/hardware/Leuchte.kit.yaml) | Höhe ab Deckenanschluss, `tilt` für den Kopf. Zwei Reflektoren, fünf offene Durchbrüche, keine aktive Lichtquelle |
 
+## Alterung und Schäden
+
+Ein Wagen kann jahrelang rosten und trotzdem gerade stehen. Für einen frisch eingedrückten Rand brauchst du umgekehrt keinen Rost. `wear` und `damage` liegen jeweils zwischen 0 und 1. Beide beginnen bei 0. Das folgende Beispiel setzt die Spuren für eine Nahaufnahme bewusst stark.
+
+```powershell
+python studio.py build-prop fixtures/hardware/Wagen.kit.yaml --size width=0.90 --size height=0.875 --size depth=0.51 --wear 0.89 --damage 0.88 --aging-seed 378 --out Arbeit/Wagen-alt.mprop --json
+```
+
+Für einen ganzen Dreh ergänze die [Regie](../fixtures/hardware/Regie.yaml) **vor** `breakdown`. Füge bei der Leuchte nur die zusätzliche Zeile in ihren vorhandenen Eintrag ein. Ihre geringere Beschädigung ersetzt die allgemeine Vorgabe für dieses Modell.
+
+```yaml
+kit_aging: {wear: 0.89, damage: 0.88, seed: 378}
+props:
+  arbeitslicht:
+    kit_aging: {wear: 0.83, damage: 0.68, seed: 378}
+```
+
+`kit_aging` gilt für Requisiten aus `.kit.yaml`. Die allgemeine Raumalterung `wear` in der Regie bleibt davon unabhängig. Verwende den ursprünglichen Katalog mit Rezepten für `source-props`. Prüfe danach `objects.rollwagen.model.aging` und `size_m` im neuen `breakdown.json`. In einem fertigen `.mprop` sind die Verformungen bereits gespeichert. Für eine andere Variante baue das Rezept erneut. Ein importiertes GLB erhält durch diese Option keine Schäden.
+
+Für einen einzelnen Bauplan steht `aging` auf derselben Ebene wie `parts`. Hier bleiben die Rollen und die Streben des Wagens unbeschädigt und sauber.
+
+```yaml
+aging: {wear: 0.89, damage: 0.88, seed: 378, protect: [wheels, posts]}
+```
+
+- **Oberfläche** · `wear` verstärkt Spuren an Kanten, Druckstellen und Befestigungen. Der Filmrenderer zeigt je nach Material unter anderem abgeplatzten Lack, Rost, Oxid auf Zink oder Abrieb am Leder. Die Vorschau des Modells zeigt die grobe Färbung.
+- **Form** · `damage` drückt Wannenränder und Polster ein, verbiegt Griffe, Flansche und lange dünne Streben und kann eine Fassung an einer Öffnung anheben. Kästen und Platten aus Keramik, Stein oder Hartholz können an einer Ecke ausbrechen. Platten mit Ausschnitten sind von diesem Bruch ausgenommen. Andere Formen behalten ihre Kontur.
+- **Ausnahmen** · `protect` enthält IDs aus `parts` und `links`. Ein geschütztes Teil schließt seine Kinder und Wiederholungen ein. Verbindungsstreben separat aufführen. Benutze modellabhängige IDs nur im passenden Rezept oder in `props.ID.kit_aging`.
+- **Anschluss** · Ohne `aging.seed` gilt der Seed des Rezepts. Halte für Anschlussaufnahmen auch den Szenen-Seed fest. `rest_on` dreht den bereits beschädigten Gegenstand. Gleiche Bauteile behalten ihre Dellen über mehrere Einstellungen. Ein neuer Seed liefert eine andere Verteilung.
+
+Prüfe die Silhouette, die Standfläche und offene Durchbrüche in einer schrägen Ansicht. Für ein Vergleichsbild halte Kamera, Licht und Objektpositionen fest. Eine automatische Aufstellung kann sich an den geänderten Außenkanten orientieren. Die Schäden sind statisch. Ein Sturz oder das Fortschreiten der Korrosion wird nicht simuliert.
+
 ## Eine umgekippte Variante
 
 ```powershell

@@ -4,6 +4,8 @@
 
 Mit `python studio.py kit-library --json` findest du [sieben mechanische Bauteile und drei veränderbare Modelle](docs/Bauteile.md). Im [Beispiel](fixtures/hardware/Storyboard.md) baut Meridian eine Liege, einen Rollwagen und eine abgehängte Leuchte aus einem lokalen Katalog. Rollen, Streben und Kameraziele folgen den Maßen. Die Breite des Wagens schließt den Griff ein.
 
+Für [Alterung und Schäden](docs/Bauteile.md#alterung-und-schäden) kannst du im Baukasten Abrieb und Rost getrennt von Dellen, Knicken und Ausbrüchen einstellen. Eine Vorgabe in der Regie reicht für mehrere Requisiten. Der gleiche Seed erhält die Schäden beim Umlegen eines Modells.
+
 Mit der [automatischen Modellbeschaffung](docs/Modellbeschaffung.md) wählt Meridian passende Requisiten nach Funktion, echten Maßen und Detailbedarf. Die [Miniaturwerkstatt](fixtures/sourcing/Storyboard.md) zeigt den Weg vom Auftrag über ein externes GLB bis zum zweiten Aufbau aus dem lokalen Fundus.
 
 Für [Modellierung nach Bildern](docs/Bildmodell.md) gibt es `fit-prop`. Eine maßstäbliche Frontkontur genügt für ein flaches Teil. Bei komplexen Formen passt Meridian die Maße eines Baukastens an mehrere Ansichten an. Eine zurückgehaltene Aufnahme prüft das Ergebnis. Das [Akkuschrauber-Rezept](fixtures/fitting/Akkuschrauber.kit.yaml) lässt sich auch ohne die externen Fotos direkt bauen.

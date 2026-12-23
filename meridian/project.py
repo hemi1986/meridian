@@ -167,8 +167,11 @@ class Project:
         if edge_mm:
             key = digest(key, "edge-mm", edge_mm, revision("generators/finishes.py"))
         raw_key = key
+        stamp = self.models[params["source"]].info.aging if asset == "library.prop@1" else None
         if finish_map:
             key = digest(raw_key, finish_map, revision("generators/finishes.py"))
+        if stamp and stamp.wear:
+            key = digest(key, "weathered", revision("aging.py"))
         if key in self.meshes:
             return self.meshes[key]
         path = self.cache / "meshes" / (raw_key + ".npz")
@@ -209,6 +212,7 @@ class Project:
         finished = v[:, 11] >= finishes.START
         local_points = v[:, :3] if finished.any() else None
         if local_points is not None:
+            channels = v[:, 6:8].copy() if stamp and stamp.wear else None
             # One registration per object, never per triangle. The same part
             # keeps its scratches when it moves between fixed and moving sets.
             phase = np.random.default_rng([seed, 7109]).random(2)
@@ -221,6 +225,10 @@ class Project:
             shaped = (v[:, 11] >= finishes.LACQUER) & (v[:, 11] <= finishes.PRESSED)
             if shaped.any():
                 v[shaped, 6] = finishes.curvature(v, f)[shaped]
+            if channels is not None:
+                from .aging import register
+
+                local_points = register(v, channels, stamp)
         item = Mesh(asset, key, v, f, local_points)
         self.meshes[key] = item
         return item

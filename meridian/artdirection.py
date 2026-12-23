@@ -14,6 +14,7 @@ from typing import Annotated, Literal, get_args
 
 from pydantic import Field, model_validator
 
+from .aging import Aging
 from .briefing import story_lines
 from .inscriptions import FOLDERS, read_marks
 from .layout import Pair, Relative, Zone, depths
@@ -528,6 +529,7 @@ class Framing(Record):
 
 class Guide(Record):
     version: Literal[1] = 1
+    kit_aging: Aging | None = Field(None, exclude_if=lambda value: value is None)
     setting: Setting | None = None
     seed: int | None = Field(None, ge=0, le=4294967295, strict=True)
     wear: Unit | None = None
@@ -598,6 +600,16 @@ class Guide(Record):
                 )
             if key in self.exclude or entry.kind in self.exclude:
                 raise ValueError(f"{key}: requested and excluded")
+        if self.kit_aging is not None:
+            # Carry the default into portable, unresolved slots. A per-object
+            # policy takes precedence. Finished meshes are never weathered twice.
+            self.props = {
+                name: prop.model_copy(update={"kit_aging": self.kit_aging})
+                if prop.kit_aging is None
+                and (not prop.mesh or prop.mesh.file.lower().endswith(".kit.yaml"))
+                else prop
+                for name, prop in self.props.items()
+            }
         return self
 
 

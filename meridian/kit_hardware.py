@@ -65,7 +65,7 @@ class Tray(Component):
             **corners(w, d, self.inset, self.gauge, "post"),
         )
 
-    def draw(self, m, c, accents):
+    def draw(self, m, c, accents, *, dense=False):
         w, h, d = self.size
         t = self.gauge
         b = min(self.corner * 0.78, h * 0.49, 5 * t)
@@ -80,8 +80,30 @@ class Tray(Component):
                 [b, b] - (b - t) * arc[::-1],
             ]
         )
+        if dense:
+            # Subdivide only the two long returns. Preserve the two fillets and the roll.
+            side = np.linspace(b, h - 0.5 * t, 8)[1:-1]
+            profile = np.vstack(
+                (
+                    profile[:6],
+                    np.c_[side * 0, side],
+                    profile[6:-6],
+                    np.c_[side * 0 + t, side[::-1]],
+                    profile[-6:],
+                )
+            )
         with geo.tr(geo.O, geo.RX(-pi / 2)):
-            forming.draw(geo.O, (w, d), self.corner, profile, m, c, segments=7, flats=5)
+            forming.draw(
+                geo.O,
+                (w, d),
+                self.corner,
+                profile,
+                m,
+                c,
+                segments=7,
+                flats=54 if dense else 5,
+                divisions=61 if dense else 1,
+            )
 
 
 class Cushion(Component):
@@ -111,7 +133,7 @@ class Cushion(Component):
             back=rigid(-geo.Z * d / 2),
         )
 
-    def draw(self, m, c, accents):
+    def draw(self, m, c, accents, *, dense=False):
         w, h, d = self.size
         t = self.piping
         with geo.tr(geo.O, geo.RX(-pi / 2)):
@@ -126,14 +148,17 @@ class Cushion(Component):
                 c,
                 lip=min(radius * 0.73, h * 0.22),
                 segments=9,
-                flats=6,
+                flats=42 if dense else 6,
                 returns=6,
+                divisions=48 if dense else 1,
             )
             a = np.linspace(0, tau, 13)
             for z in [h * 0.22, h * 0.78]:
                 section = np.c_[-t * np.cos(a), z + t * np.sin(a)]
                 section[-1] = section[0]
-                forming.draw(geo.O, size, radius, section, *accents["seam"], segments=9, flats=6)
+                forming.draw(
+                    geo.O, size, radius, section, *accents["seam"], segments=9, flats=42 if dense else 6
+                )
 
 
 class Caster(Component):
@@ -264,7 +289,7 @@ class Pull(Component):
             base=rigid(),
         )
 
-    def draw(self, m, c, accents):
+    def draw(self, m, c, accents, *, dense=False):
         x, z, r = self.span / 2, self.reach, self.radius
         b = min(0.61 * z, 2.7 * r)
         a = np.linspace(0, pi / 2, 10)
@@ -272,6 +297,8 @@ class Pull(Component):
             [[-x, 0, 0], np.c_[-x + b - b * np.cos(a), np.zeros_like(a), z - b + b * np.sin(a)]]
         )
         path = np.vstack([left, left[::-1] * [-1, 1, 1]])
+        if dense:
+            path = np.vstack((left, np.linspace(left[-1], path[len(left)], 25)[1:-1], path[len(left) :]))
         geo.tube(path, r, m, c, 16, caps=True, up=geo.Y)
         for side in (-1, 1):
             with geo.tr(geo.X * side * x):
@@ -364,7 +391,7 @@ class Flange(Component):
         points = {f"hole-{i + 1}": rigid(p) for i, p in enumerate(self.centers())}
         return dict(front=rigid(geo.Z * self.depth / 2), back=rigid(-geo.Z * self.depth / 2), **points)
 
-    def draw(self, m, c, accents):
+    def draw(self, m, c, accents, *, dense=False):
         # Front and back use exactly the same boundary vertices as the fillets.
         loops = []
 
@@ -384,9 +411,12 @@ class Flange(Component):
             wall(geo.O, self.bore, True, 48)
         for p in self.centers():
             wall(p, self.hole_radius, True, 48)
-        cap = np.vstack(loops)
-        ends = np.cumsum([len(x) for x in loops], dtype=np.uint32)
-        f = mapbox_earcut.triangulate_float64(cap, ends).reshape(-1, 3)
+        if dense:
+            cap, f = forming.sampled_face(loops, 54)
+        else:
+            cap = np.vstack(loops)
+            ends = np.cumsum([len(x) for x in loops], dtype=np.uint32)
+            f = mapbox_earcut.triangulate_float64(cap, ends).reshape(-1, 3)
         for side in (-1, 1):
             geo.emit(geo.coord(*cap.T, side * self.depth / 2), f, geo.Z, m, c, cap, flip=side < 0)
 

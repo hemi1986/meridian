@@ -19,6 +19,8 @@ Führe vor dem Filmrender eine [visuelle Selbstkontrolle](../../../docs/Selbstko
 
 Arbeite im Studio-Stamm mit `studio.cmd` und `studio.py`. In PowerShell gelten die folgenden Befehle. Auf anderen Plattformen ersetze `.\studio.cmd` durch `python studio.py` in der Python-3.12-Umgebung. Ersetze Beispielpfade durch das konkrete Projekt. Lies den JSON-Rückgabewert, prüfe `ok` und den Exitcode. Fortschritt steht auf stderr.
 
+Wenn die Referenzen Gebrauchsspuren zeigen, setze vor `breakdown` die [Alterung](../../../docs/Bauteile.md#alterung-und-schäden) mit `kit_aging` für Baukastenmodelle. Unterscheide abgenutzte Oberflächen von verformten Teilen. Für abweichende Requisiten gib `props.ID.kit_aging` gesondert an. Halte für Anschlussaufnahmen die Seeds fest.
+
 ## Von einer Geschichte zum neuen Schauplatz
 
 Gibt es bereits lokale starre Modelle, prüfe die passende Regie mit `design-library --guide Regie.yaml --json`. Lege für wiederkehrende Gegenstände unter `props` die Begriffe, den Pfad zur fertigen Datei, den Aufstellort und die Herkunft fest. Beachte [Modellfundus](../../../docs/Modellfundus.md). Für ein unbekanntes Objekt braucht der Agent einen Lieferanten oder eine Modellierung. Prüfe vor dem Dreh die tatsächlich gewählten IDs und Modellprüfsummen.

@@ -62,6 +62,8 @@ Soll Gegenlicht durch das Material scheinen, prüfe die Richtungen und die tats�
 
 ## Gebrauchte Gegenstände
 
+Trenne bei [Baukastenmodellen](../../../docs/Bauteile.md#alterung-und-schäden) in der Referenz Lackverlust und tatsächliche Schäden an der Silhouette. Setze in der Regie etwa `kit_aging: {wear: 0.65, damage: 0, seed: 378}` für einen gebrauchten, geraden Gegenstand. Erhöhe `damage` nur bei sichtbaren Verformungen. Prüfe im Filmbild unter Streiflicht eine Befestigung, eine Kante und eine unbeanspruchte Fläche. Das Modell speichert die Form, der Renderer ergänzt die feinen Materialspuren.
+
 Liefere für eine [Nahaufnahme am Tisch](../../../docs/Nahaufnahmen.md) neben der Aufsicht eine schräge Ansicht bei Streiflicht. Prüfe Kanten und Fugen sowie die Standfläche im selben Maßstab. Nutze `close_detail` gezielt an Hartholz, Buch oder Geschirr. Für eine gefüllte Tasse kontrolliere `liquid` und `drink`, den Meniskus an der Wand und den Blick über den Henkel. Am Modell kann `mug:water` die Mitte der Flüssigkeit markieren. Verwende für die Füllung ein aufrechtes Gefäß. Bei verdächtigen Flecken vergleiche an derselben Stelle eine Aufnahme mit 128 und eine mit 1.024 Lichtpfaden. Halte die Zahl der Kameraproben fest und prüfe dunkle Fugen getrennt von der freien Fläche.
 
 Beurteile die Brechung im Filmbild. Lege für eine optische Kontrolle eine kleine, klar begrenzte Marke in ein ruhendes, aufrechtes Gefäß und vergleiche die sichtbare Kante trocken und unter Wasser aus derselben schrägen Richtung. Halte Kamera, Objektposition und Bildformat fest. `tests/test_vessel.py` enthält eine Gegenprobe für den Rand und die Mitte einer Scheibe.

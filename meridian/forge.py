@@ -12,6 +12,7 @@ import numpy as np
 from pydantic import Field
 
 from . import geo
+from .aging import Stamp
 from .generators import finishes
 from .io import dumps, publish
 from .spec import Name, Pose, Record, RefId
@@ -23,6 +24,7 @@ MAGIC = b"MRDPROP1"
 class Description(Record):
     title: str = Field(min_length=1, max_length=120)
     anchors: dict[Name, Pose] = Field(default_factory=dict, max_length=192)
+    aging: Stamp | None = Field(None, exclude_if=lambda value: value is None)
 
 
 class Instance(Record):
@@ -63,12 +65,12 @@ def validate(v, f):
             raise ValueError("prop needs unit normals")
 
 
-def save(path, vertices, triangles, *, title, anchors=None):
+def save(path, vertices, triangles, *, title, anchors=None, aging=None):
     """Write an inert copy of an already-built mesh, including named local mounts."""
     path = Path(path).resolve()
     if path.suffix.lower() != ".mprop" or path.exists():
         raise ValueError("choose a new .mprop path")
-    doc = Description(title=title, anchors=anchors or {})
+    doc = Description(title=title, anchors=anchors or {}, aging=aging)
     payload = dumps(doc).encode()
     v = np.ascontiguousarray(vertices, dtype="<f4")
     f = np.asarray(triangles)
@@ -112,6 +114,7 @@ class Prop:
             lower=self.v[:, :3].min(0),
             upper=self.v[:, :3].max(0),
             anchors=self.info.anchors,
+            **({"aging": self.info.aging.model_dump()} if self.info.aging else {}),
             materials=np.unique(self.v[:, 11]).astype(int).tolist(),
             name=self.info.title,
         )

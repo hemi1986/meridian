@@ -203,6 +203,9 @@ def parser():
     c = cmd("build-prop", "Compile a declarative kit into a reusable .mprop")
     c.add_argument("recipe", type=Path)
     c.add_argument("--out", type=Path, required=True, help="New .mprop file")
+    c.add_argument("--wear", type=float, help="Finish wear and deposits, 0 to 1")
+    c.add_argument("--damage", type=float, help="Permanent deformation and fracture, 0 to 1")
+    c.add_argument("--aging-seed", type=int, help="Fixed weathering variation, defaults to the kit seed")
     c.add_argument(
         "--rest-on",
         choices=("bottom", "top", "left", "right", "front", "back"),
@@ -909,7 +912,15 @@ def execute(a):
     if k == "build-prop":
         from .kit import build_prop, size_args
 
-        return build_prop(a.recipe, a.out, a.overrides, sizes=size_args(a.size), rest_on=a.rest_on)
+        aging = dict(wear=a.wear, damage=a.damage, seed=a.aging_seed)
+        return build_prop(
+            a.recipe,
+            a.out,
+            a.overrides,
+            sizes=size_args(a.size),
+            rest_on=a.rest_on,
+            aging={k: v for k, v in aging.items() if v is not None} or None,
+        )
     if k == "design-library":
         from .artdirection import library
 

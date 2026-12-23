@@ -11,6 +11,7 @@ from pydantic import Field, StrictFloat, StrictInt, model_validator
 from scipy.spatial.transform import Rotation
 
 from . import forge, geo
+from .aging import REST_ANGLES, Aging, Rest, Stamp, bowed_link, contact_stains, dressed, rest_matrix
 from .catalog import Turned
 from .generators import finishes, forming, hardware
 from .io import HOME, checksum, digest, read, write
@@ -27,14 +28,6 @@ Segments = Annotated[int, Field(ge=6, le=256, strict=True)]
 Number = StrictInt | StrictFloat
 MAX_COPIES = 4096
 DIMS = ("width", "height", "depth")
-REST_ANGLES = {
-    "bottom": (0, 0, 0),
-    "top": (0, 0, 180),
-    "left": (0, 0, 90),
-    "right": (0, 0, -90),
-    "front": (90, 0, 0),
-    "back": (-90, 0, 0),
-}
 
 
 def frame_pose(mat):
@@ -324,9 +317,12 @@ class Link(Record):
             raise ValueError("a link follows its endpoints. Omit endpoint rot")
         return self
 
-    def draw(self, a, b, main, trim):
+    def draw(self, a, b, main, trim, path=None):
         r = self.radius
-        geo.rod(a, b, r, *main, self.segments, caps=True)
+        if path is None:
+            geo.rod(a, b, r, *main, self.segments, caps=True)
+        else:
+            geo.tube(path, r, *main, self.segments, caps=True)
         if trim:
             stem = b - a
             depth = stem * min(0.21, 1.8 * r / np.linalg.norm(stem))
@@ -376,7 +372,8 @@ class Kit(Record):
     version: Literal[1]
     title: str = Field(min_length=1, max_length=120)
     seed: int = Field(1, ge=0, le=4294967295, strict=True)
-    rest_on: Literal["bottom", "top", "left", "right", "front", "back"] | None = Field(
+    aging: Aging = Field(default_factory=Aging)
+    rest_on: Rest | None = Field(
         None, description="Optional face down. Center XZ bounds and put the lowest vertex at Y=0."
     )
     parameters: dict[Name, Number] = Field(default_factory=dict, max_length=128)
@@ -408,6 +405,8 @@ class Kit(Record):
 
     @model_validator(mode="after")
     def size_controls(self):
+        if unknown := set(self.aging.protect) - self.parts.keys() - self.links.keys():
+            raise ValueError(f"unknown protected parts or links: {sorted(unknown)}")
         controls = set(self.sizing.values())
         if len(controls) != len(self.sizing) or not controls <= self.parameters.keys():
             raise ValueError("sizing requires distinct declared parameters")
@@ -505,7 +504,24 @@ class Kit(Record):
 
     def orientation(self):
         # Exact signed permutations keep axis-aligned measurements and floor contact stable.
-        return pose(Pose(rot=REST_ANGLES[self.rest_on]))[:3, :3].round() if self.rest_on else np.eye(3)
+        return rest_matrix(self.rest_on)
+
+    def stamp(self):
+        if not (self.aging.damage or self.aging.wear):
+            return None
+        values = self.aging.model_dump()
+        if self.aging.protect:
+            # A protected parent covers all of its children, including repeats.
+            protected = set(self.aging.protect)
+            for name in TopologicalSorter(
+                {k: [v.parent] if v.parent else [] for k, v in self.parts.items()}
+            ).static_order():
+                if name in self.parts and self.parts[name].parent in protected:
+                    protected.add(name)
+            values["protect"] = sorted(protected)
+        if self.aging.seed is None:
+            values["seed"] = self.seed
+        return Stamp(**values, rest_on=self.rest_on)
 
     def adjustable(self):
         """Map requested final dimensions back to the recipe's upright controls."""
@@ -515,6 +531,8 @@ class Kit(Record):
     def assemble(self):
         frames, anchors = self.layout()
         v, f = geo.build(self.draw, self.seed, frames=frames)
+        if self.aging.wear:
+            contact_stains(v, self.parts, frames, self.spans(frames))
         if self.rest_on:
             r = self.orientation()
             xyz = v[:, :3] @ r.T
@@ -529,20 +547,22 @@ class Kit(Record):
 
     def draw(self, frames):
         vertices = faces = 0
+        stamp = self.stamp()
 
         def surface(key):
             finish = self.finishes[key]
             return finishes.material(finish.surface), finish.color
 
-        def place(key, template, placements):
+        def place(key, template, placements, shape=None, loose=None):
             nonlocal vertices, faces
-            vertices += len(template[0]) * len(placements)
-            faces += len(template[1]) * len(placements)
-            if vertices > 800_000 or faces > 1_500_000:
-                raise ValueError(f"{key}: kit exceeds the geometry budget, reduce segments or repeats")
-            for mat in placements:
+            for i, mat in enumerate(placements):
+                mesh = dressed(template, stamp, key, i, shape, loose=i == loose) if stamp else template
+                vertices += len(mesh[0])
+                faces += len(mesh[1])
+                if vertices > 800_000 or faces > 1_500_000:
+                    raise ValueError(f"{key}: kit exceeds the geometry budget, reduce segments or repeats")
                 with geo.tr(mat[:3, 3], mat[:3, :3]):
-                    geo.world.reuse(template)
+                    geo.world.reuse(mesh)
 
         spans = self.spans(frames)
         for key, placements in frames.items():
@@ -558,16 +578,39 @@ class Kit(Record):
                         accents = {k: (finishes.material(m), c) for k, (m, c) in part.shape.accents.items()}
                         accents.update({k: surface(v) for k, v in part.accents.items()})
                         args["accents"] = accents
+                        if (
+                            stamp
+                            and stamp.hits(key)
+                            and part.shape.kind in ("tray", "cushion", "pull", "flange")
+                        ):
+                            args["dense"] = True
                     template = geo.template(part.shape.draw, *surface(part.finish), **args)
             except ValueError as exc:
                 raise ValueError(f"{key}: {exc}") from exc
-            place(key, template, placements)
+            loose = None
+            if (
+                stamp
+                and stamp.hits(key) > 0.4
+                and part.shape.kind == "ring"
+                and (part.socket or "").startswith("hole-")
+            ):
+                loose = int(stamp.stream(key, "bezel").integers(len(placements)))
+            place(key, template, placements, part.shape, loose)
         for key, pairs in spans.items():
             link = self.links[key]
             geo.seed(int(digest("kit-link-1", self.seed, key)[:8], 16))
-            for a, b in pairs:
+            bend = int(stamp.stream(key, "stay").integers(len(pairs))) if stamp and stamp.hits(key) else -1
+            for index, (a, b) in enumerate(pairs):
+                path = None
+                if index == bend and np.linalg.norm(b - a) > 24 * link.radius:
+                    path = bowed_link(a, b, link.radius, stamp.damage, stamp.stream(key, index))
                 template = geo.template(
-                    link.draw, a, b, surface(link.finish), surface(link.collar) if link.collar else None
+                    link.draw,
+                    a,
+                    b,
+                    surface(link.finish),
+                    surface(link.collar) if link.collar else None,
+                    path,
                 )
                 place(key, template, [np.eye(4)])
 
@@ -586,6 +629,7 @@ def kit_schema():
         return node
 
     definitions = allow_parameter(schema["$defs"])
+    definitions["Aging"] = schema["$defs"]["Aging"]
     definitions["Derived"] = Derived.model_json_schema()
     definitions["ParameterRef"] = {
         "type": "string",
@@ -617,6 +661,7 @@ def kit_library(starter=None, out=None):
         starters=list(STARTERS),
         catalog="fixtures/hardware/Katalog.yaml",
         rest_on=list(REST_ANGLES),
+        aging=Aging.model_json_schema(),
     )
     if not starter:
         if out is not None:
@@ -655,7 +700,7 @@ def size_args(items):
     return sizes
 
 
-def build_prop(source, out, overrides=(), *, sizes=None, need=None, rest_on=None):
+def build_prop(source, out, overrides=(), *, sizes=None, need=None, rest_on=None, aging=None):
     source, out = Path(source), Path(out).resolve()
     if out.exists() or out.suffix.lower() != ".mprop":
         raise ValueError("choose a new .mprop path")
@@ -664,6 +709,9 @@ def build_prop(source, out, overrides=(), *, sizes=None, need=None, rest_on=None
         raise ValueError("expected a kit with a parameter mapping")
     if rest_on is not None:
         data["rest_on"] = rest_on
+    if aging is not None:
+        override = Aging.model_validate(aging).model_dump(exclude_unset=True)
+        data["aging"] = {**Aging.model_validate(data.get("aging", {})).model_dump(), **override}
     seen = set()
     for assignment in overrides:
         key, sep, value = assignment.partition("=")
@@ -716,7 +764,7 @@ def build_prop(source, out, overrides=(), *, sizes=None, need=None, rest_on=None
                     f"{dim}: expected {value:g} m, got {got:g} m. Check independent sizing controls"
                 )
             sizing[dim]["actual_m"] = got
-    forge.save(out, v, f, title=kit.title, anchors=anchors)
+    forge.save(out, v, f, title=kit.title, anchors=anchors, aging=kit.stamp())
     info = forge.Prop(out).describe()
     lengths = {
         k: [float(np.linalg.norm(b - a)) for a, b in pairs] for k, pairs in kit.spans(frames).items()

@@ -564,6 +564,8 @@ class Arrangement:
         )
         if key in self.props:
             self.audit[key].update(mesh=self.props[key]["id"], finish_map=self.guide.props[key].finish_map)
+            if "aging" in self.props[key]:
+                self.audit[key]["aging"] = self.props[key]["aging"]
         return opt, validated
 
     def put(self, key, pos=(0, 0, 0), *, yaw=0, defaults=None, source=None):

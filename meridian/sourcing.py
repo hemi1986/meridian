@@ -227,6 +227,8 @@ def choose_offer(project, query, slot, offers, transfers):
             issues.extend(failed)
             if "sizing" in info:
                 row["sizing"] = info["sizing"]
+            if "aging" in info:
+                row["aging"] = info["aging"]
             row.update(
                 size_m=info["size_m"],
                 triangles=info["triangles"],
@@ -323,7 +325,9 @@ def acquire(path, out, *, catalog=(), fetch_from=()):
             if not pick:
                 continue
             entry, folder, scanned = pick
-            if scanned.get("sizing"):
+            if scanned.get("sizing") or (
+                scanned.get("aging") and entry.mesh.file.lower().endswith(".kit.yaml")
+            ):
                 # The same catalog recipe can yield several distinct offline assets in one scene.
                 proof = entry.mesh.provenance
                 variant = proof.candidate[:31] + "-" + scanned["sha256"][:16]

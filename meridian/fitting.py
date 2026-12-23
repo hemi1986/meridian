@@ -205,7 +205,12 @@ def fit_prop(plan, out):
         fitted = stage / "Fitted.kit.yaml"
         write_yaml(fitted, recipe(raw, values))
         prop = forge.save(
-            stage / "Fitted.mprop", after.vertices, after.faces, title=kit.title, anchors=after.anchors
+            stage / "Fitted.mprop",
+            after.vertices,
+            after.faces,
+            title=kit.title,
+            anchors=after.anchors,
+            aging=kit.stamp(),
         )
         report = review(stage, fit, withheld, before, after, kit, spec, values, progress, path.parent, out)
         write_json(
