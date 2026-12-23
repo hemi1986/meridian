@@ -20,6 +20,8 @@ COMPONENTS = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 512
 WIDTHS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 WRAP = {10497: 0, 33071: 1, 33648: 2}
 MAX_MATERIALS = 128
+CLEARCOAT = "KHR_materials_clearcoat"
+EXTENSIONS = {"KHR_materials_emissive_strength", CLEARCOAT}
 
 
 def require(test, reason):
@@ -81,10 +83,28 @@ class Material:
         self.masked = mode == "MASK"
         self.cutoff = float(mat.get("alphaCutoff", 0.5))
         require(0.0 <= self.cutoff <= 1e6, "invalid alphaCutoff")
+        extensions = mat.get("extensions", {})
         require(
-            not set(mat.get("extensions", {})) - {"KHR_materials_emissive_strength"},
+            isinstance(extensions, dict) and not set(extensions) - EXTENSIONS,
             "unsupported material extension",
         )
+        clear = extensions.get(CLEARCOAT, {})
+        require(isinstance(clear, dict), "invalid clearcoat material")
+        require(
+            not (CLEARCOAT in extensions and self.coat),
+            "use KHR_materials_clearcoat or extras.meridian.coat, not both",
+        )
+
+        def scalar(source, key, default, lo, hi):
+            value = source.get(key, default)
+            require(type(value) in (float, int) and lo <= value <= hi, f"invalid clearcoat {key}")
+            return float(value)
+
+        self.varnish = scalar(clear, "clearcoatFactor", 0, 0, 1)
+        self.varnish_rough = scalar(clear, "clearcoatRoughnessFactor", 0, 0, 1)
+        bump = clear.get("clearcoatNormalTexture", {})
+        require(isinstance(bump, dict), "invalid clearcoat normal texture")
+        self.varnish_scale = scalar(bump, "scale", 1, -32, 32)
         pbr = mat.get("pbrMetallicRoughness", {})
         factor = vector(pbr.get("baseColorFactor", [1] * 4), 4)
         self.factor = factor[:3]
@@ -116,11 +136,15 @@ class Material:
             "ao": (mat, "occlusionTexture"),
             "normal": (mat, "normalTexture"),
             "hot": (mat, "emissiveTexture"),
+            "top": (clear, "clearcoatTexture"),
+            "top_rough": (clear, "clearcoatRoughnessTexture"),
+            "top_normal": (clear, "clearcoatNormalTexture"),
         }.items():
             source, name = pair
             if name not in source:
                 continue
             ref = source[name]
+            require(isinstance(ref, dict) and type(ref.get("index")) is int, "invalid " + name)
             channel = ref.get("texCoord", 0)
             require(
                 type(channel) is int
@@ -171,6 +195,29 @@ class Material:
         hot = np.rint(read("hot", 255) * self.hot ** (1 / 2.2)).astype("u1")
         return base, out, normal, hot
 
+    def film_maps(self, n, packed):
+        """Use the spare alpha bytes of film layers. Coverage has its own texture."""
+        maps = self.maps_at(n)
+        if not packed:
+            return maps
+        result = []
+        last_image = None
+        image = None
+        for i, (rgb, key, channel) in enumerate(
+            zip(maps, ("top", "top_rough", "top_normal", "top_normal"), (0, 1, 0, 1), strict=True)
+        ):
+            rgba = np.empty((n, n, 4), np.uint8)
+            rgba[:, :, :3] = rgb
+            if key in self.maps:
+                if self.maps[key] != last_image:
+                    last_image = self.maps[key]
+                    image = self.model.image(last_image, n)
+                rgba[:, :, 3] = image[:, :, channel]
+            else:
+                rgba[:, :, 3] = 255 if i < 2 else 128
+            result.append(rgba)
+        return tuple(result)
+
 
 class Model:
     def __init__(self, path):
@@ -197,7 +244,7 @@ class Model:
         require(binary - 3 <= buffers[0]["byteLength"] <= binary, "invalid buffer length")
         self.buffer = memoryview(blob)[28 + js : 28 + js + buffers[0]["byteLength"]]
         require(
-            not set(doc.get("extensionsRequired", [])) - {"KHR_materials_emissive_strength"},
+            not set(doc.get("extensionsRequired", [])) - EXTENSIONS,
             "unsupported required extension",
         )
         shapes = any(
@@ -367,6 +414,12 @@ class Model:
             self.materials.append(Material(self, {}))
         material = prim.get("material", self._default)
         mat = take(self.materials, material)
+        if "top_normal" in mat.maps and "normal" not in mat.maps:
+            require(
+                "NORMAL" in attrs and "TANGENT" in attrs,
+                "clearcoat normal needs a base normal map or NORMAL and TANGENT",
+            )
+            require(len(self.array(attrs["TANGENT"], (4,))) == n, "tangent length differs")
         require(
             not mat.maps or "TEXCOORD_0" in attrs or (set(mat.maps) == {"ao"} and mat.ao_uv == 1),
             "textured primitive is missing TEXCOORD_0",
@@ -427,6 +480,7 @@ class Model:
             images=self.image_sizes,
             occlusion_uv1=self.separate_uv,
             masked_materials=sum(m.masked for m in self.materials),
+            clearcoat_materials=sum(m.varnish > 0 for m in self.materials),
             lower=self.low,
             upper=self.high,
             size_m=self.high - self.low,
@@ -451,10 +505,7 @@ def actor(source, model, **_):
 
 def layer_plan(materials, limit):
     """Two bounded pools. Small attachments shouldn't evict a high-detail surface."""
-    sizes = [
-        max((max(m.model.image_sizes[i]) for i in m.maps.values()), default=1)
-        for m in materials
-    ]
+    sizes = [max((max(m.model.image_sizes[i]) for i in m.maps.values()), default=1) for m in materials]
     wanted = min(4096, limit, 2 ** (max(sizes, default=1) - 1).bit_length())
     small = min(2048, wanted)
     budget = 16 * 1024**2
@@ -463,7 +514,7 @@ def layer_plan(materials, limit):
     # Prefer large sources. Material index is the stable tie-breaker.
     high = sorted((i for i, size in enumerate(sizes) if size > small), key=lambda i: -sizes[i])
     large = wanted if high and wanted > small else 1
-    high = high[:budget // (large * large)] if large > small else []
+    high = high[: budget // (large * large)] if large > small else []
     detail = set(high)
     return (small, [i for i in range(len(sizes)) if i not in detail]), (large, high)
 
@@ -473,11 +524,15 @@ def gpu_layers(ctx, materials, limit):
     import moderngl as gl
 
     layers = max(1, len(materials))
-    metadata = np.zeros((3, layers, 4), np.float32)
+    metadata = np.zeros((4, layers, 4), np.float32)
     textures = {}
     for pool, (n, indices) in enumerate(layer_plan(materials, limit)):
         size = (n, n, len(indices)) if indices else (1, 1, 1)
-        arrays = [ctx.texture_array(size, 3, dtype="f1", alignment=1) for _ in range(4)]
+        packed = any(
+            materials[i].varnish and {"top", "top_rough", "top_normal"}.intersection(materials[i].maps)
+            for i in indices
+        )
+        arrays = [ctx.texture_array(size, 4 if packed else 3, dtype="f1", alignment=1) for _ in range(4)]
         prefix = "propDetail" if pool else "prop"
         for suffix, t in zip(("Base", "ORM", "Normal", "Emission"), arrays):
             textures[prefix + suffix] = t
@@ -487,11 +542,17 @@ def gpu_layers(ctx, materials, limit):
             layer = -(slot + 1) if pool else slot
             metadata[1, index] = [*m.ao_wrap, float(m.ao_uv or m.ao_wrap != m.wrap), layer]
             metadata[2, index] = [m.scatter, m.fiber, m.coat, 0]
-            for t, arr in zip(arrays, m.maps_at(n)):
+            metadata[3, index] = [
+                m.varnish,
+                m.varnish_rough,
+                m.varnish_scale if "top_normal" in m.maps else 0,
+                float(packed),
+            ]
+            for t, arr in zip(arrays, m.film_maps(n, packed), strict=True):
                 t.write(np.ascontiguousarray(arr), viewport=(0, 0, slot, n, n, 1), alignment=1)
     for t in textures.values():
         t.build_mipmaps()
         t.filter = (gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR)
         t.anisotropy = min(4.0, ctx.max_anisotropy)
-    textures["propLayers"] = ctx.texture((layers, 3), 4, metadata, dtype="f4")
+    textures["propLayers"] = ctx.texture((layers, 4), 4, metadata, dtype="f4")
     return textures

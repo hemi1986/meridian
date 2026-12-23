@@ -66,6 +66,8 @@ Die optionale Luftbox `environment.haze` integriert zwei Punkte je Kamerastrahl 
 
 Für `environment.panes` aktiviert `wired: [Spalten, Reihen]` Drahtglas mit Schlieren, Randablagerungen und unterschiedlich matten Feldern. Die Gitterlinien werden über die projizierte Pixelbreite gemittelt. Die Scheiben beeinflussen Kamerastrahlen. Die festen Rahmen werfen Schatten. Das feine Drahtgeflecht, die Rückstände und die Scheiben gehen nicht in die indirekte Beleuchtung ein.
 
+[Klarlack auf GLB-Modellen](Klarlack.md) kann einen eigenen Glanz über einer rauen Grundfläche tragen. Die Beschichtung beeinflusst auch die sichtbare Eigenemission. Für eine Prüfung an einem Instrument vergleiche die Lichtkante und das Leuchten im selben [EXR](Filmkanaele.md).
+
 ## Bepflanzung im Straßenraum
 
 Ein Blatt besteht aus gefalteten Dreiecken mit eigener Mittelrippe und einer zweiten, feineren Aderstruktur im Material `LEAF` (29). Der Filmshader blendet diese Details unterhalb der Pixelgröße aus. Bei Gegenlicht prüft er von der sonnenzugewandten Seite aus die freie Sicht zur Sonne. Das durch dieses Blatt gefilterte Sonnenlicht trägt zur sichtbaren Rückseite bei. Andere Blätter werfen dabei und beim Vorberechnen des indirekten Lichts undurchlässige Schatten. Der Effekt simuliert einen einzelnen Durchgang durch ein Blatt.

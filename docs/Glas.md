@@ -24,6 +24,8 @@ environment:
 4. Prüfe mit `studio.cmd inspect SZENE --frame 0 --json` unter `slabs` die Sicht zur Scheibenmitte. Der Index zählt ab null. `distance_m` ist die einfache Weglänge im Glas, `lateral_m` der Versatz zwischen den parallelen Luftstrahlen. `reflectance` und `transmission` enthalten die drei Gewichte vor Verschmutzung und Streuung. Die Werte hängen von der Sicht zur Mitte ab und ersetzen keine Prüfung auf Sichtbarkeit oder Bildausschnitt.
 5. Rendere zuerst dieselbe Aufnahme mit Dicke 0 ohne Absorption sowie mit dem gewählten Material. Prüfe eine schräge Kante vor einer hellen Fläche, dann eine nahezu senkrechte Einstellung. Bei Bewegung achte auf Rahmen, Bildrand und Verdeckungen. Die [Filmkanäle](Filmkanaele.md) halten die Farbänderung im Scheibenbeitrag fest.
 
+Die Kamera prüft den Abstand zu den endlichen Glasflächen einschließlich bewegter Befestigungen, bevor sie die vordere Schnittebene festlegt. So kann eine Scheibe dicht vor dem Objektiv sichtbar bleiben, selbst wenn erst in mehreren Metern Entfernung eine feste Wand steht.
+
 ## Rechnung und Grenzen
 
 Die Brechung am Eintritt folgt dem Snelliusschen Gesetz. Die Gewichtung verwendet für beide Polarisationsrichtungen getrennte Fresnel-Terme, exponentielle Absorption entlang des Weges und die geometrische Summe inkohärenter interner Reflexionen. Die ausgetretenen Strahlen verlaufen wieder parallel zur ursprünglichen Richtung. Grundlage für Brechung und Reflexion ist [Physically Based Rendering, Specular Reflection and Transmission](https://pbr-book.org/4ed/Reflection_Models/Specular_Reflection_and_Transmission).

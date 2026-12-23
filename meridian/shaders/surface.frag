@@ -171,6 +171,9 @@ vec3 interior(vec2 q,float cosV,vec2 lateral) {
     radiance+=vec3(.064,.061,.048)*slit+.008*rail;
     return radiance*(1.-.81*rail)*(1.-.88*shutter)*smoothstep(.12,.72,cosV);
 }
+#ifdef GLTF_VARNISH
+#include "varnish.glsl"
+#endif
 void main(){
     if(hasMasks && imported(kind) && removed(kind-32,uv,opacity))discard;
     vec3 V=normalize(eye-p);
@@ -182,6 +185,10 @@ void main(){
     float emit=0.;
     float cavity=1.;
     vec3 optics=vec3(0.);
+#ifdef GLTF_VARNISH
+    vec3 topN=Ng;
+    vec2 top=vec2(0.);
+#endif
     vec3 behind=vec3(0.);
     bool glass=kind==4||kind==21;
     vec2 q=vec2(dot(localPoint,vec3(.7071,.289,-.654)),dot(localPoint,vec3(-.337,.94,.156)));
@@ -405,19 +412,25 @@ void main(){
         optics=texelFetch(propLayers,ivec2(layer,2),0).xyz;
         bool high=secondary.w<0.;
         vec3 tc=vec3(propCoord(uv.x,params.x),propCoord(uv.y,params.y),high ? -secondary.w-1. : secondary.w);
-        vec3 orm,normalMap,emission,base;
+        vec4 colorTex,ormTex,emitTex,normalTex;
         if(high){
-            base=textureGrad(propDetailBase,tc,uvx,uvy).rgb;
-            orm=textureGrad(propDetailORM,tc,uvx,uvy).rgb;
-            emission=textureGrad(propDetailEmission,tc,uvx,uvy).rgb;
-            normalMap=textureGrad(propDetailNormal,tc,uvx,uvy).xyz;
+            colorTex=textureGrad(propDetailBase,tc,uvx,uvy);
+            ormTex=textureGrad(propDetailORM,tc,uvx,uvy);
+            emitTex=textureGrad(propDetailEmission,tc,uvx,uvy);
+            normalTex=textureGrad(propDetailNormal,tc,uvx,uvy);
         }else{
-            base=textureGrad(propBase,tc,uvx,uvy).rgb;
-            orm=textureGrad(propORM,tc,uvx,uvy).rgb;
-            emission=textureGrad(propEmission,tc,uvx,uvy).rgb;
-            normalMap=textureGrad(propNormal,tc,uvx,uvy).xyz;
+            colorTex=textureGrad(propBase,tc,uvx,uvy);
+            ormTex=textureGrad(propORM,tc,uvx,uvy);
+            emitTex=textureGrad(propEmission,tc,uvx,uvy);
+            normalTex=textureGrad(propNormal,tc,uvx,uvy);
         }
-        a*=fromSRGB(base);
+        vec3 orm=ormTex.rgb,normalMap=normalTex.rgb,emission=emitTex.rgb;
+        a*=fromSRGB(colorTex.rgb);
+#ifdef GLTF_VARNISH
+        vec4 varnish=texelFetch(propLayers,ivec2(layer,3),0);
+        top=varnish.xy;
+        if(varnish.w>.5)top*=vec2(colorTex.a,ormTex.a);
+#endif
         if(secondary.z>0.){
             vec2 c=vec2(propCoord(aoUV.x,secondary.x),propCoord(aoUV.y,secondary.y));
             vec3 at=vec3(c,tc.z);
@@ -435,6 +448,14 @@ void main(){
         if(dot(tangent,tangent)>1e-19&&dot(binormal,binormal)>1e-19){
             T=normalize(tangent); B=normalize(binormal);
             microN=params.z*normalMap.xy/max(.055,normalMap.z);
+#ifdef GLTF_VARNISH
+            if(top.x>0. && varnish.z!=0.){
+                vec2 m=clamp((vec2(normalTex.a,emitTex.a)*255.-128.)/127.,-1.,1.);
+                float height=sqrt(max(.0001,1.-dot(m,m)));
+                topN=normalize(height*Ng+varnish.z*(m.x*T+m.y*B));
+                if(dot(V,topN)<0.)topN=Ng;
+            }
+#endif
         }else{microN=vec2(0.);optics.y=0.;}
     }
     emit*=luminosity;
@@ -539,10 +560,24 @@ void main(){
         clearLight=coatReflection(p+Ng*.00014,R);
         outLight=mix(outLight,clearLight,coatShare);
     }
+#ifdef GLTF_VARNISH
+    vec3 tx=dFdx(topN),ty=dFdy(topN);
+    float topVariance=min(.057,(dot(tx,tx)+dot(ty,ty))*.19);
+    if(top.x>0.){
+        float topView=clamp(dot(topN,V),.0004,1.);
+        coatShare=top.x*(.04+.96*pow5(1.-topView));
+        clearLight=topCoat(root,Ng,topN,V,L,topView,top.y,topVariance,pixelSeed,occlusion);
+        outLight=mix(outLight,clearLight,coatShare);
+    }
+#endif
     outDiffusion=vec4(0.);
     if(optics.x>0.){
         float radius=min(128.,optics.x*pixelsPerMm*gl_FragCoord.w);
-        outDiffusion=vec4(clamp(diffusePart+cavity*bounce*diffuse,0.,260.),radius);
+        vec3 subsurface=diffusePart+cavity*bounce*diffuse;
+#ifdef GLTF_VARNISH
+        if(top.x>0.)subsurface*=1.-coatShare;
+#endif
+        outDiffusion=vec4(clamp(subsurface,0.,260.),radius);
     }
     outColor=vec4(clamp(outLight,vec3(0.),vec3(260.)),1.);
 #ifdef FILM_SIGNALS

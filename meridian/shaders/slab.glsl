@@ -25,6 +25,7 @@ vec3 glassBackground(vec3 path, vec2 slope){
     // Solve against the film's depth buffer rather than a fixed image warp.
     // Fall back to the original sample outside the sensor or under occlusion.
     float distanceZ=back;
+    float previous=0.;
     for(int j=0;j<4;j++){
         at=start+shift/distanceZ;
         if(any(lessThan(at,vec2(.5)))||any(greaterThan(at,resolution-.5)))return clear;
@@ -32,10 +33,24 @@ vec3 glassBackground(vec3 path, vec2 slope){
         float z=sampleZ(cell);
         float planeZ=front+dot(vec2(cell)+.5-start,slope);
         if(z<planeZ-.0001)return clear;
-        if(length(start+shift/z-at)<.35)break;
-        distanceZ=max(z,back);
+        float nextZ=max(z,back);
+        if(length(start+shift/nextZ-at)<.18){
+            distanceZ=nextZ;
+            break;
+        }
+        // At a silhouette a step to the distant wall may point back at
+        // the nearer object. Use the projected near edge in either direction
+        // and extend the immediately adjacent wall into newly revealed space.
+        if(previous>0. && length(shift*(1./nextZ-1./previous))<.22){
+            distanceZ=min(distanceZ,nextZ);
+            break;
+        }
+        previous=distanceZ;
+        distanceZ=nextZ;
     }
-    // Discard bilinear taps from foreground frames or a different surface.
+    at=start+shift/distanceZ;
+    if(any(lessThan(at,vec2(.5)))||any(greaterThan(at,resolution-.5)))return clear;
+    // Do not leak a nearer depth discontinuity into a distant sample.
     ivec2 lower=ivec2(floor(at-.5));
     vec2 blend=fract(at-.5);
     float valid=0.;
@@ -46,7 +61,7 @@ vec3 glassBackground(vec3 path, vec2 slope){
         vec2 uv=vec2(cell)+.5;
         float z=sampleZ(cell);
         if(z<front+dot(uv-start,slope)-.0001)continue;
-        if(length(start+shift/z-at)>1.35)continue;
+        if(z<distanceZ && length(start+shift/z-at)>1.35)continue;
         vec2 part=mix(1.-blend,blend,vec2(off));
         float w=part.x*part.y;
         valid+=w;

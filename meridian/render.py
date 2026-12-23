@@ -190,6 +190,22 @@ def clip_planes(projection):
     return sides + projection[3]
 
 
+def pane_clearance(specs, poses, eye, clearance):
+    """Limit the camera's empty sphere by glass absent from the opaque BVH.
+
+    Distance is to the *finite* rectangle. Treating every window as an
+    infinite plane would sacrifice depth precision in unrelated corridors.
+    """
+    for pane, local in specs:
+        m = poses[pane.attach] @ local if pane.attach else local
+        x, y, z = m[:3, :3].T @ (eye - m[:3, 3])
+        if abs(z) < clearance:
+            dx = max(0.0, abs(x) - pane.size[0] * 0.5)
+            dy = max(0.0, abs(y) - pane.size[1] * 0.5)
+            clearance = min(clearance, math.hypot(dx, dy, z))
+    return clearance
+
+
 def visible_panes(specs, poses, projection):
     """Reject only a separating plane. A long pane may span the view even
     with all four corners offscreen. Preserve source order for depth ties.
@@ -318,6 +334,8 @@ class Renderer:
                 medium_shadows=self.medium_shadows and name == "surface",
                 rain=bool(name == "surface" and self.scene.environment.rain),
             )
+            if name == "surface" and any(m.varnish for m in project.materials):
+                fragment = fragment.replace("\n", "\n#define GLTF_VARNISH\n", 1)
             if film_mask is not None and name in ("surface", "depth"):
                 fragment = fragment.replace("\n", "\n#define FILM_SIGNALS\n", 1)
                 if name == "depth":
@@ -584,6 +602,8 @@ class Renderer:
             for program in self.passes.values():
                 uniforms(program, powerLevels=gains)
         radius = self.transport.update(poses, cam.eye, levels)
+        if rig.panes:
+            radius = pane_clearance(rig.panes, poses, cam.eye, radius)
         eye, projection, axes = optics(cam, w, h, jitter, lens, radius)
         elapsed = t / self.scene.fps
         weather_time = elapsed + env.rain.offset_s if env.rain else elapsed

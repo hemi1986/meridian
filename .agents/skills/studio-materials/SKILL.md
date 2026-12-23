@@ -39,6 +39,10 @@ Nutze für ein starres Set `inspect <Set> --frame N --height 1080 --pixel X Y --
 
 `asphalt`, `puddle` und `carpaint` reagieren unterschiedlich auf `environment.rain`. Baue eine begrenzte Wasserfläche mit flachem Übergang und einem kleinen Höhenunterschied zum Untergrund. Vermeide zwei koplanare Schichten. Die Spuren auf dem Fahrzeug bleiben nach der Einfahrt unter ein Dach am Lack haften. `environment.panes[].beads` steuert Resttropfen auf Glas. Prüfe das Detail mit fahrender Kamera, auch an dünnen Lichtkanten. Bei störendem Monte-Carlo-Rauschen vergleiche zwei direkte Nachbarbilder und teste `environment.denoise` zwischen 0 und 1. Die Rekonstruktion wirkt bei mehreren Samples und benötigt keine Vorgängerbilder.
 
+## Importierter Klarlack
+
+Prüfe bei einer gelieferten GLB den Eintrag `clearcoat_materials` im Modellbericht. Bei `KHR_materials_clearcoat` sind die Deckung, Rauheit und Oberflächennormale des Lacks von denen des Grundmaterials unabhängig. Lass die ältere Angabe `extras.meridian.coat` dort aus. Prüfe [Lack im Film](../../../docs/Klarlack.md) mit einem großen Licht im Reflex, einer seitlichen Kamera und einer Version ohne Beschichtung. Kontrolliere Geometrie, Belichtung und Abnutzung bei unveränderter Kamera.
+
 ## Probe unter identischen Bedingungen
 
 ```powershell

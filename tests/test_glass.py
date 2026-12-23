@@ -8,7 +8,7 @@ import numpy as np
 from test_engine import Sandbox
 
 from meridian.glass import response
-from meridian.render import Profile, Renderer
+from meridian.render import Profile, Renderer, pane_clearance
 from meridian.spec import Pane
 
 
@@ -62,6 +62,23 @@ class Slab(Sandbox):
         air = Pane(size=(1, 1), thickness_mm=40, reflectance=0)
         np.testing.assert_allclose(response(air, 0.5)["transmission"], 1.0)
         self.assertAlmostEqual(response(air, 0.5)["lateral_m"], 0.0)
+
+    def test_near_clip_accounts_for_finite_moving_thin_or_thick_panes(self):
+        for thickness in (0, 12):
+            pane = Pane(size=(1, 2), attach="window", thickness_mm=thickness)
+            window = np.eye(4)
+            window[:3, 3] = [2, 0, 3]
+            frame = np.eye(4)
+            frame[:3, :3] = [[0, 0, 1], [0, 1, 0], [-1, 0, 0]]
+
+            def radius(point, limit=9):
+                return pane_clearance([(pane, frame)], {"window": window}, np.array(point), limit)
+
+            self.assertAlmostEqual(radius([2.35, 0.8, 2.7]), 0.35)
+            self.assertAlmostEqual(radius([1.65, -0.8, 3.3]), 0.35)
+            self.assertAlmostEqual(radius([2.0, 1.4, 3.8]), 0.5)
+            self.assertAlmostEqual(radius([2.0, 1.4, 3.8], 0.12), 0.12)
+            self.assertAlmostEqual(radius([2.0, 1.4, 40.0]), 9)
 
     def test_wire_compatibility_and_inspection(self):
         default = Pane(size=(1, 1)).model_dump()
