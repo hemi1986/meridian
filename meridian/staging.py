@@ -458,7 +458,20 @@ def preflight(name, folder, board, venue, takes, schedule, tmp, cache, opening, 
 
 
 def build_world(
-    name, board, schedule, root, tmp, dest, cache, match, opening, inherited, rain_start=None, *, fixed=None
+    name,
+    board,
+    schedule,
+    root,
+    tmp,
+    dest,
+    cache,
+    match,
+    opening,
+    inherited,
+    rain_start=None,
+    *,
+    fixed=None,
+    adviser=None,
 ):
     path = local(root, board.sets[name])
     venue = Venue.model_validate(read(path))
@@ -471,7 +484,9 @@ def build_world(
         raise ValueError(
             f"{name}: physical set differs from --match. Check placement, assets, light and seed"
         )
-    selection = coverage.solve(p, brief, bounds=venue.camera_bounds(), fixed=fixed)
+    if adviser is not None:
+        adviser.bind(venue, plan, brief)
+    selection = coverage.solve(p, brief, bounds=venue.camera_bounds(), fixed=fixed, adviser=adviser)
     if not selection["ok"]:
         return dict(ok=False, world=name, **{k: v for k, v in selection.items() if k != "ok"})
     checks = {key: spatial(p, tall) for key, tall in (("16x9", False), ("9x16", True))}
@@ -513,7 +528,9 @@ def build_world(
     return dict(ok=True, plan=plan, diagram=diagram)
 
 
-def stage(path, out=None, *, plan_only=False, cache=None, match=None, carry=False, cameras_from=None):
+def stage(
+    path, out=None, *, plan_only=False, cache=None, match=None, carry=False, cameras_from=None, adviser=None
+):
     if (out is None) != plan_only:
         raise ValueError("choose either --plan-only or --out with a new directory")
     path = Path(path).resolve()
@@ -646,6 +663,7 @@ def stage(path, out=None, *, plan_only=False, cache=None, match=None, carry=Fals
                 lights.get(name),
                 weather.get(name),
                 fixed=fixed.get(name),
+                adviser=adviser,
             )
             if not result["ok"]:
                 return result

@@ -31,9 +31,15 @@ $("preview").textContent=plan.views.length?
     "CPU-Vorschau · Stichproben aus der gebauten Geometrie mit Filmkameras und vereinfachtem Licht. Regen, Tiefenschärfe, Glas und Wind erst im Film."+
     (plan.skipped_views?" Für "+plan.skipped_views+" weitere Einstellungen liegt der Kameraplan vor.":""):
     (plan.failure?"Der Kameraplan ist noch offen.":"Vorschau ausgelassen.");
-if(plan.failure||plan.analysis.review.length){
+if(plan.failure||plan.analysis.review.length||plan.sightlines?.applied){
     $("review").hidden=false;
-    add("b",$("review"),plan.failure?"Überarbeitung erforderlich":"Zur Sichtung");
+    add("b",$("review"),plan.failure?"Überarbeitung erforderlich":plan.sightlines?.applied?"Sicht korrigiert und überprüft":"Zur Sichtung");
+    for(const move of plan.sightlines?.changes||[]){
+        const ropes=move.field==="params.ribbons";
+        const describe=values=>ropes?values.join(" · "):values.map(v=>fmt(v*100,2)+" cm").join(" / ");
+        const place=ropes?"Befestigungen am Seil":"Position auf "+move.surface;
+        add("p",$("review"),move.object+" · "+place+" · "+describe(move.before)+" → "+describe(move.after));
+    }
     if(plan.failure){
         add("p",$("review"),plan.failure.message);
         const explanations={bounds:"Kamera außerhalb des Sets",safe_margin:"Randabstand zu klein",front_deg:"Blickwinkel zu steil",min_transmission:"Sicht durch Dunst oder Partikel zu gering",outside:"Ziel außerhalb des Bildes",left_of:"Falsche Reihenfolge im Bild",obscured_or_small:"Ziel zu klein oder verdeckt",travel_or_clearance:"Weg oder Abstand problematisch",focus_behind_camera:"Schärfepunkt hinter der Kamera"};

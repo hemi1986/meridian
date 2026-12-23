@@ -73,6 +73,25 @@ Erst bei `ok: true` und passendem `cameras_from_sha256` ist der Vergleich gülti
 
 Ein verschobener Zielanker kann bei identischen Einstellungen eine andere Aufnahme ergeben. In diesem Fall stoppt der Vergleich. Verdeckt eine neue Strebe einen Pflichtpunkt, nennt `design.json` unter `failure.report` die betroffene Kamera und bei einem Sichttreffer das erste betroffene Setbild, den Punkt und das Hindernis. Ändere das Objekt oder plane bewusst eine neue Fahrt ohne `--cameras-from`. Für die Identität des gesamten Ortes gibt es weiterhin `stage --match`. Ein Entwurf mit `--draft-only` hat keine Kameraprüfung.
 
+## Sicht auf ein Detail freihalten
+
+Bei Kameraangaben unter `shots` stehen unter `must_see` die Punkte, die während einer Einstellung zwingend sichtbar bleiben sollen. Für das Tor zum Schrein setzt der Bergdorfentwurf zum Beispiel die Glocke und die Vorderseiten der Laternen voraus. Sind alle Kameravorschläge für eine Ansicht unbrauchbar, kann das Studio begrenzt in die Dekoration eingreifen.
+
+```powershell
+.\studio.cmd design .work/bergdorf/brief.json --guide .work/holz.yaml --cameras-from .work/bergdorf/shoot/stage.json --protect-views --out .work/freie-sicht --json
+```
+
+`--protect-views` geht auch ohne festgelegte Kameras. Die freie Suche nach einem Kamerapaar läuft zuerst. Wenn die Aufnahme bereits funktioniert, bleiben Entwurf und Geometrie unverändert.
+
+- Bei einer Verdeckung untersucht Meridian den Weg von der Kamera zum verdeckten Punkt. Die andere Bildrichtung und weitere Pflichtpunkte derselben Einstellung gehen in den Vorschlag ein. Die Vorauswahl nutzt höchstens 8.192 Sichtlinien. Sehr lange Einstellungen werden dafür ausgedünnt.
+- Auf einer Ablage sucht Meridian für Einzelstücke nach dem nächsten freien Platz in der gleichen Zone. Befestigte Gegenstände, vorgegebene Positionen, Gruppen und direkte Kameraziele bleiben erhalten. Für die Suche gelten die gemessenen Außenmaße und Abstände zu den übrigen Gegenständen. Der angenommene Mittelpunkt steht danach als `at` in der neuen Regie.
+- Am Schrein dürfen die fünf Papierstreifen auf ihrem Seil verrücken. Meridian verschiebt möglichst wenige Befestigungen und behält Reihenfolge und Mindestabstand bei. Die fünf Zahlen unter `objects.gate.params.ribbons` bezeichnen Knoten auf dem Seil von 5 bis 43 in Abständen von mindestens vier Schritten. Eigene Knotenvorgaben gelten als fest.
+- Die Vorschläge werden in höchstens drei vollständigen Neuaufbauten geprüft. Erst wenn auch die Nachbarpositionen erhalten sind, die Sichttests beider Formate an allen ganzen Bildern bestehen und gegebenenfalls sämtliche Kameraprüfsummen übereinstimmen, wird ein Vorschlag übernommen. Bei Fehlschlag erhältst du den ursprünglichen Entwurf und die erste Fehlermeldung. Die Quelldateien bleiben unverändert.
+
+Prüfe in `Design.html` die übernommenen Änderungen. In `design.json` stehen sie unter `sightlines.changes`. Unter `sightlines.attempts` stehen auch abgelehnte Versuche mit Einstellung, Bildrichtung, erster betroffener Bildnummer und Hindernis. Nur `applied: true` kennzeichnet einen geänderten Aufbau. Mit der neuen `guide.yaml`, dem exportierten `brief.json` und gegebenenfalls der ursprünglichen Kamera lassen sich die Änderungen ohne erneute Suche nach freien Positionen reproduzieren.
+
+Verdeckungen außerhalb der Pflichtpunkte, etwa eine Hand vor einer Aufschrift, bleiben eine eigene Sichtaufgabe. Das Verfahren kann an einem belegten Tisch, einer festen Strebe, einer verdeckten Fläche ohne brauchbare Grundansicht oder einer zu dichten Nebelwand scheitern.
+
 ## Grenzen der Vorschau
 
 Die Vorlagen decken Bergtal, Gewächshaus, Werkstatt, Pumpenraum, Archiv und Innenraum ab. Das Studio kann zusätzliche Motive anhand eines Fotos allein nicht frei modellieren. Die Bachoberfläche, Strömung und Schaumspuren werden prozedural erzeugt. Wasser flutet keine angrenzenden Räume. Das Gewitter verändert das Licht, ein verzweigter Blitz am Himmel ist separat zu inszenieren. Die vorberechnete indirekte Beleuchtung bleibt während der Windbewegung stabil.

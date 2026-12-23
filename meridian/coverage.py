@@ -153,7 +153,7 @@ class Choice:
     stop: np.ndarray
 
 
-def survey(search, intent, portrait, bounds=None, *, fixed=None):
+def survey(search, intent, portrait, bounds=None, *, fixed=None, adviser=None):
     intent = intent.framing(portrait)
     aspect = 9 / 16 if portrait else 16 / 9
     haze = search.p.scene.environment.haze
@@ -172,6 +172,7 @@ def survey(search, intent, portrait, bounds=None, *, fixed=None):
                 raise ValueError(f"{intent.shot}: unknown screen-order anchor {key}")
 
     failure = {}
+    obstruction = None
 
     def reject(frame, reason, **details):
         if fixed is not None:
@@ -179,6 +180,7 @@ def survey(search, intent, portrait, bounds=None, *, fixed=None):
         return False
 
     def obeys(lens):
+        nonlocal obstruction
         for frame in range(search.start, search.stop):
             c = search.camera(lens, frame)
             if bounds is not None and (np.any(c.eye < bounds[0]) or np.any(c.eye > bounds[1])):
@@ -205,16 +207,16 @@ def survey(search, intent, portrait, bounds=None, *, fixed=None):
                     hit = trace(tree, poses.get(name), c.eye, rays)
                     mask = hit + 0.0003 < distances
                     if np.any(mask):
-                        if fixed is None:
+                        if fixed is None and (adviser is None or obstruction is not None):
                             return False
                         i = int(np.argmax(mask))
-                        return reject(
-                            frame,
-                            "occluded",
+                        note = dict(
                             target=intent.must_see[i],
                             blocker=search.occluder(name, frame, c.eye, rays[i], hit[i]),
                             point_m=(c.eye + rays[i] * hit[i]).round(6).tolist(),
                         )
+                        obstruction = lens, dict(frame=frame, reason="occluded", **note)
+                        return reject(frame, "occluded", **note)
                 if (search.p.rig.fx or haze) and intent.min_transmission:
                     transmission = transmittance(cloud(frame), c.eye, points, haze)
                     if min(transmission) < intent.min_transmission:
@@ -241,6 +243,10 @@ def survey(search, intent, portrait, bounds=None, *, fixed=None):
         result = search.search(
             intent.motion(search), intent.arc, portrait, limit=5, accepts=obeys, pitch_arc=intent.pitch_arc
         )
+    if adviser is not None and not result["ranked"] and obstruction is not None:
+        lens, note = obstruction
+        result["failure"] = note
+        adviser.record(search, lens, intent, portrait, note)
     items = []
     for quality in result["ranked"]:
         lens = Lens(compose(Move.model_validate(quality["auto"]), portrait), search.p.rig, search.shot)
@@ -297,15 +303,20 @@ def best_path(groups, subjects):
     return list(reversed(chosen))
 
 
-def solve(p, brief, *, bounds=None, fixed=None):
+def solve(p, brief, *, bounds=None, fixed=None, adviser=None):
     groups, subjects, reports = [], [], []
     trees = {}
     for t in brief.takes:
         log(f"{t.shot} · {t.target} · {t.mode}")
         search = Scout(p, t.shot, t.target, t.include, trees=trees)
         locks = fixed[t.shot] if fixed is not None else (None, None)
-        wide, a = survey(search, t, False, bounds, fixed=locks[0])
-        tall, b = survey(search, t, True, bounds, fixed=locks[1])
+        wide, a = survey(search, t, False, bounds, fixed=locks[0], adviser=adviser)
+        tall, b = survey(search, t, True, bounds, fixed=locks[1], adviser=adviser)
+        if adviser is not None and bool(a) != bool(b):
+            portrait = bool(b)
+            best = (b or a)[0].quality["auto"]
+            lens = Lens(compose(Move.model_validate(best), portrait), p.rig, search.shot)
+            adviser.reserve(search, lens, t.framing(portrait))
         groups.append(list(product(a, b)))
         subjects.append(set(search.targets))
         reports.append(

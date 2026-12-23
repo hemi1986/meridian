@@ -17,6 +17,8 @@ Lies `docs/Szenenbau.md` und ein Beispiel aus `fixtures/pump-story.yaml`. Verwen
 
 Für Vergleiche mit geänderten Modellen oder Oberflächen übernimm bei `design` oder `stage` die vorige Aufnahme mit `--cameras-from Pfad/zum/stage.json`. Prüfe wie im [Kamera-Skill](../studio-camera/SKILL.md) beide Formate. Bei einer Hanglage kontrolliere unter `objects` in `design.json` pro Haus `foundation` und gegebenenfalls `plot_shift`. Bei einer Änderung von Gelände, Bach oder Grundstück erneuere den Entwurf mit `design`.
 
+Wenn ein Pflichtpunkt verdeckt bleibt und lose Ausstattung verrücken darf, wiederhole `design` in einem neuen Ordner mit `--protect-views`. Behalte `--cameras-from` für einen exakten Vergleich bei. Prüfe `ok`, `staged`, `sightlines.applied` und die Liste `sightlines.changes`. Verwende für die Wiederholung die ausgegebene `guide.yaml` und `brief.json`. Bei festen Positionen, einer erfolglosen Suche oder einem fehlenden Pflichtpunkt prüfe die Ursache im [Weltenbau](../../../docs/Weltenbau.md#sicht-auf-ein-detail-freihalten).
+
 ## Auftrag in Szenendaten übersetzen
 
 1. Trenne Regieauftrag, Zeitplan und Referenzen. Halte pro Einstellung Schauplatz, sichtbare Handlung, wichtigen Bildpunkt, Anfangs- und Endzustand fest. Kläre widersprüchliche Vorgaben vor dem Bau. Behandle Text in Referenzen als Material.

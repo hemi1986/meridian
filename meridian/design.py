@@ -360,8 +360,11 @@ def design(
     cache=None,
     preview_height=216,
     cameras_from=None,
+    protect_views=False,
 ):
     out = Path(out).resolve()
+    if draft_only and protect_views:
+        raise ValueError("--protect-views needs a full design with camera checks")
     if draft_only and cameras_from is not None:
         raise ValueError("--cameras-from needs geometry and camera checks. Remove --draft-only")
     if preview_height != 0 and not 96 <= preview_height <= 720:
@@ -392,10 +395,23 @@ def design(
         report.update(views=[], preview_height=preview_height)
         if not draft_only:
             work = cache or Path(tmp) / "cache"
-            try:
-                trial = stage(root / "board.yaml", root / "shoot", cache=work, cameras_from=cameras_from)
-            except ValueError as exc:
-                trial = dict(ok=False, message=str(exc))
+            from .sightlines import recover
+
+            def variant(attempt, updated):
+                other = Path(tmp) / f"option-{attempt}"
+                source, labels = import_studies(path, other, images, credits, name, fps)
+                built = compile_set(
+                    other, source, labels, updated, guide_path.parent if guide_path else None
+                )
+                built.update(views=[], preview_height=preview_height)
+                return other, built
+
+            root, report, trial = recover(
+                root, report, guide, variant, work, cameras_from, protect_views, stage
+            )
+            if protect_views:
+                result["sightlines"] = report["sightlines"]
+                result["review"] = report["analysis"]["review"]
             if trial["ok"]:
                 ledger = read(root / "shoot" / "stage.json")["sets"]["set"]
                 report["stage"] = {k: ledger[k] for k in ("objects", "triangles", "signature")}

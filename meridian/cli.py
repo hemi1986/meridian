@@ -113,6 +113,11 @@ def parser():
     c.add_argument(
         "--cameras-from", type=Path, help="Reuse both cameras from stage.json and verify every frame"
     )
+    c.add_argument(
+        "--protect-views",
+        action="store_true",
+        help="Try moving loose decorations when a required landmark is obstructed, then verify both formats",
+    )
     c.add_argument("source", type=Path, help="Timed Markdown table or verified brief.json")
     c.add_argument("--out", required=True, type=Path, help="New folder for the design and shoot")
     c.add_argument(
@@ -708,6 +713,7 @@ def execute(a):
             cache=a.cache,
             preview_height=a.preview_height,
             cameras_from=a.cameras_from,
+            protect_views=a.protect_views,
         )
     if k == "brief":
         from .briefing import prepare

@@ -71,6 +71,15 @@ class Shrine(Record):
     growth: Level = 0.51
 
 
+RIBBONS = (6, 14, 28, 35, 42)
+Knot = Annotated[int, Field(ge=5, le=43, strict=True)]
+
+
+def rope_point(opening, height, index):
+    u = (np.asarray(index) - 24) / 24
+    return (u * (opening / 2 + 0.123), height - 0.569 - 0.224 * (1 - u * u), 0.093)
+
+
 class Gate(Record):
     wood: Color = "986042"
     cap: Color = "343631"
@@ -80,6 +89,13 @@ class Gate(Record):
     opening: float = Field(2.31, ge=1.47, le=5)
     height: float = Field(2.88, ge=2.1, le=5.1)
     rope: bool = True
+    ribbons: tuple[Knot, Knot, Knot, Knot, Knot] = RIBBONS
+
+    @model_validator(mode="after")
+    def check_knots(self):
+        if any(b - a < 4 for a, b in zip(self.ribbons, self.ribbons[1:])):
+            raise ValueError("the five knots must be ordered with a spacing of four or more steps")
+        return self
 
 
 class Lantern(Record):
@@ -834,7 +850,7 @@ def trestle(feet, wood):
                     )
 
 
-def gate(wood, cap, wear, moss, growth, opening, height, rope):
+def gate(wood, cap, wear, moss, growth, opening, height, rope, ribbons=RIBBONS):
     h = height
     arm = opening * 0.815 + 0.317
     half = opening / 2 + 0.123
@@ -883,8 +899,8 @@ def gate(wood, cap, wear, moss, growth, opening, height, rope):
                 colorvar("9c8356"),
                 5,
             )
-        # Leave the sightline to the bell clear between the inner tassels.
-        for i in (6, 14, 28, 35, 42):
+        # Shift only the knots. The rope and all randomly drawn angles stay in place.
+        for i in ribbons:
             p = pts[i]
             with tr(p, RZ(rr(-0.15, 0.15))):
                 for j in range(3):
