@@ -45,6 +45,7 @@ PROTECTED = {
     ft.LAKE: "lake",
     ft.DISTANT: "far_shore",
     ft.PIGMENT: "painted_timber",
+    ft.HEMP: "hemp",
 }
 SLOTS = {number: name for name, number in ft.slots(range(ft.START + len(ft.DIFFUSE))).items()}
 

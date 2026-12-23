@@ -177,3 +177,4 @@ class SurfacePicking(Sandbox):
         self.assertNotIn(hw.NEON, surfaces.SLOTS)
         self.assertEqual(surfaces.label(hw.NEON), "neon")
         self.assertEqual(surfaces.label(ft.SEALER), "sealer")
+        self.assertEqual(surfaces.label(ft.HEMP), "hemp")
