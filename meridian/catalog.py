@@ -8,6 +8,7 @@ from pydantic import Field, model_validator
 
 from . import forge, glb, plate
 from .generators import (
+    archive,
     atelier,
     civic,
     coachwork,
@@ -948,6 +949,8 @@ def builder_sources(draw):
         files.extend(("generators/finishes.py", "generators/forming.py", "generators/layby.py"))
     if source in ("generators/atelier.py", "generators/letterpress.py", "generators/stockroom.py"):
         files.append("generators/finishes.py")
+    if source == "generators/archive.py":
+        files.extend(("generators/finishes.py", "generators/letterpress.py"))
     if source in ("generators/rural.py", "generators/landscape.py"):
         files.extend(("generators/finishes.py", "generators/grove.py"))
     if draw in (atelier.table, atelier.ledger, atelier.crock):
@@ -1152,6 +1155,18 @@ ASSETS = {
         "Open slatted transport crate with corner posts, nail heads and straps.",
         atelier.Crate,
         atelier.crate,
+    ),
+    "set.dossier@1": Recipe(
+        "Case file with a curled cover, cloth spine and a printable label. Coordinates in metres.",
+        archive.Dossier,
+        archive.dossier,
+        lambda p: fixed(**archive.label_anchors(p.inscription))(p),
+    ),
+    "set.pencil@1": Recipe(
+        "Sharpened hexagonal pencil with a ridged ferrule. The graphite tip points towards +Z.",
+        archive.Pencil,
+        archive.pencil,
+        fixed(tip=(0, 0.0036, 0.0856), eraser=(0, 0.0036, -0.084)),
     ),
     "set.ledger@1": Recipe(
         "Stack of bound volumes with loose signatures, gilt spine bands and abraded covers.",

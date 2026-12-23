@@ -58,6 +58,9 @@ PROTECTED = {
     ft.DRINK: "drink",
     ft.LEAVES_EDGE: "page_edges",
     ft.BOOKCLOTH: "book_cover",
+    ft.FIBRE_PAPER: "fibre_paper",
+    ft.PENCIL_PAINT: "pencil_lacquer",
+    ft.SHAVED_WOOD: "shaved_wood",
 }
 SLOTS = {number: name for name, number in ft.slots(range(ft.START + len(ft.DIFFUSE))).items()}
 

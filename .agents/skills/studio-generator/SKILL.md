@@ -13,6 +13,8 @@ description: "Build missing rigid Meridian props from code as project-local .mpr
 
 Bringt ein neuer Generator ein vorhandenes Rezept auf einen höheren Detailstand, gib ihm eine eigene Version. Registriere eine automatische Ersetzung in `catalog.REFINEMENTS` nur bei übereinstimmenden Parametern, Ankern und Bewegungsachsen. Prüfe Platzierung, Kollisionen, Licht und beide Seiten einer Schnittstelle. Ergänze die Builder-Abhängigkeiten für die Cache-Identität und einen Test für das alte Rezept.
 
+Für beschriftete Akten und Schreibstifte stehen [zwei Rezepte](../../../docs/Beschriftung.md) bereit. Verwende `set.dossier@1` mit `inscription` und `set.pencil@1` mit `close_detail`. Die Schrift gehört zur Geometrie. Lege verschiedene Aufschriften an verschiedenen Objekten fest. Prüfe die Buchstaben im Gegenlicht und in einer nahen Ansicht.
+
 ## Eigenes Modell für einen Film
 
 Ein unbekannter Gegenstand kann als starre Projektdatei hinzukommen. Prüfe Katalog, verfügbare Baugruppen und Maße. Sind die passenden Formen neu, zeichne sie außerhalb des Studio-Pakets mit `meridian.geo` und `meridian.generators.hardware`. `tools/make_oiler.py` zeigt eine geschlossene Dose mit Schrift und zwei Ankern. Verwende den Studio-Interpreter und lege das Autorenmodul in deinem Projekt ab. Übergib `forge.make` die Baufunktion, einen festen Seed und die Anker in lokalen Metern und Grad. Halte den Quelltext neben dem Projekt. Nur dessen Datenausgabe geht an den Renderer.

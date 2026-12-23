@@ -8,6 +8,7 @@ from .artdirection import Guide, close_view, describe, mooring, seen
 from .briefing import source_file
 from .catalog import recipe
 from .generators.landscape import channel
+from .inscriptions import direction
 from .io import PACKAGE, checksum, dumps, read, write, write_json, write_yaml
 from .palette import import_studies, palette
 from .prop_library import bind_props
@@ -118,6 +119,12 @@ def subject(a, beat, text):
     for prop in (k for k in order if k in a.props):
         if all(o in (prop, a.audit[prop]["support"]) for o in order):
             return prop
+    if (
+        "dossier" in order
+        and close_view(text)
+        and seen(text, "aufdruck* aufschrift* schriftzug* etikett* beschriftung* label* inscription*")
+    ):
+        return "dossier"
     if a.setting == "shore" and order:
         if close_view(text):
             framing = [k for k in order if k not in ("lake", "ridge")]
@@ -395,6 +402,29 @@ def frame(a, beat, text, i):
         lens.update(target=f"{who}:top", pitch=21, radius=0.58 if close else 0.952, arc=56)
     elif key == "pump" and seen(text, "druck* manometer* gauge* dial*"):
         lens.update(target=f"{who}:dial", radius=0.124, pitch=6, yaw=8, arc=29, pitch_arc=5)
+    elif a.items[key]["asset"] == "set.dossier@1":
+        lens.update(pitch=38, yaw=12, arc=26, pitch_arc=5)
+        if close:
+            lens.update(
+                target=f"{who}:label",
+                radius=0.076,
+                fill=0.73,
+                yaw=-4,
+                pitch=47,
+                arc=14,
+                sweep=9,
+                travel=0.22,
+                fov=31,
+                iris_mm=1.9,
+            )
+            if a.specs[key].inscription and (
+                not override or not override.target or override.target == f"{who}:label"
+            ):
+                lens["must_see"] = [f"{who}:{edge}" for edge in ("label", "label_left", "label_right")]
+    elif a.items[key]["asset"] == "set.pencil@1":
+        lens.update(pitch=36, yaw=32, arc=30, pitch_arc=7, iris_mm=2.2, fov=28 if close else 36)
+        if close and seen(text, "spitze* bleistiftspitze* point tip"):
+            lens.update(target=f"{who}:tip", radius=0.032, pitch=29, yaw=62, sweep=7, travel=0.25, fov=13)
     elif key in ("ledger", "crock", "mug", "jar", "pot", "tools", "tap", "lamp", "oil", "bottle", "paper"):
         lens.update(pitch=27, yaw=166 if "house" in a.rooms else 17, arc=38, pitch_arc=11)
         if key == "crock" and "house" in a.rooms:
@@ -420,7 +450,7 @@ def storyboard(a):
     seen_refs = {s for entry in a.items.values() for s in entry["refs"]}
     unused = [im.id for im in a.doc.studies if im.id not in seen_refs]
     for i, (beat, shot) in enumerate(zip(a.analysis["beats"], a.doc.shots, strict=True)):
-        setup = frame(a, beat, shot.text, i)
+        setup = frame(a, beat, direction(shot.text), i)
         ids = {setup["target"].partition(":")[0], *beat["words"]}
         for name in [*ids, *(v.partition(":")[0] for v in setup.get("must_see", []))]:
             group, _, index = name.rpartition("-")
@@ -611,13 +641,19 @@ def design(
                     plan=out / "shoot" / "Plan.html",
                     **report["stage"],
                 )
+                from .print_check import inspect
+
+                checks, view = inspect(root, work, report)
+                if checks:
+                    result["print_checks"] = report["print_checks"] = checks
+                    result["review"] = report["analysis"]["review"]
                 for key in ("cameras_from_sha256", "locked_mounts"):
                     if key in trial:
                         result[key] = report[key] = trial[key]
                 if preview_height:
                     from .studyview import previews
 
-                    report["views"] = previews(root, work, preview_height)
+                    report["views"] = previews(root, work, preview_height, view=view)
                     report["skipped_views"] = len(doc.shots) - len(report["views"])
             else:
                 report["failure"] = trial

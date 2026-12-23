@@ -262,9 +262,9 @@ class View:
         return im.resize((w // scale, h // scale), Image.Resampling.LANCZOS) if scale > 1 else im
 
 
-def previews(root, cache, height, limit=20):
-    p = Project(root / "shoot/sets/set", cache)
-    scene = View(p)
+def previews(root, cache, height, limit=20, *, view=None):
+    scene = view or View(Project(root / "shoot/sets/set", cache))
+    p = scene.p
     folder = root / "views"
     folder.mkdir()
     captured = []

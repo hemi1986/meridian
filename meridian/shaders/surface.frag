@@ -438,7 +438,7 @@ void main(){
     float water=0.;
     float clearLayer=0.;
 #ifdef INSERTS
-    if(kind>=JOINERY&&kind<=BOOKCLOTH){
+    if(kind>=JOINERY&&kind<=SHAVED_WOOD){
         insertFinish(a,N,rough,metal,microN,patina,cavity,clearLayer,water);
     }else
 #endif

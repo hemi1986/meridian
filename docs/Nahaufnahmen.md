@@ -15,6 +15,10 @@ Eine Einstellung zeigt das ganze Zimmer, die nächste streift den Rand einer Tas
 
 Die [zweite Fassung](Anordnung.md) kommt mit dem Storyboard aus. Sie enthält eine räumliche Anweisung für Lampe, Buch und Tasse. Die Kameras und Positionen der Fassung mit Regie bleiben bei einem Wechsel der Eingabe eigenständige Varianten.
 
+## Aufschrift und Stiftspitze
+
+Im [Nachtarchiv](Beschriftung.md) enthält das Storyboard die exakte Aufschrift einer Aktenmappe. Die Kamera kann das Etikett über mehrere Einstellungen verfolgen und anschließend die Bleistiftspitze zeigen. `print_checks` enthält die projizierte Versalhöhe, die Verdeckung und die optische Unschärfe in beiden Formaten.
+
 ## Auftrag und Referenzen
 
 1. Schreibe für einen wichtigen Gegenstand eine eigene Zeile im Storyboard. Zum Beispiel „Nahaufnahme der Tasse mit kaltem Kaffee“ oder „Close-up of a cup of tea“. Ein bloßes „Kaffeetasse“ legt den Inhalt nicht fest. Nutze bei mehreren Motiven `shots.shot-003.target` als eindeutiges Kameraziel. Ein Anker wie `mug:rim` bezeichnet das Objekt vor dem Doppelpunkt. Der Anker selbst muss in der Szene existieren.

@@ -2,6 +2,7 @@
 // even after static batching, instancing or a rigid transformation.
 const int JOINERY=214, GLAZE=215, BISCUIT=216, DRINK=217;
 const int LEAVES_EDGE=218, BOOKCLOTH=219;
+const int FIBRE_PAPER=220, PENCIL_PAINT=221, SHAVED_WOOD=222;
 
 // A mark narrower than the footprint fades to its fractional coverage.
 float fineLine(float dist, float radius, float footprint){
@@ -275,6 +276,77 @@ void insertFinish(inout vec3 base,inout vec3 normal,inout float rough,inout floa
         clearLayer*=1.-.91*broken;
         height-=.00018*broken*(.6+.4*pore)+.000053*edgeDirt;
         slope+=broken*.224*dust.slope;
+    }else if(kind==FIBRE_PAPER){
+        float age=sat(uv.y);
+        float slip=step(.5,uv.x);
+        vec2 st=x.xz;
+        vec2 card=mix(st,st-vec2(.009,-.048),slip);
+        vec2 toEdge=mix(vec2(.114,.158),vec2(.081,.0295),slip)-abs(card);
+        float rim=min(toEdge.x,toEdge.y);
+        vec4 sheet=texture(randomMap,st*.761+vec2(.237,.317));
+        vec4 spot=texture(randomMap,st*3.79+.571);
+        vec4 fibre=texture(randomMap,st*vec2(4.29,17.114)+.367);
+        Stock pulp=stockAt(x*19.81,w);
+        float dirt=.59*sheet.r+.32*spot.a+.17*fibre.x;
+        float contact=exp(-196.*max(0.,rim+.0033*(dirt-.5)));
+        float fray=fineLine(rim-.00014,.00038,px)*(.33+.67*spot.x);
+        float fox=smoothstep(.625,.896,.46*sheet.a+.38*spot.x+.22*pulp.corrosion+.15*contact);
+        float rust=length((st-vec2(.066,-.15))*vec2(1.,.51));
+        float wire=fineLine(abs(st.x-.066)-.0047,.00048,px);
+        float oxide=(1.-step(.25,uv.x))*(1.-smoothstep(.004,.012,rust))*(.32+.69*wire);
+        // Water migrates inwards from an edge. Dark solids remain along
+        // the drying front, with a much paler band on the affected side.
+        float level=length((st-vec2(.111,-.164))*vec2(.88,1.34));
+        float edge=level-.061+.014*(sheet.a-.5)+.0041*(spot.x-.5)+.00092*(fibre.r-.5);
+        float tide=fineLine(edge,.00064,px)+.48*fineLine(edge+.0045,.00041,px);
+        float soaked=1.-smoothstep(-.0038,.001,edge);
+        float line=dot(vec2(.799,.602),st)+.017+.0011*(sheet.r-.5);
+        float fold=fineLine(line,.00036,px)*smoothstep(.074,.131,st.y);
+        float score=fineLine(st.x+.0861,.00085,px);
+        float scuffed=sat(age*(fray+.53*fold+.68*score));
+        float soil=age*sat(.28*contact+.72*oxide+.52*fox+.38*soaked+.55*tide);
+        base*=1.-vec3(.409,.623,.761)*soil;
+        base=mix(base,vec3(.679,.502,.297),scuffed*.67);
+        patina=.135*(fibre.x-.5)+.213*(spot.a-.5)+.179*(sheet.r-.5);
+        patina+=age*(.343*(sheet.a-.5)+.381*(spot.x-.5)-.238*fox-.095*fold);
+        rough=.769+.116*(fibre.a-.5)+.095*soil-.129*slip-.18*age*score;
+        height=.000022*(fibre.r-.5)+.000038*(spot.a-.5)-.000052*scuffed-.000019*soil;
+        slope=pulp.slope*(.049+.051*scuffed);
+    }else if(kind==PENCIL_PAINT||kind==SHAVED_WOOD){
+        vec2 end=x.xy-vec2(0.,.0036);
+        float age=sat(uv.y);
+        float radius=length(end);
+        vec2 stock=vec2(end.x+.41*end.y,x.z);
+        vec4 grain=texture(randomMap,stock*vec2(29.33,.967)+.269);
+        vec4 tooth=texture(randomMap,stock*vec2(44.147,6.11)+.373);
+        vec4 lap=texture(randomMap,stock*vec2(17.79,1.74)+.154);
+        if(kind==SHAVED_WOOD){
+            // The plane of the glue seam passes through the graphite.
+            float seat=fineLine(end.x,.000082,px);
+            float fibre=abs(fract((end.x+.000043*grain.w)*1294.)-.5)*.000773;
+            float furrow=fineLine(fibre,.000071,px)*smoothstep(.21,.76,grain.r);
+            float graphite=smoothstep(.0798,.08248,x.z+.0011*(lap.a-.5));
+            float torn=smoothstep(.63,.91,.68*tooth.r+.39*grain.w);
+            base*=1.-.39*graphite-.355*seat-.389*furrow-.17*torn;
+            patina=.61*(grain.x-.5)+.379*(tooth.a-.5)+.34*(lap.r-.5);
+            rough=.814+.091*grain.r-.21*graphite;
+            height=.000041*(tooth.a-.5)-.000047*furrow-.000036*torn;
+            slope=vec3(tooth.yz-.5,.0)*.112;
+        }else{
+            float outside=smoothstep(.00382,.00417,radius);
+            float grip=1.-smoothstep(.003,.027,abs(x.z-.045));
+            float cut=.0685+(.0041569-uv.x)*3.6-x.z;
+            float lip=1.-smoothstep(.0,.00169,cut);
+            float dent=smoothstep(.643,.831,.61*lap.r+.31*tooth.a+.30*outside+.2*lip);
+            float loss=age*sat(1.46*dent+.51*lip+.12*outside);
+            base=mix(base,vec3(.719,.441,.197),loss);
+            base*=1.-age*grip*(.061+.293*lap.x)-loss*.176;
+            patina=.188*(grain.r-.5)+(.169+.38*loss)*(tooth.a-.5);
+            rough=.379+.187*age*grip+.194*lap.x+.316*loss;
+            height=-.000071*loss+.000018*(grain.a-.5);
+            slope=vec3(tooth.yz-.5,.0)*(.018+.097*loss);
+            clearLayer=.43*(1.-loss);
+        }
     }else if(kind==LEAVES_EDGE){
         vec2 page=vec2(x.x+.621*x.z,x.y);
         vec4 mote=texture(randomMap,page*vec2(3.13,18.3)+.36);

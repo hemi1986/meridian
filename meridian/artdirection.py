@@ -14,6 +14,7 @@ from typing import Annotated, Literal, get_args
 
 from pydantic import Field, model_validator
 
+from .inscriptions import FOLDERS, read_marks
 from .layout import Pair, Relative, Zone, depths
 from .prop_library import PropEntry
 from .spec import Anchor, Color, Name, Point, Record, Weather
@@ -179,6 +180,13 @@ STOCK = {
     ),
     "crate": Stock(
         "kiste* holzkiste* obstkiste* crate* box boxes", "set.crate@1", ("color:wood", "bands:metal")
+    ),
+    "dossier": Stock(FOLDERS, "set.dossier@1", ("paper", "cloth:frame"), "table"),
+    "pencil": Stock(
+        "bleistift bleistiftspitze bleistiftspitzen bleistifts bleistifte bleistiften bleistiftes pencil pencils",
+        "set.pencil@1",
+        (),
+        "table",
     ),
     "ledger": Stock(
         "buch buches buecher* band baende* notizbuch* kladde* hauptbuch* kassenbuch* einband* book books ledger* journal* notebook*",
@@ -773,7 +781,7 @@ def location(text, explicit, hits):
         return "workshop"
     if "houseglass" in hits:
         return "glasshouse"
-    if "ledger" in hits and "drawers" in hits:
+    if hits.keys() & {"ledger", "dossier"} and "drawers" in hits:
         return "archive"
     if scores["interior"] or hits:
         return "interior"
@@ -946,7 +954,17 @@ def insert_targets(guide, shot, text, signals, omitted, suppress):
             continue
         opt = guide.objects.get(key, Request())
         kind = opt.kind or key
-        if opt.asset or kind not in {"crock", "pot", "jar", "bottle", "mug", "ledger", "table"}:
+        if opt.asset or kind not in {
+            "crock",
+            "pot",
+            "jar",
+            "bottle",
+            "mug",
+            "ledger",
+            "dossier",
+            "pencil",
+            "table",
+        }:
             continue
         if opt.params.get("close_detail") is False:
             continue
@@ -997,8 +1015,10 @@ def mooring(text):
 def describe(doc, text, guide):
     # Exclude table header and time column. The parsed, verified beats carry the shot text.
     prose = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("|"))
-    story = "\n".join([prose, *(b.text for b in doc.shots)])
+    review = []
     lookup = prop_words(guide.props)
+    (prose, *directions), marks = read_marks(guide, [prose, *(b.text for b in doc.shots)], lookup, review)
+    story = "\n".join([prose, *directions])
     found, negative, hints = mentions(story, lookup)
     camera_props = prop_targets(guide)
     subjects = {}
@@ -1024,39 +1044,42 @@ def describe(doc, text, guide):
         for key in obs.measured_objects():
             if key in suppress:
                 raise ValueError(f"{key}: measured but suppressed by the storyboard")
-    rows, review = [], []
+    rows = []
     yarn = []
     interior = []
     inserts = {}
     drinks = {}
     room = setting == "valley" and "house" in cues and "house" not in suppress
     for i, b in enumerate(doc.shots, 1):
+        shot_text = directions[i - 1]
         key = f"shot-{i:03}"
-        signals, omitted, _ = mentions(b.text, lookup)
-        for label, kind in insert_targets(guide, key, b.text, signals, omitted, suppress).items():
+        signals, omitted, _ = mentions(shot_text, lookup)
+        for label, kind in insert_targets(guide, key, shot_text, signals, omitted, suppress).items():
             inserts.setdefault(label, []).append(key)
-            if kind == "mug" and (drink := drink_cue(b.text)):
+            if kind == "mug" and (drink := drink_cue(shot_text)):
                 drinks.setdefault(label, {})[key] = drink
-        if room and japanese_room(b.text):
+        if room and japanese_room(shot_text):
             interior.append(key)
         if setting == "shore":
             shore_words(signals, {})
             shore_words(omitted, {})
-            if "pier" in found and "pier" not in suppress and mooring(b.text):
+            if "pier" in found and "pier" not in suppress and mooring(shot_text):
                 aim = guide.shots.get(key)
-                if close_view(b.text) and (not aim or not aim.target or aim.target in ("pier", "pier:tie")):
+                if close_view(shot_text) and (
+                    not aim or not aim.target or aim.target in ("pier", "pier:tie")
+                ):
                     yarn.append(key)
                 if not signals:
                     signals["pier"] = "hitch"
         if not signals and key not in guide.shots:
             review.append(dict(shot=key, issue="no_subject_word", text=b.text))
-        if seen(b.text, "figur* mensch* person* woman man frau mann kind character*"):
+        if seen(shot_text, "figur* mensch* person* woman man frau mann kind character*"):
             if any(
                 not n and matches(t, "figur* mensch* person* woman man frau mann kind character*")
-                for _, t, n in clauses(b.text)
+                for _, t, n in clauses(shot_text)
             ):
                 review.append(dict(shot=key, issue="performance_requires_asset", text=b.text))
-        if seen(b.text, "tropfen* droplet* trifft* loest bewegt* zerbricht* faehrt* opens* oeffnet*"):
+        if seen(shot_text, "tropfen* droplet* trifft* loest bewegt* zerbricht* faehrt* opens* oeffnet*"):
             review.append(dict(shot=key, issue="confirm_action", text=b.text))
         rows.append(dict(shot=key, words=signals, absent=list(omitted)))
     from .prop_cues import collect
@@ -1074,6 +1097,7 @@ def describe(doc, text, guide):
         setting=setting,
         **({"close_detail_shots": inserts} if inserts else {}),
         **({"drinks": beverages} if beverages else {}),
+        **({"inscriptions": marks} if marks else {}),
         **({"placement_cues": cues} if cues else {}),
         **({"pier_hitch": True} if setting == "shore" and "pier" in found and mooring(story) else {}),
         **({"fibre_detail_shots": yarn} if yarn else {}),

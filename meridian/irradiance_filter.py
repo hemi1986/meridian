@@ -33,7 +33,7 @@ def graph(mesh, light):
     """Only edges inside one material on one continuous triangle surface."""
     v = mesh.v
     slot = v[:, 11]
-    keep = (slot >= ft.JOINERY) & (slot <= ft.BOOKCLOTH)
+    keep = (slot >= ft.JOINERY) & (slot <= ft.LAST_INSERT)
     if not keep.any():
         return None
     f = mesh.f[keep[mesh.f[:, 0]]]

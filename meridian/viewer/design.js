@@ -6,6 +6,13 @@ const slots={wood:"Holz",plaster:"Putz",paper:"Papier",roof:"Dach",moss:"Moos",l
 const methods={region:"Ausschnitt",nearest:"Farbannäherung",guide:"Regievorgabe",default:"Grundton"};
 const modes={orbit:"Bogen",hold:"Stativ",approach:"Annäherung",depart:"Rückfahrt",cross:"Querfahrt",crane:"Hub"};
 const issues={prop_lighting:"Treffer der Lichtachse prüfen.",prop_neighbour:"Abstand und Anordnung prüfen.",conflicting_placement:"Widersprüchliche Positionen im Storyboard.",cyclic_placement:"Widersprüchliche Reihenfolge der Gegenstände.",layout:"Standfläche prüfen.",measurement:"Maß prüfen.",lightning:"Blitzkanal prüfen.",no_subject_word:"Kein bekanntes Motiv erkannt. Ziel kontrollieren.",confirm_action:"Ablauf und Zeitpunkt der Bewegung prüfen.",performance_requires_asset:"Für eine Figur wird eine eigene Aufnahme oder ein Modell benötigt.",outside_setting:"Das Motiv passt nicht zum gewählten Ort.",unsupported_count:"Menge außerhalb des unterstützten Bereichs.",implicit_fallback:"Vorgeschlagenes Ziel prüfen."};
+Object.assign(issues,{
+    unsupported_inscription:"Die Aufschrift passt nicht in den verfügbaren Zeichensatz oder auf das Etikett.",
+    conflicting_inscriptions:"Verschiedene Aufschriften für dieselbe Mappe. Bitte eine Fassung angeben.",
+    inscription_overridden:"Die Regie hat eine andere Aufschrift gewählt.",
+    no_print_surface:"Für dieses Objekt ist keine Druckfläche eingerichtet.",
+    print_visibility:"Bildrand, Sicht und Fokus der Aufschrift prüfen."
+});
 const reasons={unavailable:"Gemeinsame Ablage fehlt",different_supports:"Unterschiedliche Ablagen",multiple_items:"Mehrere Exemplare",ambiguous_lamp:"Mehrere Lampen",unlit:"Lampe ausgeschaltet",outside_beam_axis:"Lichtachse neben dem Ziel",missed_surface:"Lichtachse trifft die Hülle, verfehlt aber das Modell",above_light:"Motiv ragt bis zur Lichtquelle oder darüber",aim_not_down:"Lichtachse zeigt nicht auf die Ablage",no_light:"Kein direkter Beitrag",obstructed:"Direktes Licht überwiegend verdeckt",unchecked_motion:"Prüfe die bewegte Szene im Filmbild",off_target:"Wunschposition belegt oder außerhalb der Ablage"};
 const sourceLabels={lit_by:"Lichtquelle",beside:"Nachbar",storyboard:"Storyboard",context:"Ausstattung",guide:"Regie",setting:"Ort",observation:"Bildstudie",support:"Unterbau",camera:"Kameraziel"};
 function add(tag, box, text, cls){
@@ -87,6 +94,19 @@ function show(index){
         if(value==null)continue;
         add("dt",$("detail"),k);
         add("dd",$("detail"),value);
+    }
+    const mark=plan.print_checks?.[s.id];
+    if(mark){
+        add("dt",$("detail"),"Aufschrift");
+        add("dd",$("detail"),mark.inscription);
+        for(const [key,label] of [["landscape","Querformat"],["portrait","Hochformat"]]){
+            const a=mark[key], flags=Object.keys(a.first_failures);
+            const names={small_print:"Schrift klein",cropped:"Bildrand",occluded:"verdeckt",defocus:"Unschärfe",orientation:"Ausrichtung"};
+            const first=flags.length?" · "+flags.map(f=>names[f]+" ab Bild "+a.first_failures[f]).join(", "):"";
+            const size=a.size_px.join(" × ")+", "+a.frames+" Bilder";
+            add("dt",$("detail"),label);
+            add("dd",$("detail"),size+" · min. "+fmt(a.cap_px,1)+" px Versalhöhe · "+fmt(a.obscured*100,1)+" % verdeckt"+first);
+        }
     }
     $("prev").disabled=current===0;
     $("next").disabled=current===shots.length-1;
@@ -293,7 +313,7 @@ function supportPlans(){
     const plot=$("bird"),info=$("comparison");
     $("surface").hidden=$("surfaceLink").hidden=false;
     const green="#abd5bd",amber="#f1be87",line="#4a6155";
-    const labels=new Map(Object.entries({table:"Tisch",mug:"Tasse",lamp:"Lampe",ledger:"Buch",crock:"Schale",jar:"Gefäß",pot:"Topf",bottle:"Flasche",drawers:"Schubladenschrank",oil:"Ölkanne",tools:"Werkzeug",paper:"Zeitung"}));
+    const labels=new Map(Object.entries({table:"Tisch",mug:"Tasse",lamp:"Lampe",ledger:"Buch",dossier:"Akte",pencil:"Bleistift",crock:"Schale",jar:"Gefäß",pot:"Topf",bottle:"Flasche",drawers:"Schubladenschrank",oil:"Ölkanne",tools:"Werkzeug",paper:"Zeitung"}));
     function tag(key){
         if(key==="ledger"&&plan.objects[key]?.params?.count!==1)return "Bücher";
         return labels.get(key)||key;

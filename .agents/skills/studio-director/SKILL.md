@@ -47,6 +47,8 @@ Für ein neu zu bauendes Set oder mehrere Folgen verwende `studio-stage` und `do
 .\studio.cmd preview .work\mein-film --profile draft --out .work\probe.jpg --json
 ```
 
+Soll die Kamera etwas auf einer Akte lesen, übernimm den genauen Wortlaut aus der Vorlage. Schreibe etwa „Eine Aktenmappe mit dem Aufdruck »Schlüssel 17«“ und benenne die Mappe auch im Detailbild. Sieh in [Beschriftung](../../../docs/Beschriftung.md) nach, welche Zeichen unterstützt werden. Bei mehreren Akten vergib verschiedene IDs. Prüfe `analysis.review`, die ausgeführten Texte in `objects` und die Messwerte in `print_checks`.
+
 ## Abschluss
 
 Liefere den tatsächlichen Film, die Einzelclips, die Prüfberichte, das bearbeitbare Projekt und den reproduzierbaren Befehl. Nenne fehlende Fähigkeiten, Annahmen und ersetzte Motive. Ein erfolgreicher Prozess prüft die technische Form. Die Entscheidung über Bildwirkung und inhaltliche Übereinstimmung bleibt beim Agenten.

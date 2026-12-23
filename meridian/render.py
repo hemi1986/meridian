@@ -333,7 +333,7 @@ class Renderer:
         # A portable prop can contain the very same surface as the built-in generator.
         project.compile()
         inserts = any(
-            np.any((m.v[:, 11] >= finishes.JOINERY) & (m.v[:, 11] <= finishes.BOOKCLOTH))
+            np.any((m.v[:, 11] >= finishes.JOINERY) & (m.v[:, 11] <= finishes.LAST_INSERT))
             for m in project.meshes.values()
         )
         self.waves = project.wave_chop is not None

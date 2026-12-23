@@ -8,6 +8,7 @@ light on to satisfy a sentence.
 import re
 
 from .artdirection import STOCK, Request, matches, phrases, stock_words
+from .inscriptions import direction
 
 _RELATOR = {"unter", "under", "underneath", "beneath"}
 _VERBS = set("liegt liegen steht stehen ruht ruhten lag stand rests sits lies is".split())
@@ -160,7 +161,10 @@ def collect(guide, doc, prose, lookup, review):
     cues = {}
     skipped = set()
     if guide.auto_relations:
-        rows = [("brief", prose), *((f"shot-{i:03}", b.text) for i, b in enumerate(doc.shots, 1))]
+        rows = [
+            ("brief", direction(prose)),
+            *((f"shot-{i:03}", direction(b.text)) for i, b in enumerate(doc.shots, 1)),
+        ]
         for shot, text in rows:
             for clause in fragments(text, lookup):
                 found = [(name, "lit_by", "lamp", None) for name in local(clause)]

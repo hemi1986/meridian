@@ -43,6 +43,8 @@ Die [Formteile und Oberflächen](../../../docs/Formteile.md) lassen sich mit `de
 
 Vergleiche danach im neuen `stage.json` pro Ort `detail.parts`, `detail.translation_m`, `placements`, `surfaces` und die Schwenkbereiche. Prüfe bei sichtbaren Änderungen `parts.<id>.stock` und `result` auf lokale Überstände und tatsächlich belegbare `finish_slots`. Im `Plan.html` lassen sich die Maße unter **Formteile und Materialien** vergleichen und die Teile im Grundriss markieren. Bei `null` als Verschiebung steht der Grund unter `source_layout_error`. Die Ausgangsanordnung war nicht lösbar. Bei einem Vergleichsdreh prüfe zusätzlich Kamera, Schärfe, Handlungszeiten, Kreispegel und die Übergabe an den nächsten Dreh. Stimmen die Blickwinkel nicht überein, lege die geprüften Kameras explizit fest. Für einen Anschluss muss die Vergleichsvariante ihr eigenes `--match` bekommen.
 
+Verwende für eine einzelne beschriftete Akte die [Formulierungen zum Aufdruck](../../../docs/Beschriftung.md) und für mehrere die Regievorgabe mit eigenen IDs. Kopiere eine wichtige Aufschrift wortgetreu. Bei `conflicting_inscriptions` oder `unsupported_inscription` bleibt ein automatisch gesetztes Feld frei. Prüfe die Szenenquelle und zeige den Konflikt vor der Filmfreigabe an.
+
 ## Prüfen und übergeben
 
 Für eine [Gruppe auf derselben Ablage](../../../docs/Anordnung.md) prüfe in `stage.json` unter `sets.<ID>.surfaces.<Ablage>.items` die tatsächlichen Positionen. Kontrolliere `light.axis_hit.target`, `light.probe` und `neighbour.matched`. Erhalte Bildmessungen und feste Punkte. Gib bei `unavailable_light` die Ursache und bei einem bewegten Set die fehlende Filmprobe an.

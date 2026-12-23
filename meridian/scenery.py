@@ -12,6 +12,7 @@ import re
 from .artdirection import MOORING, STOCK, WATERGATE, Request, Stock, clauses, matches, plain, prop_targets
 from .catalog import recipe
 from .generators import landscape, rural
+from .inscriptions import direction
 from .io import digest
 from .photo_layout import Placements
 from .spec import Object
@@ -57,6 +58,8 @@ ZONES = dict(
     suitcase="right",
     lamp="back-left",
     tap="back",
+    dossier="center",
+    pencil="front-right",
     ledger="right",
     crock="center",
     mug="front-right",
@@ -147,6 +150,8 @@ def mentioned_modifiers(kind, notes):
                 "rostig* rostend* angeschlagen* zerlesen* abgeplatz* verwittert* rusty* chipped* broken",
             ):
                 features["wear"] = 0.94
+            if kind in ("dossier", "pencil") and matches(word, "abgewetzt* scuffed threadbare worn"):
+                features["wear"] = 0.82
             if matches(word, "makellos* unbenutzt* neu neue neuer neuen neues new clean pristine"):
                 features["wear"] = 0.018
             for key, pair in COLORS.items():
@@ -251,6 +256,15 @@ def choose(analysis, guide):
     for level in levels[:count]:
         for k in level:
             suggest(k, "context")
+    if setting == "archive":
+        if guide.density == "rich" and items.get("ledger") == "context":
+            suggest("dossier", "context")
+        if "dossier" in items:
+            for k in ("ledger", "paper"):
+                if items.get(k) == "context":
+                    del items[k]
+            if guide.density == "rich":
+                suggest("pencil", "context")
     for k in list(items):
         opt = guide.objects.get(k, Request())
         item = STOCK.get(opt.kind or k)
@@ -472,7 +486,7 @@ class Arrangement:
                 params["wear"] = 0.82
         if hints.get("low") and kind == "table":
             params["height"] = 0.37 if self.setting == "valley" else 0.57
-        color_field = next(iter(channels), "color")
+        color_field = "color" if stock.asset == "set.dossier@1" else next(iter(channels), "color")
         if "color" in hints and color_field in fields:
             params[color_field] = hints["color"]
         if opt.color:
@@ -487,6 +501,8 @@ class Arrangement:
                 raise ValueError(f"{key}.{name}: expected a metric float parameter on {stock.asset}")
             params[name] = value
         label = source or key
+        if stock.asset == "set.dossier@1" and label in self.analysis.get("inscriptions", {}):
+            params["inscription"] = self.analysis["inscriptions"][label]
         inserts = self.analysis.get("close_detail_shots", {})
         if label in inserts and "close_detail" in fields:
             surface = opt.params.get("surface", params.get("surface", "hardwood"))
@@ -974,6 +990,8 @@ class Arrangement:
                 zone = {
                     "lamp": "back-left",
                     "mug": "front-right",
+                    "dossier": "center",
+                    "pencil": "front-right",
                     "ledger": "right",
                     "jar": "back-right",
                     "oil": "back-right",
@@ -1022,10 +1040,11 @@ class Arrangement:
         wind = self.condition["wind"]
         strikes = []
         for b in self.doc.shots:
-            cues = [word for _, word, negated in clauses(b.text) if not negated]
+            text = direction(b.text)
+            cues = [word for _, word, negated in clauses(text) if not negated]
             if not any(matches(k, "blitz blitze blitzt lightning gabelblitz* blitzschlag*") for k in cues):
                 continue
-            line = plain(b.text)
+            line = plain(text)
             a, end = [f / self.doc.fps for f in b.frames]
             timestamp = re.search(r"\b(?:sekunde|second)\s+([0-9]+(?:[.,][0-9]+)?)\b", line)
             if not timestamp:

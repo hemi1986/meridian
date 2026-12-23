@@ -69,7 +69,12 @@ START = FIRST + MAX_MATERIALS
     DRINK,
     LEAVES_EDGE,
     BOOKCLOTH,
-) = range(START, START + 60)
+    FIBRE_PAPER,
+    PENCIL_PAINT,
+    SHAVED_WOOD,
+) = range(START, START + 63)
+
+LAST_INSERT = SHAVED_WOOD
 
 DIFFUSE = (
     0.74,
@@ -132,6 +137,9 @@ DIFFUSE = (
     0.44,  # opaque return from a liquid, before tint
     0.81,  # trimmed sheets
     0.69,  # book binding
+    0.82,  # pressed paper
+    0.63,  # lacquer on a wood-cased pencil
+    0.77,  # freshly cut wood
 )
 
 SURFACES = {

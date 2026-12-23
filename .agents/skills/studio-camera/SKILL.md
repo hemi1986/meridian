@@ -38,6 +38,8 @@ Gib unter `auto` einen existierenden Zielanker, einen einschließenden Radius in
 
 Bei `auto` berechnet der Compiler eine eigene Hochformatlinse. Überschreibe sie bei Bedarf mit einem separaten `portrait`-Move. Ein rotierender Anker dreht die Kamera mit. Nutze für einen festen Blick auf eine rotierende Spule den unbewegten Anschluss der Maschine.
 
+Für den [Aufdruck einer Akte](../../../docs/Beschriftung.md) verwende `dossier:label` und kontrolliere auch `label_left` und `label_right`. Eine Nahaufnahme bei `design` schützt diese Punkte automatisch. Prüfe `print_checks` im Quer- und Hochformat. Sichte mindestens Anfang, Mitte und Ende der Einstellung auf Kontrast und Bewegungsunschärfe. Die Spitze eines Bleistifts erreichst du über `pencil:tip`.
+
 ## Vergleich nach einer Änderung am Set
 
 Bei gleicher Fahrt und geändertem Material oder Modell verwende `design` oder `stage` mit `--cameras-from` und dem vorherigen `stage.json`. Behalte Bildrate, Ziele und Zeitplan bei. Für Berichte aus Meridian 0.6.0 muss der frühere Ordner `sets` neben dem Bericht liegen.
