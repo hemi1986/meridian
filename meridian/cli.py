@@ -324,6 +324,13 @@ def parser():
                 metavar="PERCENT",
                 help="target 1–100 percent duty for GPU work, including GI baking. 100 disables pacing.",
             )
+        if k in ("frame", "run", "produce", "render", "resume", "preview", "anchors"):
+            c.add_argument(
+                "--checkpoint-samples",
+                type=int,
+                metavar="N",
+                help="Save the linear sum every N samples for interrupted frames (1 to 255)",
+            )
         if k == "produce":
             c.add_argument(
                 "--plan-only",
@@ -596,13 +603,17 @@ def visual(p, a):
         ext = out.suffix.lower()
         if ext not in (".png", ".exr"):
             raise ValueError("frame output must end in .png or .exr")
+        from .exposure import Receipt
+
         with Renderer(p, opts) as engine:
-            pic = engine.frame(a.frame, linear=ext == ".exr")
+            receipt = Receipt()
+            pic = engine.frame(a.frame, linear=ext == ".exr", receipt=receipt)
             if ext == ".exr":
                 linear_exr(out, pic)
             else:
                 with publish(out) as tmp:
                     pic.save(tmp)
+            receipt.finish()
         result = dict(file=out, size=opts.size, frame=a.frame, linear=ext == ".exr")
         if opts.instances:
             result["instances"] = engine.instance_report
@@ -1019,13 +1030,20 @@ def main(argv=None):
     pretty = "--json" not in argv
     try:
         from .device import render_device
+        from .exposure import sampling
         from .pacing import limit_gpu
 
         options = parser().parse_args([a for a in argv if a != "--json"])
         if options.llvmpipe and options.command == "doctor" and options.cpu:
             raise ValueError("doctor --cpu skips OpenGL. To test Mesa, run --llvmpipe doctor")
-        with render_device(options.llvmpipe), limit_gpu(getattr(options, "gpu_duty", 100)):
+        with (
+            render_device(options.llvmpipe),
+            limit_gpu(getattr(options, "gpu_duty", 100)),
+            sampling(getattr(options, "checkpoint_samples", None)) as progress,
+        ):
             response = execute(options)
+        if progress is not None:
+            response = dict(response, sample_cache=progress.report())
         result = {"ok": True, **response}
         print(dumps(result, pretty))
         return 0 if result["ok"] else 3

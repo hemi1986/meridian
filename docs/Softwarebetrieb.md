@@ -50,3 +50,5 @@ Gib `--llvmpipe` auch bei `status`, `review` und `resume` an, wenn du den Softwa
 Plane Speicher für den Hauptspeicher und die einzelnen OpenGL-Puffer ein. Ein kleineres Bild senkt den Bedarf für die Pixel. Die Geometrie und ihre Beschleunigungsstruktur bleiben gleich groß. Prüfe `ssbo_max`, bevor du ein großes Set auf einer Software-Implementierung renderst. Beginne mit einem Ausschnitt oder einem kleinen Testprojekt.
 
 Im Softwarebetrieb schreibt das Studio jede berechnete Filmaufnahme samt Prüfsumme und gegebenenfalls den HDR-Daten vollständig auf die Platte, bevor das nächste Bild beginnt. Nach einem Abbruch übernimmt `resume` alle abgeschlossenen Bilder. Beim Standardbetrieb auf der GPU läuft das Schreiben parallel zum Rendern.
+
+Mit `--checkpoint-samples 4` kann zusätzlich die [Belichtung innerhalb eines Bildes](Renderer.md#unterbrochene-belichtung) fortgesetzt werden. Der Schalter muss bei beiden Aufrufen gesetzt sein. Für lang laufende Proben lässt sich das Intervall bis auf eine Probe reduzieren.

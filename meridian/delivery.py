@@ -15,6 +15,7 @@ import imageio_ffmpeg as ff
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from . import exposure
 from .device import backend
 from .io import checksum, digest, log, publish, safe_name, write, write_json
 from .render import Renderer
@@ -193,6 +194,13 @@ def save_frame(path, pic, pq=None):
     return data
 
 
+def _commit(path, pic, pq, receipt):
+    metadata = save_frame(path, pic, pq)
+    if receipt is not None:
+        receipt.finish()
+    return metadata
+
+
 def frame_valid(path, hdr=False):
     try:
         info = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
@@ -260,12 +268,13 @@ class RenderJob:
                     self.receipts[i] = f.result()
 
                 for j, i in enumerate(todo):
-                    pic = renderer.frame(i)
+                    receipt = exposure.Receipt(force) if exposure.active() else None
+                    pic = renderer.frame(i, receipt=receipt) if receipt else renderer.frame(i)
                     pq = renderer.pq_readback() if self.profile.hdr else None
                     if pool is None:
-                        self.receipts[i] = save_frame(self.file(i), pic, pq)
+                        self.receipts[i] = _commit(self.file(i), pic, pq, receipt)
                     else:
-                        q.append((i, pool.submit(save_frame, self.file(i), pic, pq)))
+                        q.append((i, pool.submit(_commit, self.file(i), pic, pq, receipt)))
                         if len(q) >= 4:
                             drain()
                     if pool is None or (j + 1) % 24 == 0 or j + 1 == len(todo):

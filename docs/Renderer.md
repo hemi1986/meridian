@@ -90,6 +90,23 @@ Jeder Punkt sammelt wie bisher 64 Strahlen pro Durchgang in derselben Reihenfolg
 
 Für eine große Lichtkarte können kurzzeitig ungefähr zwei Kopien auf dem Datenträger liegen. Bei abgebrochenen Rechnungen bleiben die gesicherten Teile bis zur Wiederaufnahme im Cache. Der Fortschritt im Fehlerausgabestrom zählt berechnete und wiederverwendete Blöcke. Der Maschinenbericht und der Bildinhalt enthalten keine laufzeitabhängigen Zeitstempel aus der Wiederaufnahme. Die Aufnahme eines einzelnen Filmframes beginnt nach einem Abbruch weiterhin mit der ersten Kameraprobe.
 
+## Unterbrochene Belichtung
+
+Bei einem langsamen Einzelbild kann Meridian die bisherige Belichtung auf die Platte schreiben. Ein Beispiel für eine Szene mit bewegtem Zeiger und HDR-Ausgabe im [Softwarebetrieb](Softwarebetrieb.md) unter Windows folgt hier. Die erste Zeile startet die Aufnahme. Verwende die zweite nach einem Abbruch.
+
+```powershell
+.\studio.cmd --llvmpipe render fixtures/gauge.yaml --frames 3 --height 540 --samples 24 --rays 64 --atlas 1024 --hdr --checkpoint-samples 4 --json
+.\studio.cmd --llvmpipe resume fixtures/gauge.yaml --frames 3 --height 540 --samples 24 --rays 64 --atlas 1024 --hdr --checkpoint-samples 2 --json
+```
+
+`--checkpoint-samples N` speichert jeweils nach N weiteren Proben ab Bildbeginn die lineare RGBA-Summe in voller 32-Bit-Genauigkeit. N darf zwischen 1 und 255 liegen. Nach der letzten Probe wird direkt das fertige Bild geschrieben. Ein Wert von 4 bei 24 Proben führt also zu fünf Zwischenspeicherungen. Ein Speicherintervall ab der Zahl der Proben erzeugt keine neue Zwischensumme. Ohne den Schalter arbeitet die Aufnahme nur mit fertigen Bildern. Die gesonderte Sicherung der Lichtblöcke läuft unabhängig davon.
+
+Wiederhole nach einer Pause denselben Filmauftrag im selben Cache mit aktiviertem Schalter. Du kannst das Intervall ändern. Bildformat, Kamera, Szene, Zeit, Licht, Gerät, Treiber und Qualität müssen zusammenpassen. Meridian prüft den Bildschlüssel, die Gerätekennung, Maße, Probenzahl, Dateigröße, endliche Werte und eine SHA-256-Prüfsumme über Kopf und Puffer. Nach dem Laden setzt die nächste Probe mit ihrer ursprünglichen Nummer und Zeit auf der unveränderten Summe auf. `--force` beginnt die ausgewählten Bilder wieder bei Probe eins.
+
+Die Datei unter `samples/<Schlüssel>/<Bild>.msum` zählt bei `status` weiterhin als fehlendes Bild. Beim Film verschwindet sie nach dem Schreiben von PNG, gegebenenfalls PQ-Daten und gültigem Beleg. Für `frame` ist die fertige Datei maßgeblich. Eine unvollständige oder falsche Summe wird übersprungen. In der JSON-Antwort zeigt `sample_cache` das Intervall `every`, die Anzahl der gespeicherten Stände `saved`, die verworfenen Eingaben `ignored` sowie `restored_frames` und `restored_samples` aus diesem Aufruf.
+
+Der Schalter gilt für `frame`, `run`, `produce`, `render`, `resume`, `preview` und `anchors`. Die gleichzeitigen [Filmkanäle](Filmkanaele.md) haben weitere Puffer und bleiben ausgenommen. Die Sicherung erfordert eine Rückleseoperation und 16 Byte je Pixel zuzüglich 92 Byte pro Datei. Bei 1920 × 1080 sind das rund 31,6 MiB je Stand. Beim atomaren Ersetzen können zwei Stände gleichzeitig Platz belegen. Wähle das Intervall nach der Dauer einer Probe und dem verfügbaren Speicher. Bei kurzen GPU-Bildern ist der Zeitaufwand der Sicherung oft größer als der Gewinn durch eine Wiederaufnahme.
+
 ## Profile
 
 | Profil | Querformat | Bildsamples | Pfade pro Vertex | maximale Kartenbreite für den Planeten |

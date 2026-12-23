@@ -35,6 +35,8 @@ $p = 'projects\orbital'
 
 Verwende nur die gewünschten Ausgaben. Für Hochformat füge `--portrait` hinzu und wähle einen eigenen Ausgabeordner. Die Endgrenze von `--frames` ist exklusiv. `--shots shot-002,shot-003` wählt ganze Einstellungen. Bei Abbruch wiederhole `run` mit identischen Optionen. `resume` verhält sich wie `render`. Beide füllen fehlende Bilder auf. Nur `run` führt den gesamten Prüfablauf aus. `--force` ist für eine bewusst verlangte Neuberechnung.
 
+Dauert eine einzelne Aufnahme länger als die typischen freien Rechenfenster, verwende für diese Reihe `--checkpoint-samples 4` und behalte den Schalter bei der Wiederaufnahme bei. Kontrolliere `sample_cache.restored_samples` und die Zahl der fertigen Bilder getrennt. Bei `passes` sind die zusätzlichen Puffer von dieser Sicherung ausgenommen. [Unterbrochene Belichtung](../../../docs/Renderer.md#unterbrochene-belichtung) beschreibt die Kosten und die Gültigkeit.
+
 Änderungen an einer Kamera betreffen die zugehörige Einstellung im jeweiligen Bildformat. Änderungen an Objekten, Licht, globaler Zeitachse oder Rendercode können viele Einstellungen ungültig machen. Ein anderer `--cache` ändert den Speicherort. Verschiedene Qualitätsstufen oder Formate brauchen getrennte Lieferordner.
 
 Bei einer unterbrochenen Lichtrechnung wiederhole denselben Auftrag mit identischem Cache, Gerät und Strahlenzahl. Das Studio nimmt gültige Blöcke unter `light/.parts` automatisch wieder auf. Prüfe den Fortschritt im Fehlerausgabestrom. Plane kurzzeitig Platz für die Zwischensummen und die vollständige Lichtkarte ein. [Lichtberechnung](../../../docs/Renderer.md#unterbrochene-lichtberechnung) beschreibt die Grenzen.

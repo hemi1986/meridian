@@ -7,7 +7,7 @@ import moderngl as gl
 import numpy as np
 from PIL import Image
 
-from . import __version__
+from . import __version__, exposure
 from .device import backend
 from .generators import finishes
 from .geo import rgb
@@ -65,6 +65,7 @@ class Profile:
             "project.py",
             "motion.py",
             "render.py",
+            "exposure.py",
             "catalog.py",
             "light.py",
             "weather.py",
@@ -337,6 +338,7 @@ class Renderer:
                     c.release()
                 raise
         self.gpu = c.info["GL_RENDERER"]
+        self.exposure_keys = {}
         self.grid = samples(profile.samples)
         self.items = []
         self.passes = {}
@@ -884,7 +886,7 @@ class Renderer:
         uniforms(self.passes["combine"], gain=gain)
         self.vaos["combine"].render(vertices=3)
 
-    def frame(self, frame, linear=False):
+    def frame(self, frame, linear=False, *, receipt=None):
         shot = self.p.rig.shot(frame)
         a, b = self.p.rig.spans[shot]
         width = self.options.shutter / 360 if self.options.samples > 1 else 0.0
@@ -893,13 +895,25 @@ class Renderer:
         self.sum.clear(0, 0, 0, 0)
         if self.signals:
             self.signals.start(frame, a, b, width)
+        partial = exposure.for_frame(self, frame, shot, receipt)
+        first = partial.load(self.ctx, self.accum) if partial else 0
         for i, (jitter, dt, sun, lens) in enumerate(self.grid):
+            if i < first:
+                continue
             time = center + dt * width
             with gpu_work(self.ctx):
                 self.sample(time, shot, jitter, sun, lens, i + 1, exposure=frame)
+                if partial:
+                    partial.update(self.ctx, self.accum, i + 1)
         w, h = self.options.size
         if linear:
-            return np.frombuffer(self.accum.read(), dtype=np.float32).reshape(h, w, 4)[::-1, :, :3].copy()
+            rgb = np.frombuffer(self.accum.read(), dtype=np.float32).reshape(h, w, 4)[::-1, :, :3].copy()
+            if partial:
+                if self.ctx.error != "GL_NO_ERROR":
+                    raise RuntimeError(f"GPU frame {frame} failed during linear readback")
+                if receipt is None:
+                    partial.finish()
+            return rgb
         self.accum.build_mipmaps()
         self.accum.filter = (gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR)
         self.accum.use(0)
@@ -910,9 +924,15 @@ class Renderer:
         error = self.ctx.error
         if error != "GL_NO_ERROR":
             raise RuntimeError(f"GPU frame {frame} failed with {error}")
-        return Image.frombytes(
+        image = Image.frombytes(
             "RGB", (w, h), self.final.read(components=3, alignment=1), "raw", "RGB", 0, -1
         )
+        if partial:
+            if self.ctx.error != "GL_NO_ERROR":
+                raise RuntimeError(f"GPU frame {frame} failed during display readback")
+            if receipt is None:
+                partial.finish()
+        return image
 
     def film_channels(self, frame):
         """Return linear RGB and simultaneous passes from the same exposure."""
