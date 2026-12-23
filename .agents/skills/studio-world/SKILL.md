@@ -34,6 +34,8 @@ Prüfe in `stage.json` unter `sets.<Name>.surfaces` die erzeugten IDs und tatsä
 
 ## Bau und Abnahme
 
+Nutze die [CPU-Vorschau](../../../docs/Weltenbau.md#grenzen-der-vorschau) für Position und Bildausschnitt. Eine kleine Leuchtfläche wird schon beim Entwurf gezielt abgetastet. Überprüfe vor einer Materialänderung einen verdächtigen Lichtfleck mit `frame` am selben Bild und in derselben Kamera. Eine besonders helle Stelle in der Modellansicht allein belegt keinen Fehler im Film.
+
 Eine [3D-Probe](../../../docs/Setbesuch.md) lässt dich den Gegenblick frei untersuchen. `tour` erzeugt HTML mit allen starren Dreiecken. Verwende die Kamera und Messfunktion als räumliche Kontrolle. Licht, Wetter und Oberflächen prüfst du separat im Filmrenderer.
 
 ```powershell

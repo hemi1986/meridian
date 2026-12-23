@@ -14,6 +14,7 @@ from .generators import finishes as ft
 from .geo import rgb, unit
 from .io import checksum
 from .light import accel, card_data
+from .preview_lights import LuminousFaces, hemisphere, strata
 from .project import Project
 from .studyprint import Imported, Markings, trace_cutouts
 from .weather import state
@@ -70,6 +71,7 @@ class View:
         self.env = p.scene.environment
         mesh = p.draws["@world"]
         self.nodes, self.tris, order = accel(mesh, p.cache, p.materials, ordered=True)
+        self.emitters = LuminousFaces(self.tris)
         self.v = mesh.v
         keep = ~np.isin(self.v[mesh.f[:, 0], 11], [6, 16])
         self.faces = mesh.f[keep][order]
@@ -93,7 +95,7 @@ class View:
             :, None
         ] ** 66 * self.sunlight * 0.32
 
-    def reflected(self, origin, rays):
+    def reflected(self, origin, rays, receiver=None):
         info = np.full((len(rays), 3), -1.0)
         t, n = self.trace(origin, rays, info)
         illum = self.skylight(rays)
@@ -104,9 +106,15 @@ class View:
             + np.maximum(0, dot(n[sel], self.sun))[:, None] * self.sunlight * 0.38
         )
         illum[sel] = np.where(shade < 0, -shade, shade * light)
+        if receiver is not None and self.emitters:
+            hits = np.flatnonzero(sel)[shade[:, 0] < 0]
+            if len(hits):
+                illum[hits] = self.emitters.balance(
+                    illum[hits], rays[hits], receiver[hits], n[hits], t[hits]
+                )
         return illum, t
 
-    def landscape(self, origins, dirs, elapsed, cards, rng, samples, pixel):
+    def landscape(self, origins, dirs, elapsed, cards, rng, samples, pixel, width):
         env = self.env
         info = np.full((len(dirs), 3), -1.0)
         depth, face = self.trace(origins, dirs, info)
@@ -163,9 +171,13 @@ class View:
         fill = self.fill
         light = self.ambient * 0.61 + fill * (0.097 + 0.091 * n[:, 1:2])
         bounce = np.zeros_like(base)
+        pixels = np.flatnonzero(sel)
         for _ in range(samples):
-            d = unit(n + unit(rng.normal(size=n.shape)))
-            scatter, dist = self.reflected(roots, d)
+            d = hemisphere(n, strata(pixels, width, rng))
+            scatter, dist = self.reflected(roots, d, n)
+            if self.emitters:
+                pick = strata(pixels, width, rng)
+                scatter += self.emitters.sample(roots, n, pick, self.trace)
             # Very close walls dominate indirect colour. Distant trees and the
             # horizon screen only part of the visible sky.
             bounce += scatter * 0.71 + (np.minimum(1, dist / 1.94) ** 0.62)[:, None] * fill * 0.129
@@ -236,7 +248,9 @@ class View:
                 + (2 * u.ravel()[:, None] - 1) * f * aspect * cam.right
                 + (1 - 2 * v.ravel()[:, None]) * f * cam.up
             )
-            data = self.landscape(cam.eye[None], rays, frame / p.scene.fps, cards, rng, samples, 2 * f / h)
+            data = self.landscape(
+                cam.eye[None], rays, frame / p.scene.fps, cards, rng, samples, 2 * f / h, w
+            )
             for block, flat in zip((rgb_out, depth, bounce, weight), data):
                 block[rows] = flat.reshape(block[rows].shape)
         rgb_out += gaussian_filter(bounce, (1.62, 1.62, 0)) * weight

@@ -117,6 +117,31 @@ class Snell(Sandbox):
                     ),
                 )
             )
+        # A macro lens looks at the far edge of the disc. Advancing
+        # along the surface normal instead of along the refracted ray
+        # would shift the edge across an entire sensor row.
+        edge = -0.0128
+        eye_y, eye_z = 0.15, 0.15
+
+        def edge_ray(z):
+            return (eye_z - z) / math.hypot(eye_z - z, eye_y - 0.092) - 1.333 * (z - edge) / math.hypot(
+                z - edge, 0.092 - 0.01245
+            )
+
+        exit_edge = brentq(edge_ray, 0, 0.14)
+        shots.append(
+            dict(
+                id="edge",
+                frames=8,
+                note="Edge",
+                camera=dict(
+                    keys=[
+                        dict(t=t, eye=[0.41, eye_y, eye_z], aim=[0.41, 0.092, exit_edge], fov=4.0)
+                        for t in (0, 1)
+                    ]
+                ),
+            )
+        )
         self.story = dict(
             version=1,
             id="liquid",
@@ -166,3 +191,10 @@ class Snell(Sandbox):
                 u, v, _ = p.rig.camera(frame, False).project(point, 16 / 9)
                 self.assertAlmostEqual(float(np.mean(x)) + 0.5, w * u, delta=0.65)
                 self.assertAlmostEqual(float(np.mean(y)) + 0.5, h * v, delta=0.65)
+            # At the optical axis the far top edge divides the two central rows.
+            zoom = r.frame(18, linear=True)
+            h, w = zoom.shape[:2]
+            edge_pixels = zoom[h // 2 - 1 : h // 2 + 1, w // 2 - 4 : w // 2 + 4]
+            red, green = edge_pixels[:, :, 0], edge_pixels[:, :, 1]
+            self.assertTrue(np.all(red[0] < green[0] * 1.35))
+            self.assertTrue(np.all(red[1] > green[1] * 4))

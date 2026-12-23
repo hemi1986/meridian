@@ -150,4 +150,8 @@ Verdeckungen außerhalb der Pflichtpunkte, etwa eine Hand vor einer Aufschrift, 
 
 ## Grenzen der Vorschau
 
+Mit `--preview-height 360` erzeugt `design` auf der CPU für bis zu 20 Einstellungen je eine Modellansicht. Sie zeigt das mittlere Bild der Einstellung. `--preview-height 0` überspringt diesen Schritt. Die Regie kann in `Design.html` so die Aufstellung prüfen und sich für ein Motiv entscheiden. Die Lichtprobe setzt eine starre Szene voraus. Für die endgültige Wirkung von Glanz, Brechung und Schatten dient ein Filmbild derselben Kamera.
+
+Die Vorschau verteilt Richtungen für das indirekte Licht in Gruppen von vier mal vier Pixeln. Bei leuchtenden Dreiecken schickt sie zusätzlich einen Strahl zu einem Punkt auf einer der Leuchtflächen. Fläche und Helligkeit bestimmen die Wahrscheinlichkeit. Trifft der Strahl vorher auf eine undurchsichtige Wand, bleibt der Beitrag aus. Bei einem Treffer teilen sich die zufällige Richtung und der gezielte Strahl den Beitrag im Verhältnis ihrer Wahrscheinlichkeitsdichten. Das verhindert doppelte Helligkeit bei großen Lichtquellen und reduziert helle Sprenkel bei kleinen. Eine Spiegelung in einer festen Richtung behält die volle Leuchtdichte. Die separate Lichtberechnung des Films bleibt davon unabhängig.
+
 Die Vorlagen decken Bergtal, [Seeufer](See.md), Gewächshaus, Werkstatt, Pumpenraum, Archiv und Innenraum ab. Das Studio kann zusätzliche Motive anhand eines Fotos allein nicht frei modellieren. Die Bachoberfläche, Strömung und Schaumspuren werden prozedural erzeugt. Wasser flutet keine angrenzenden Räume. Ein [sichtbarer Blitz](Blitz.md) braucht einen gemeinsamen freien Himmelsausschnitt in beiden Formaten. Die vorberechnete indirekte Beleuchtung bleibt während der Windbewegung stabil.

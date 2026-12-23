@@ -26,7 +26,9 @@ vec3 insideVessel(vec3 V,vec3 N,vec3 Ng,vec3 L,mat3 orientation,inout vec3 diffu
     if(uv.y>2.5||dot(Ng,V)<=0.)return vec3(0.);
     vec3 ray=refract(-V,N,1./1.333);
     if(dot(ray,up)>=-.005)return vec3(0.);
-    vec3 origin=p-.00012*Ng;
+    // Start on the refracted line so even an oblique ray keeps the correct lateral position.
+    const float advance=.00012;
+    vec3 origin=p+advance*ray;
     float t=.82;
     int inst;
     int j=intersectAll(origin,ray,false,t,inst);
@@ -39,7 +41,7 @@ vec3 insideVessel(vec3 V,vec3 N,vec3 Ng,vec3 L,mat3 orientation,inout vec3 diffu
     vec3 bottom=origin+t*ray;
     // Art-directed attenuation in inverse metres, separate from tint.
     vec3 sigma=uv.y<.5?vec3(2.4,1.9,1.55):uv.y<1.5?vec3(278.,436.,674.):vec3(14.,42.,88.);
-    vec3 tr=exp(-sigma*t);
+    vec3 tr=exp(-sigma*(t+advance));
     vec3 passView=vec3(1.)-fresnel(vec3(.0204),sat(dot(N,V)));
     vec3 bed=albedo*tr*passView;
     diffuse*=vec3(1.)-tr;
