@@ -44,3 +44,7 @@ Für verdrängtes Wasser und Spritzer setze `wakes` an die Naben im unverdrehten
 ## Gewitter
 
 Trenne einen Lichtimpuls von einem sichtbaren Blitz. Für einen sichtbaren Kanal gib im Storyboard etwa „Um Sekunde 2 zuckt ein verzweigter Blitz am Himmel“ an. Im Set löst `visible_flashes` dieselbe Suche für ausdrücklich genannte Wetterzeiten aus. Lies `lightning` und `review` im Bericht. Wenn die Kameras keinen gemeinsamen Himmel zeigen, erhalte die freigegebenen Kameras und melde das fehlende Motiv. Prüfe Hauptimpuls und Nachleuchten in beiden Formaten. Die [Anleitung](../../../docs/Blitz.md) beschreibt die Prüfaufnahme und den festen Verlauf bei vorgegebenen Weltkoordinaten.
+
+## Nach dem Regen
+
+Trenne neue Tropfen, verbleibende Nässe und Windwellen. Die [Aufnahme am See](../../../docs/See.md) zeigt den Ablauf. Mit `environment.rain.end.at_s` setzt du das Ende auf der Wetteruhr. Kontrolliere mit `inspect` die Zeit und die Oberflächennässe vor, während und nach dem Ende. Prüfe bei `haze.reflections` auch den Horizont im Spiegelbild. Ein gestoppter Schauer darf weder frische Tropfen noch neue Einschlagringe erzeugen.

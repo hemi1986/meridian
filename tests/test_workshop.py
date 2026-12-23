@@ -38,7 +38,9 @@ class Fabrication(Sandbox):
         self.assertEqual(finishes.SEALER, 192)
         self.assertEqual(finishes.CEDAR, finishes.SEALER + 1)
         self.assertEqual(finishes.CANOPY, 201)
-        self.assertEqual(finishes.LIME + 1, finishes.START + len(finishes.DIFFUSE))
+        self.assertEqual(finishes.LIME, 203)
+        self.assertEqual((finishes.LAKE, finishes.DISTANT, finishes.PIGMENT), (204, 205, 206))
+        self.assertEqual(finishes.PIGMENT + 1, finishes.START + len(finishes.DIFFUSE))
         for tool in ("kit.solid@1", "kit.panel@1"):
             for name, kind in finishes.SURFACES.items():
                 with self.subTest(tool=tool, surface=name):

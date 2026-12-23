@@ -1,5 +1,9 @@
 #version 430
 invariant gl_Position;
+#ifdef LAKE_WATER
+#include "waves.glsl"
+out float lakeRise;
+#endif
 #ifdef STATIC_COPIES
 #ifndef CIRCUITS
 #define CIRCUITS 0
@@ -55,6 +59,13 @@ flat out uint pressBits;
 #endif
 // Both the film and its forward vectors use the same bend at a given time.
 vec3 windPoint(vec3 pos,float clockTime){
+#ifdef LAKE_WATER
+    if(int(material+.5)==204){
+        vec2 d=abs(secondaryCoords.xz);
+        float cell=.125+.094*max(0.,max(d.x,d.y)-6.);
+        pos.y+=waveDisplacement(pos.xz,clockTime,coords,airFlow.xy,cell);
+    }
+#endif
     if(int(material+.5)==201 && dot(airFlow.xy,airFlow.xy)>.0001){
         float speed=length(airFlow.xy);
         vec2 axis=airFlow.xy/speed;
@@ -98,7 +109,13 @@ void main(){
     futureClip=nextProjection*vec4(windPoint(future,futureTime),1.);
     matte=staticDraw?texelFetch(pickMask,ivec2(original&1023,original>>10),0).r:float(selectedObject);
 #endif
+#ifdef LAKE_WATER
+    float rest=p.y;
+#endif
     p=windPoint(p,fieldTime);
+#ifdef LAKE_WATER
+    lakeRise=p.y-rest;
+#endif
     gl_Position=viewProjection*vec4(p,1.);
     localPoint=material>=160.?secondaryCoords:surfacePoint;
     tint=color;

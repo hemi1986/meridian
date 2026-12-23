@@ -115,6 +115,10 @@ class ContactSpray:
         rows[:, 4:7] = vel[i, j]
         rows[:, 7] = speed[i, j]
         rows[:, 8:11] = self.params[j]
+        if self.spec.end and self.spec.wetness:
+            # The emissive weight belongs to the tyre at the moment of contact.
+            film = np.array([self.spec.state(t / self.hz)[1] for t in ticks])
+            rows[:, 10] *= film[i] / self.spec.wetness
         rows[:, 11] = (32 * ticks[i] + j) % (1 << 24)
         return rows
 
@@ -157,7 +161,7 @@ class RainPass:
             uniforms(self.glass, viewProjection=self.proj)
             self.glass_vao = c.vertex_array(self.glass, [])
             r.items.extend([self.glass, self.glass_vao])
-        self.animated = bool(r.deforming_buffers)
+        self.animated = bool(r.deforming_buffers) or r.waves
         self.last = None
         self.unit = 14 if len(r.maps) < 14 else 16
         if self.unit >= c.info["GL_MAX_TEXTURE_IMAGE_UNITS"]:
@@ -166,6 +170,8 @@ class RainPass:
         # Draw representatives of the largest reflecting drops, not every
         # millilitre of rainfall. Budget bounds vertex work for broad sets.
         self.count = max(1, min(320000, math.ceil(volume * spec.mm_per_hour * 0.23)))
+        self.active = self.count
+        uniforms(self.surface, fallRatio=1.0)
         exposure = r.options.shutter / (360 * r.scene.fps * r.options.samples)
         uniforms(
             self.program,
@@ -191,6 +197,12 @@ class RainPass:
             )
 
     def update(self, poses, seconds):
+        if self.spec.end:
+            ratio, film = self.spec.state(seconds)
+            self.active = round(self.count * ratio)
+            # Do not slow down the existing rain or move each drop to a
+            # different phase when thinning out its population.
+            uniforms(self.surface, fallRatio=ratio, wetness=film)
         count = 0
         if self.spray:
             count, ends, shape = self.spray.tracks(poses, seconds)
@@ -235,7 +247,8 @@ class RainPass:
             spray=False,
             optics=(camera.aperture, 1.0 / camera.focus),
         )
-        self.vao.render(mode=gl.TRIANGLE_STRIP, vertices=4, instances=self.count)
+        if self.active:
+            self.vao.render(mode=gl.TRIANGLE_STRIP, vertices=4, instances=self.active)
         if self.spray:
             # Wheel contact follows the *local* pose history, not the cloud clock.
             data = self.spray.rows(t)

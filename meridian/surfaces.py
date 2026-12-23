@@ -42,6 +42,9 @@ PROTECTED = {
     ft.SEALER: "sealer",
     ft.CURRENT: "current",
     ft.CANOPY: "canopy",
+    ft.LAKE: "lake",
+    ft.DISTANT: "far_shore",
+    ft.PIGMENT: "painted_timber",
 }
 SLOTS = {number: name for name, number in ft.slots(range(ft.START + len(ft.DIFFUSE))).items()}
 

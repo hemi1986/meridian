@@ -229,18 +229,24 @@ class SetView {
         g.uniform4fv(u.power,this.power.subarray(index*4,index*4+4));
         g.uniform3fv(u.sun,env.sun);g.uniform3fv(u.sunlight,env.sunlight);g.uniform3fv(u.sky,env.sky);
         g.uniform3fv(u.ambient,add(env.ambient,mul(env.fill,.64)));
-        g.uniform1f(u.haze,env.haze);g.uniform1f(u.wet,this.rain?this.rain.wetness:0);
+        let wet=this.rain?.wetness??0,fall=1;
+        if(this.rain?.end){
+            const stop=this.rain.end,left=stop.at_s-(this.rain.offset_s+index/D.fps);
+            if(left<=0){fall=0;wet*=2**(left/stop.dry_half_life_s);}
+            else if(left<stop.fade_s){const f=left/stop.fade_s;fall=f*f*(3-2*f);}
+        }
+        g.uniform1f(u.haze,env.haze);g.uniform1f(u.wet,wet);
         g.bindTexture(g.TEXTURE_2D,this.pool&&!ref?this.reflection.tex:this.blank);
         g.uniform1i(u.reflected,0);g.uniform1i(u.typeMap,1);g.uniform1i(u.labels,2);
         this.objects(this.shade);
-        if(!ref&&this.rain){
+        if(!ref&&this.rain&&fall>0){
             const r=this.rain,l=this.setup(this.drops,t);
             g.uniform3fv(l.eye,cam.eye);g.uniform3fv(l.span,r.size);g.uniform3fv(l.cloud,r.center);
             g.uniform3f(l.velocity,r.wind[0],-r.speed,r.wind[1]);g.uniform1f(l.season,r.seed%16381);
             g.bindTexture(g.TEXTURE_2D,this.depthTexture);g.uniform1i(l.shelter,0);
             g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE);g.depthMask(false);
             const count=Math.min(92000,Math.max(1,Math.round(r.size.reduce((a,b)=>a*b)*r.strength*.062)));
-            g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,count);
+            g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,Math.round(count*fall));
             g.disable(g.BLEND);g.depthMask(true);
         }
         g.bindFramebuffer(g.FRAMEBUFFER,null);

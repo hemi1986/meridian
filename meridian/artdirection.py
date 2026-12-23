@@ -19,7 +19,7 @@ from .prop_library import PropEntry
 from .spec import Anchor, Color, Name, Point, Record, Weather
 
 Unit = Annotated[float, Field(ge=0, le=1)]
-Setting = Literal["valley", "glasshouse", "workshop", "archive", "pump-room", "interior"]
+Setting = Literal["valley", "shore", "glasshouse", "workshop", "archive", "pump-room", "interior"]
 Light = Literal["dawn", "day", "dusk", "night", "storm"]
 Slot = Literal[
     "wood",
@@ -55,7 +55,9 @@ BASE = dict(
     leather="734533",
     sky="a9bacc",
 )
+SHORES = "bergsee* waldsee* stausee* seeufer* seespiegel* seeoberflaeche* bootsteg* anlegesteg* bootsanleg* seesteg* lake lakes lakeside lakeshore* lakefront pier jetty jetties"
 SETTINGS = {
+    "shore": SHORES,
     "valley": "bergdorf* bergdoerfer weiler holzhaus* holzhaeus* shrine* schrein schreine schreins torii* mountain-village village* minka* rural",
     "glasshouse": "gewaechshaus* glashaus* greenhouse* glasshouse* orangerie* conservatory palmarium pflanzbank",
     "pump-room": "pumpenraum* pumpenhalle* wasserwerk* pumpwerk* maschinenhalle* pumphouse waterworks pump-room",
@@ -76,6 +78,24 @@ class Stock:
 
 
 STOCK = {
+    "lake": Stock(
+        "bergsee* waldsee* stausee* seeufer* seespiegel* seeoberflaeche* lake lakes lakeside lakeshore* lakefront",
+        "land.lake@1",
+        ("color:water",),
+        "site",
+    ),
+    "ridge": Stock(
+        "berghang* berghaeng* bergkette* berggrat* hoehenzug* hoehenzuege* grat graete ridge ridges treeline mountainside*",
+        "land.ridge@1",
+        ("leaf", "rock:stone"),
+        "site",
+    ),
+    "pier": Stock(
+        "bootsteg* anlegesteg* bootsanleg* seesteg* pier jetty jetties",
+        "rural.pier@1",
+        ("timber:wood",),
+        "site",
+    ),
     "chest": Stock("tansu holztruhe* truhen* chest chests", "rural.chest@1", ("wood",)),
     "cushion": Stock(
         "kissen* sitzkissen* bodenkissen* cushion* zabuton*", "rural.cushion@1", ("color:frame",)
@@ -111,7 +131,7 @@ STOCK = {
         "steg* holzsteg* brueck* holzbrueck* bridge* footbridge*", "rural.bridge@1", ("wood",), "site"
     ),
     "forest": Stock(
-        "vegetation* wald* baeume* baum* unterholz* dschungel* jungle* forest* tree* grass* woodland* undergrowth*",
+        "vegetation* wald* bewaldet* baeume* baum* unterholz* dschungel* jungle* forest* tree* grass* woodland* undergrowth*",
         "land.flora@1",
         ("leaf", "bark:wood", "grass:moss"),
         "site",
@@ -238,6 +258,10 @@ STOCK = {
 }
 
 
+# A gate on the waterline has bracing, tide marks and a painted finish.
+WATERGATE = Stock(STOCK["gate"].words, "rural.watergate@1", ("paint", "cap:roof"), "site")
+
+
 class Sample(Record):
     """Normalized [left, top, right, bottom] on the upright photograph."""
 
@@ -346,7 +370,7 @@ class Guide(Record):
     def consistent(self):
         if self.room and not all(lo <= n <= hi for n, lo, hi in zip(self.room, (6, 6, 3.4), (36, 40, 12))):
             raise ValueError("room expects [width 6–36, depth 6–40, height 3.4–12] metres")
-        if self.room and self.setting == "valley":
+        if self.room and self.setting in ("valley", "shore"):
             raise ValueError("room dimensions apply to interiors")
         if reserved := (STOCK.keys() | {"floor", "room", "hall"}) & self.props.keys():
             raise ValueError(f"reserved prop names {sorted(reserved)}. Use new IDs")
@@ -376,6 +400,9 @@ class Guide(Record):
 def library(guide_path=None):
     info = dict(
         settings=SETTINGS,
+        variants={
+            "shore": {"gate": {"asset": WATERGATE.asset, "channels": WATERGATE.colors, "support": "site"}}
+        },
         slots=list(get_args(Slot)),
         objects={
             k: dict(
@@ -505,6 +532,30 @@ def mentions(text, lookup=None):
     hits, negative, modifiers = {}, {}, {}
     for context, word, minus, prop in phrases(text, lookup):
         options = [prop] if prop else stock_words(word)
+        # "We see a gate" is not a request for open water. German articles and
+        # prepositions identify the noun, including an intervening adjective.
+        if (
+            not prop
+            and word in ("see", "sees")
+            and set(context[-3:])
+            & {
+                "am",
+                "im",
+                "der",
+                "den",
+                "dem",
+                "des",
+                "ein",
+                "einen",
+                "einem",
+                "eines",
+                "vom",
+                "zum",
+                "ueber",
+                "auf",
+            }
+        ):
+            options = ["lake"]
         for k in options:
             (negative if minus else hits).setdefault(k, word)
             if not minus:
@@ -538,7 +589,9 @@ def location(text, explicit, hits):
             for k, pattern in SETTINGS.items():
                 scores[k] += int(matches(token, pattern))
     # A pump or a desk belongs in many places. A named setting outranks a single prop.
-    names = ("glasshouse", "pump-room", "archive", "workshop", "valley")
+    if hits.keys() & {"lake", "pier"} and not hits.keys() & {"brook", "house", "shrine", "houseglass"}:
+        return "shore"
+    names = ("glasshouse", "pump-room", "archive", "workshop", "valley", "shore")
     strongest = max(names, key=scores.get)
     if scores[strongest]:
         return strongest
@@ -615,10 +668,20 @@ def condition(text, guide):
         growth=round(choose("growth", growth), 4),
         light=choose("light", light),
         rain=(rain or storm) and not (stopped or dry_storm) and guide.wet != 0,
+        after_rain=stopped and not dry_storm and guide.wet != 0,
         mist=has("nebel* bodennebel* dunst* fog* mist* haze*"),
         storm=storm,
         wind=storm or has("wind* breeze* luftzug* boee* gust*"),
     )
+
+
+def shore_words(hits, hints):
+    """Adapt shared nouns only after the setting is known. Explicit keys are never rewritten."""
+    for old, new, terms in (("bridge", "pier", "steg* holzsteg*"), ("forest", "ridge", "*")):
+        if old in hits and matches(hits[old], terms):
+            hits.setdefault(new, hits.pop(old))
+            if old in hints:
+                hints.setdefault(new, []).extend(hints.pop(old))
 
 
 def describe(doc, text, guide):
@@ -636,7 +699,10 @@ def describe(doc, text, guide):
             subjects.setdefault(subject, []).append(obs.source)
     cues = {**found, **subjects, **guide.objects, **camera_props}
     setting = location(story, guide.setting, cues)
-    if guide.room and setting == "valley":
+    if setting == "shore":
+        shore_words(found, hints)
+        shore_words(negative, {})
+    if guide.room and setting in ("valley", "shore"):
         raise ValueError("room dimensions apply to interiors")
     names = {f"shot-{i:03}" for i in range(1, len(doc.shots) + 1)}
     if extra := guide.shots.keys() - names:
@@ -652,6 +718,9 @@ def describe(doc, text, guide):
     for i, b in enumerate(doc.shots, 1):
         key = f"shot-{i:03}"
         signals, omitted, _ = mentions(b.text, lookup)
+        if setting == "shore":
+            shore_words(signals, {})
+            shore_words(omitted, {})
         if not signals and key not in guide.shots:
             review.append(dict(shot=key, issue="no_subject_word", text=b.text))
         if seen(b.text, "figur* mensch* person* woman man frau mann kind character*"):

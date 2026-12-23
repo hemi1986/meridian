@@ -46,3 +46,7 @@ Eine [3D-Probe](../../../docs/Setbesuch.md) lässt dich den Gegenblick frei unte
 `compile` liefert die lokalen Geometriegrenzen je Objekt, Dreiecke, Materialien und die aufgelöste Szene. Prüfe die Weltmatrizen über `inspect`. Vergleiche Achsen, Abmessungen, Auflagepunkte und Abstände. Fehlende Anker und Zyklen sind Eingabefehler. Korrigiere sie in der Quelldatei. Prüfe Durchdringungen und frei schwebende Gegenstände zusätzlich im Bild. Die durchgehende Kollisionsprüfung der Greifer deckt nur den eingebauten Andockmechanismus ab.
 
 Gib an die Kamera die Objekt-IDs, Zielanker, ungefähren Motivradien, freie Richtungen und Aktionsfenster weiter.
+
+## Seeufer
+
+Für ein offenes Gewässer mit Steg und Wald verwende `setting: shore`. Lies [See und Ufer](../../../docs/See.md). Liefere `lake` und `ridge` mit demselben Ursprung, `pier` und `gate` auf der Ruhehöhe. Die Länge des Anlegers verläuft vom seeseitigen Ende in lokaler +Z-Richtung. Stelle Gegenstände mit `on: pier` auf die Bohlen. Prüfe mindestens eine Totale und einen Blick knapp über der Wasserlinie. Bei einem stehenden Gewässer gehört der Wellengang zu `objects.lake.params.chop`. Verwende für einen abwärts fließenden Bach das Bergtal.

@@ -438,6 +438,13 @@ class Rig:
             effects=self.fx.inspect(frame) if self.fx else {},
         )
         env = self.scene.environment
+        if env.rain and env.rain.end:
+            fallen, film = env.rain.state(frame / self.scene.fps)
+            result["rain"] = dict(
+                clock_s=env.rain.offset_s + frame / self.scene.fps,
+                mm_per_hour=fallen * env.rain.mm_per_hour,
+                wetness=film,
+            )
         if env.weather and any(f.bolt for f in env.weather.flashes):
             from .bolts import brief
 

@@ -2,6 +2,7 @@
 // coordinate is cumulative transit time, integrated along the actual bed.
 const int CEDAR=193, SLATE=194, LOAM=195, MOSS=196, REED=197, WASHI=198;
 const int TILE_ROOF=199, CURRENT=200, CANOPY=201, STONEWARE=202, LIME=203;
+const int LAKE=204, DISTANT=205, PIGMENT=206;
 
 void landscapeFinish(inout vec3 a,vec3 G,inout float rough,inout float metal,
                      inout vec2 bump,inout float patina,inout float cavity,inout float water){
@@ -11,7 +12,50 @@ void landscapeFinish(inout vec3 a,vec3 G,inout float rough,inout float metal,
     vec4 m=texture(randomMap,.643*p2+patchwork.zw*.1);
     vec4 pores=texture(randomMap,p2*6.72);
     float px=max(length(dFdx(p)),length(dFdy(p)));
-    if(kind==CURRENT){
+    if(kind==LAKE){
+        water=1.;
+        bump=vec2(0.);
+        patina=0.;
+        rough=.037;
+        a*=.27;
+    }else if(kind==PIGMENT){
+        // Pigmented timber. Age rings follow height above the still water
+        // locally, so the band stays on the posts during camera motion.
+        vec2 key=vec2(localPoint.x+localPoint.z*.893,localPoint.y);
+        vec4 scuff=texture(randomMap,key*vec2(4.72,.24)+.024*pores.zw);
+        vec4 flakes=texture(randomMap,key*vec2(1.82,.79)+m.xy*.087);
+        float crack=smoothstep(.765,.915,flakes.a*.51+scuff.g*.47+pores.x*.19);
+        float stain=1.-smoothstep(.04,.319,localPoint.y+.051*(m.x-.5)+.063*pores.w);
+        float mark=1.-smoothstep(.018,.074,localPoint.y+.016*(pores.a-.5));
+        a=mix(a,vec3(.143,.056,.029),crack);
+        a*=mix(vec3(1.),vec3(.27,.44,.54),stain);
+        a=mix(a,vec3(.014,.019,.012),mark*.79);
+        patina=.127*(scuff.r-.5)+.174*(pores.w-.5)+.46*(m.g-.5);
+        bump=vec2(scuff.ra-.5)*.021+.019*(pores.zy-.5)+.039*crack*(flakes.ag-.5);
+        rough=.236+.183*m.y+.21*crack-.115*stain;
+    }else if(kind==DISTANT){
+        vec2 face=vec2(dot(localPoint,vec3(-.801,.331,.505)),dot(localPoint,vec3(.127,.92,-.263)));
+        vec4 crowns=texture(randomMap,.047*face+.018*patchwork.zy);
+        vec4 spray=texture(randomMap,.368*face+.093*crowns.xz);
+        float gaps=smoothstep(.22,.74,.38*patchwork.r+.47*spray.g+.31*m.b);
+        vec3 deciduous=vec3(1.37,1.14,.91);
+        a*=mix(vec3(.77,.85,1.),deciduous,smoothstep(.38,.72,crowns.b+.11*spray.g));
+        patina=(gaps-.5)*.81+.77*(m.z-.5)+.57*(spray.a-.5);
+        cavity*=mix(.48,.96,gaps);
+        bump=.29*(m.gb-.5)+.37*(patchwork.ag-.5);
+        if(uv.x< -1.5){
+            // Clustered needles and leaves. World-space lobes break up long
+            // planar highlights at the horizon, even with no wind.
+            vec4 fleck=texture(randomMap,.021*face+.0042*m.zx);
+            float light=smoothstep(.22,.79,.69*fleck.z+.49*crowns.a);
+            float shade=clamp(.596+.321*uv.y+.194*(light-.5),.34,1.);
+            a*=vec3(.94,.88,.84)*shade;
+            patina+=.47*(fleck.z-.5);
+            cavity*=mix(.68,.92,light);
+            bump+=.32*(fleck.yw-.5);
+        }
+        rough=.956;
+    }else if(kind==CURRENT){
         vec2 st=vec2(uv.x,uv.y-fieldTime);
         // A broad travelling wave and finer advection with distinct phase.
         vec4 swell=texture(randomMap,st*vec2(.233,.362));

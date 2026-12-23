@@ -171,7 +171,7 @@ class View:
             bounce += scatter * 0.71 + (np.minimum(1, dist / 1.94) ** 0.62)[:, None] * fill * 0.129
         glow = np.isin(kind, (5, 13, 31, ft.PRISM))
         result = (light + direct) * base + spec
-        water = (kind == ft.PUDDLE) | (kind == ft.CURRENT)
+        water = np.isin(kind, (ft.PUDDLE, ft.CURRENT, ft.LAKE))
         if water.any():
             q = p[water]
             normal = n[water].copy()
@@ -180,13 +180,25 @@ class View:
             slope = np.sin(28.7 * u + 17.91 * (v - elapsed)) + np.cos(u * 68.2 - 15 * (v - elapsed))
             normal[:, 0] += 0.037 * flow * slope + 0.004 * np.cos(81 * q[:, 0])
             normal[:, 2] += 0.076 * flow * np.sin(29.8 * (v - elapsed) + 1.3 * slope)
+            lake = kind[water] == ft.LAKE
+            if lake.any():
+                from .lake import evaluate
+
+                clock = elapsed + (env.rain.offset_s if env.rain else 0)
+                wind = env.weather.wind if env.weather else (0.0, 0.0)
+                slope = evaluate(q[lake][:, [0, 2]], clock, u[lake], v[lake], wind, long=True)[1]
+                normal[lake, 0] = -slope[:, 0]
+                normal[lake, 2] = -slope[:, 1]
             normal = unit(normal)
             refl = rays[water] - 2 * dot(rays[water], normal)[:, None] * normal
-            radiance = self.reflected(roots[water], refl)[0]
+            radiance, reach = self.reflected(roots[water], refl)
+            if env.haze and env.haze.reflections:
+                fog = (1.0 - np.exp(-np.minimum(370, reach) * env.haze.extinction))[:, None]
+                radiance = (1 - fog) * radiance + fog * color(env.haze.albedo) * self.sky * 0.39
             fresnel = 0.09 + 0.86 * np.clip(1 + dot(normal, rays[water]), 0, 1) ** 5
             result[water] = result[water] * (1 - fresnel[:, None]) + radiance * fresnel[:, None]
         if env.rain:
-            wet = env.rain.wetness * np.isin(
+            wet = env.rain.state(elapsed)[1] * np.isin(
                 kind, (ft.TILE_ROOF, ft.MOSS, ft.LOAM, ft.SLATE, ft.CANOPY, 30)
             )
             f = np.clip(1 + dot(rays, n), 0, 1) ** 4

@@ -1,6 +1,6 @@
 #ifdef RAIN
 #include "rainfield.glsl"
-uniform float wetness, wetClock;
+uniform float wetness, wetClock, fallRatio;
 uniform int wheelCount;
 uniform vec4 wheelPath[64],wheelRidge[64];
 
@@ -36,7 +36,7 @@ vec3 squeeze(float px,float grain){
 vec2 rings(vec2 x, float px){
     vec2 g=x*5.7, result=vec2(0.);
     float clock=wetClock*(1.72+.012*rainfall);
-    if(px>.027)return result;
+    if(px>.027 || fallRatio<=0.)return result;
     for(int y=-1;y<=1;y++)for(int k=-1;k<=1;k++){
         vec2 key=floor(g)+vec2(k,y);
         float elapsed=clock+hash2(key+12.7);
@@ -49,7 +49,7 @@ vec2 rings(vec2 x, float px){
         float ring=sin(phase*46.)*exp(-86.*phase*phase);
         result+=amplitude*ring*r/max(.012,distance);
     }
-    return result*(.021+.00026*rainfall)*(1.-smoothstep(.003,.026,px));
+    return result*(.021+.00026*rainfall)*(1.-smoothstep(.003,.026,px))*fallRatio;
 }
 
 // Differentiate a spherical cap in its own local frame. dFdx(height)
@@ -78,7 +78,7 @@ void coatRain(inout vec3 base, vec3 geoNormal, inout vec3 normal, inout float ro
     float openSky=1.-smoothstep(.003,.028,roofHeight(p)-p.y);
     float rain=wetness*openSky*bounds;
     if(bounds<=0.||wetness<=0.)return;
-    if(kind==CURRENT){
+    if(kind==CURRENT||kind==LAKE){
         vec2 perturbation=rings(p.xz,px);
         normal=normalize(normal+vec3(perturbation.x,0.,perturbation.y)*rain);
     }else if(kind>=CEDAR || kind==30 || kind==29){

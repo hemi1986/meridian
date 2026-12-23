@@ -1,7 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const {plan,doc,roles,credits}=JSON.parse($("data").textContent);
-const settings={valley:"Bergtal",glasshouse:"Gewächshaus",interior:"Innenraum","pump-room":"Maschinenhalle",archive:"Archiv",workshop:"Werkstatt"};
+const settings={shore:"Am See",valley:"Bergtal",glasshouse:"Gewächshaus",interior:"Innenraum","pump-room":"Maschinenhalle",archive:"Archiv",workshop:"Werkstatt"};
 const slots={wood:"Holz",plaster:"Putz",paper:"Papier",roof:"Dach",moss:"Moos",leaf:"Blatt",soil:"Erde",stone:"Stein",water:"Wasser",frame:"Rahmen",paint:"Lack",clay:"Ton",metal:"Metall",leather:"Leder",sky:"Himmel"};
 const methods={region:"Ausschnitt",nearest:"Farbannäherung",guide:"Regievorgabe",default:"Grundton"};
 const modes={orbit:"Bogen",hold:"Stativ",approach:"Annäherung",depart:"Rückfahrt",cross:"Querfahrt",crane:"Hub"};

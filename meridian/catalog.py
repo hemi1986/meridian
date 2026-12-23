@@ -36,6 +36,7 @@ from .generators import (
     switchgear,
     tubing,
     vehicles,
+    waterside,
     works,
 )
 from .generators import hardware as hw
@@ -951,7 +952,7 @@ def builder_sources(draw):
         files.extend(("generators/finishes.py", "generators/grove.py"))
     if source == "generators/rural.py":
         files.extend(("generators/landscape.py", "generators/atelier.py"))
-    if source == "generators/garden.py":
+    if source in ("generators/garden.py", "generators/waterside.py"):
         files.extend(
             (
                 "generators/landscape.py",
@@ -1036,6 +1037,18 @@ ASSETS = {
         landscape.Flora,
         landscape.flora,
     ),
+    "land.ridge@1": Recipe(
+        "Three encircling forested ridges. Radius sets nominal shore distance. Saddle in degrees from -Z.",
+        waterside.Ridge,
+        waterside.ridge,
+        waterside.ridge_marks,
+    ),
+    "land.lake@1": Recipe(
+        "Level square of open water. Span in metres. Wind from weather, chop controls wave height and slope.",
+        waterside.Lake,
+        waterside.lake,
+        waterside.lake_marks,
+    ),
     "land.brook@1": Recipe(
         "Stream and stones in world coordinates. UV carries metres across and seconds downstream.",
         landscape.Brook,
@@ -1051,6 +1064,18 @@ ASSETS = {
         "Radial fern. Root at ground or bottom of optional pot. Seed controls curvature and drying.",
         landscape.Fern,
         landscape.fern,
+    ),
+    "rural.pier@1": Recipe(
+        "Fixed pier, outboard edge at z=0. Painted pile caps, hemp handline and individually secured boards.",
+        waterside.Pier,
+        waterside.pier,
+        waterside.pier_marks,
+    ),
+    "rural.watergate@1": Recipe(
+        "Shore torii with paired braces, painted timber, tide line and a swept cap. Origin at still water.",
+        waterside.Watergate,
+        waterside.watergate,
+        waterside.torii_marks,
     ),
     "rural.gate@1": Recipe(
         "Paired slightly inclined torii posts and swept cap with optional suspended straw rope.",

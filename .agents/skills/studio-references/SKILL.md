@@ -48,3 +48,7 @@ $p = 'projects\mein-film'
 `ref-add` benötigt einen vorhandenen Projektordner. Es darf vor dem ersten Entwurf laufen. Mit `--bind` speichert es die Rolle in `studio/studies.json`. Ohne diese Option füge die ausgegebene Zuordnung unter `references` in `studio/scene.yaml` ein. Verwende die ID in `refs` passender Objekte oder Shots. Ein reiner Link ist mit `--url` und ohne lokalen Pfad möglich. Er wird nie abgerufen.
 
 `texture`, `mesh` und `plate` liefern direkt verwendbare Renderdaten. Sie brauchen eine lokale Datei mit SHA-256 und belegter Freigabe über `own`, `licensed` oder für zweckgebunden angeliefertes Material `origin: supplied` mit `rights: project`. Bei bewegten Aufnahmen lies `studio-plate`. Für animierte GLBs nutze `studio-actor`. `study` dient der visuellen Analyse. Gib Entscheidungen über Maßstab, Materialien oder Licht als konkrete Studio-Parameter weiter. Fehlende Ansichten und unsichere Maße gehören in den Übergabebericht.
+
+## Kombinierte Studien
+
+Wenn dasselbe Foto Längen und Farben belegen soll, verwende die Rolle `mood`. Wähle für eine Längenangabe zwei annähernd parallele Messstrecken in ähnlicher Tiefe. Halte den angenommenen Maßstab unter `assumption` fest. Miss Farbflächen unter vergleichbarem Licht, getrennt von Glanz und Schatten. Das [Beispiel am See](../../../docs/See.md) verwendet zwei externe Fotos, vier Farbfelder und eine Öffnungsbreite samt Messannahme.

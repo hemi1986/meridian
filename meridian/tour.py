@@ -185,6 +185,7 @@ def payload(p, frame=0, portrait=False, rays=0):
             wetness=e.rain.wetness,
             strength=e.rain.mm_per_hour,
             offset_s=e.rain.offset_s,
+            end=e.rain.end.model_dump() if e.rain.end else None,
             seed=scene.seed,
         )
     omitted = []

@@ -16,8 +16,10 @@ def proposals(views, seed):
     """Cloud positions are sampled in both focal planes, then fixed in world coordinates."""
     for side, (cam, aspect) in enumerate(views):
         gain = math.tan(math.radians(cam.fov) / 2)
-        for i, x in enumerate((0.33, 0.67, 0.5, 0.21, 0.79, 0.43, 0.57, 0.12, 0.88)):
-            for j, y in enumerate((0.085, 0.192, 0.295)):
+        for i, x in enumerate(
+            (0.33, 0.67, 0.5, 0.21, 0.79, 0.43, 0.57, 0.12, 0.88, 0.165, 0.835, 0.92, 0.08)
+        ):
+            for j, y in enumerate((0.085, 0.192, 0.295, 0.134)):
                 ray = cam.ahead + gain * ((2 * x - 1) * aspect * cam.right + (1 - 2 * y) * cam.up)
                 h = math.hypot(ray[0], ray[2])
                 if h < 0.03 or not 0.027 < ray[1] / h < 1.6:
@@ -38,9 +40,9 @@ def proposals(views, seed):
                     ground_m=bottom.round(4),
                     seed=key,
                     branches=13,
-                    wander=0.089,
-                    radius_m=round(distance * 0.00029, 5),
-                    radiance=116.0,
+                    wander=0.112,
+                    radius_m=round(distance * 0.000384, 5),
+                    radiance=199.0,
                 )
 
 
@@ -63,6 +65,18 @@ def score_paths(points, cam, aspect, blockers, poses):
             if not visible.any():
                 break
         good[covered] = visible
+    # A visible channel can still graze a roof or a nearby trunk and read
+    # like a strike on that object. Probe the two sides and the space
+    # underneath, ignoring the distant horizon where it should disappear.
+    open_margin = good & (x > 0.074) & (x < 0.926)
+    if good.any():
+        d = 2.0 * scale[good, None] * min(1.0, aspect)
+        for offset in (-0.059 * cam.right, 0.059 * cam.right, -0.046 * cam.up):
+            rays = v[good] + d * offset
+            rays /= np.linalg.norm(rays, axis=1)[:, None]
+            for name, tree in blockers.items():
+                open_margin[good] &= trace(tree, poses.get(name), cam.eye, rays) >= 64.0
+    margin = open_margin.sum(1)
     count = good.sum(axis=1)
     span = np.maximum(0.0, np.where(good, y, 0.0).max(1) - np.where(good, y, 1.0).min(1))
     # A small hole in foliage can expose a few isolated vertices. Prefer an
@@ -74,7 +88,7 @@ def score_paths(points, cam, aspect, blockers, poses):
         longest = np.maximum(longest, run)
     # Prefer the visible glow where the channel emerges from the cloud.
     # A portrait lens often sees higher into the sky than the wide lens.
-    return dict(clear=count, chain=longest, height=span, origin=good[:, 0])
+    return dict(clear=count, chain=longest, height=span, origin=good[:, 0], margin=margin)
 
 
 def weather_view(project, scout, t):
@@ -129,7 +143,15 @@ def choose(project, flash, scout, clock, fixed=None):
         for d in item:
             if k == 0:
                 valid &= (d["chain"] >= 7) & (d["height"] >= 0.046)
-            values.append(0.6 * d["chain"] + 0.4 * d["clear"] + 75 * d["height"] + 20 * d["origin"])
+            separation = d["margin"] / np.maximum(1, d["clear"])
+            values.append(
+                0.6 * d["chain"]
+                + 0.4 * d["clear"]
+                + 75 * d["height"]
+                + 20 * d["origin"]
+                + 16.0 * separation
+                + 21.0 * (separation >= 0.975)
+            )
         rank += (0.24 if k else 1.0) * (np.min(values, 0) + 0.2 * np.mean(values, 0))
     best = int(np.argmax(np.where(valid if valid.any() else True, rank, -1.0)))
     details = []
@@ -140,6 +162,7 @@ def choose(project, flash, scout, clock, fixed=None):
                 samples=points.shape[1],
                 origin_clear=bool(k["origin"][best]),
                 clear=int(k["clear"][best]),
+                open_margin=int(k["margin"][best]),
                 longest=int(k["chain"][best]),
                 height=round(float(k["height"][best]), 6),
             )

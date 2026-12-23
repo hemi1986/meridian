@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "observations": [
+    {
+      "source": "Ashi.jpg",
+      "subjects": [
+        "gate",
+        "lake"
+      ],
+      "samples": [
+        {
+          "slot": "roof",
+          "rect": [
+            0.3830645,
+            0.0987903,
+            0.5042843,
+            0.1162634
+          ],
+          "strength": 0.62
+        },
+        {
+          "slot": "paint",
+          "rect": [
+            0.2862903,
+            0.7090054,
+            0.2981351,
+            0.8185484
+          ],
+          "strength": 0.976
+        }
+      ],
+      "measurements": [
+        {
+          "object": "gate",
+          "field": "opening",
+          "span": [
+            [
+              0.3069556,
+              0.453629
+            ],
+            [
+              0.6857359,
+              0.453629
+            ]
+          ],
+          "baseline": [
+            [
+              0.1431452,
+              0.2896505
+            ],
+            [
+              0.8538306,
+              0.2896505
+            ]
+          ],
+          "baseline_m": 5.2,
+          "assumption": "Den unteren Querbalken nehme ich für die Kulisse als 5,20 m lang an. Beide waagerechten Messlinien liegen nahe der Ebene der Hauptpfosten. Die Breite am Original ist unbekannt."
+        }
+      ],
+      "note": "Die obere Kappe steigt nur an den Enden an. Das dunkle Dach ist am Querträger merklich breiter. Die Pfosten tragen in Wassernähe einen dunklen Saum."
+    },
+    {
+      "source": "HakoneTorii.jpg",
+      "subjects": [
+        "gate",
+        "ridge",
+        "lake"
+      ],
+      "samples": [
+        {
+          "slot": "leaf",
+          "rect": [
+            0.645,
+            0.24,
+            0.814,
+            0.355
+          ],
+          "strength": 0.499
+        },
+        {
+          "slot": "water",
+          "rect": [
+            0.68,
+            0.64,
+            0.922,
+            0.808
+          ],
+          "strength": 0.224
+        }
+      ],
+      "note": "Paarweise Hilfspfosten stehen hinter und vor den runden Hauptstützen. Kurze Wellen zerlegen deren Spiegelbilder unterhalb der Wasserlinie. Die Farbe des Tageslichts bleibt in der Studie."
+    }
+  ]
+}

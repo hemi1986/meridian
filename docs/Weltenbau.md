@@ -94,4 +94,4 @@ Verdeckungen außerhalb der Pflichtpunkte, etwa eine Hand vor einer Aufschrift, 
 
 ## Grenzen der Vorschau
 
-Die Vorlagen decken Bergtal, Gewächshaus, Werkstatt, Pumpenraum, Archiv und Innenraum ab. Das Studio kann zusätzliche Motive anhand eines Fotos allein nicht frei modellieren. Die Bachoberfläche, Strömung und Schaumspuren werden prozedural erzeugt. Wasser flutet keine angrenzenden Räume. Ein [sichtbarer Blitz](Blitz.md) braucht einen gemeinsamen freien Himmelsausschnitt in beiden Formaten. Die vorberechnete indirekte Beleuchtung bleibt während der Windbewegung stabil.
+Die Vorlagen decken Bergtal, [Seeufer](See.md), Gewächshaus, Werkstatt, Pumpenraum, Archiv und Innenraum ab. Das Studio kann zusätzliche Motive anhand eines Fotos allein nicht frei modellieren. Die Bachoberfläche, Strömung und Schaumspuren werden prozedural erzeugt. Wasser flutet keine angrenzenden Räume. Ein [sichtbarer Blitz](Blitz.md) braucht einen gemeinsamen freien Himmelsausschnitt in beiden Formaten. Die vorberechnete indirekte Beleuchtung bleibt während der Windbewegung stabil.

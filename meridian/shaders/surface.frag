@@ -72,6 +72,11 @@ float hash2(vec2 v){
 #include "industrial.glsl"
 #include "coatings.glsl"
 #include "landscape.glsl"
+#ifdef LAKE_WATER
+#include "waves.glsl"
+#include "waterline.glsl"
+in float lakeRise;
+#endif
 #include "wet.glsl"
 // Directional filament lobe. The first UV axis follows the strand. The wide,
 // pigmented secondary lobe has the opposite shift to the surface reflection.
@@ -491,6 +496,16 @@ void main(){
     a=clamp(a*(1.+patina),vec3(.001),vec3(.98));
     rough=kind<32?clamp(rough+(dust.x-.5)*.128+.076*(micro-.5),.084,.928):clamp(rough,.084,1.);
     N=normalize(N+microN.x*T+microN.y*B);
+#ifdef LAKE_WATER
+    if(kind==LAKE){
+        vec3 slopes=waveSlope(p.xz,fieldTime,uv,airFlow.xy,du.xz,dv.xz);
+        alongEdge(p-vec3(0.,lakeRise,0.),du.xz,dv.xz,fieldTime,uv,slopes.xy,a);
+        vec3 waveNormal=normalize(vec3(-slopes.x,1.,-slopes.y));
+        N=dot(waveNormal,V)>=0.?waveNormal:Ng;
+        // The roughness parameter is the square root of the microfacet width.
+        rough=pow(.0000014+.125*slopes.z,.25);
+    }
+#endif
 #ifdef RAIN
     coatRain(a,Ng,N,rough,metal,water,max(length(du),length(dv)));
 #endif
@@ -526,6 +541,11 @@ void main(){
     float G=.5/max(.00001,nl*sqrt(nv*nv*(1.-alpha2)+alpha2)+nv*sqrt(nl*nl*(1.-alpha2)+alpha2));
     // Keep the receiver offset tiny enough to respect fasteners, seams and collars.
     vec3 root=p+Ng*.00101;
+#ifdef LAKE_WATER
+    // Secondary visibility uses the still plane. A trough must never reflect
+    // the underside of that same plane or shadow itself against it.
+    if(kind==LAKE)root.y-=min(0.,lakeRise);
+#endif
     float occlusion=clamp(gi.a,0.,1.);
     float shadow=0.;
     if(nl>.001&&dot(Ng,L)>-.068)shadow=visible(root,L);
@@ -556,6 +576,9 @@ void main(){
     if(reflectMode>0)film=water*(1.-smoothstep(.14,.37,rough));
 #elif defined(IMPRESSIONS)
     if(reflectMode>0)film=depositedWater*(1.-smoothstep(.14,.37,rough));
+#endif
+#ifdef LAKE_WATER
+    if(kind==LAKE&&reflectMode>0)film=1.;
 #endif
     // Integrate small reflections of rectangular light sources along the
     // same ray as the surroundings. Cross-fade out the direct estimator.

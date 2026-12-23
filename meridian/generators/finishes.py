@@ -53,7 +53,10 @@ START = FIRST + MAX_MATERIALS
     CANOPY,
     STONEWARE,
     LIME,
-) = range(START, START + 44)
+    LAKE,
+    DISTANT,
+    PIGMENT,
+) = range(START, START + 47)
 
 DIFFUSE = (
     0.74,
@@ -100,6 +103,9 @@ DIFFUSE = (
     0.77,  # flexible leaf
     0.71,  # hand glazed clay
     0.8,  # lime plaster
+    0.095,  # still lake, majority of the outgoing light is specular
+    0.71,  # far terrain and canopy
+    0.61,  # painted timber, exposed to spray
 )
 
 SURFACES = {

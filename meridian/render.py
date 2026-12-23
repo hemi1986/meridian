@@ -68,6 +68,7 @@ class Profile:
             "catalog.py",
             "light.py",
             "weather.py",
+            "lake.py",
             "textures.py",
         ]
         files.extend(("placards.py", "generators/finishes.py"))
@@ -316,6 +317,15 @@ class Renderer:
             self.instance_report = layout.stats
             if layout.stats["enabled"]:
                 self.layout = layout
+        # A portable prop can contain the very same surface as the built-in generator.
+        project.compile()
+        self.waves = project.wave_chop is not None
+        self.wave_bound = 0.0
+        if self.waves:
+            from .lake import LONG, header, spectrum
+
+            wave_table = header()
+            self.wave_bound = project.wave_chop * float(spectrum()[:LONG, 3].sum())
         self.ctx = c = ctx or context()
         if self.layout:
             try:
@@ -337,7 +347,11 @@ class Renderer:
         weather = self.scene.environment.weather
         channels_in_sky = bool(weather and any(f.bolt for f in weather.flashes))
 
+        haze = self.scene.environment.haze
+
         def atmosphere(fragment):
+            if haze and haze.reflections:
+                fragment = fragment.replace("\n", "\n#define REFLECT_AIR\n", 1)
             if channels_in_sky:
                 return fragment.replace("\n", "\n#define LIGHTNING\n", 1)
             return fragment
@@ -356,6 +370,10 @@ class Renderer:
             )
             if name in ("surface", "sky"):
                 fragment = atmosphere(fragment)
+            if self.waves and name in ("surface", "depth"):
+                vertex = vertex.replace("\n", "\n" + wave_table, 1)
+                if name == "surface":
+                    fragment = fragment.replace("\n", "\n" + wave_table, 1)
             if name == "surface" and prints:
                 vertex = vertex.replace("\n", "\n#define IMPRESSIONS\n", 1)
                 fragment = fragment.replace("\n", "\n#define IMPRESSIONS\n", 1)
@@ -403,6 +421,14 @@ class Renderer:
         uniforms(self.passes["depth"], hasMasks=transport.illum["hasMasks"])
         self.plate_draws = {}
         self.light_bake = transport.bake(profile.rays)
+        self.rim = None
+        if self.waves:
+            from .lake import contacts
+
+            rim = contacts(project.draws["@world"])
+            self.rim = c.buffer(rim) if len(rim) else c.buffer(reserve=32)
+            self.items.append(self.rim)
+            uniforms(self.passes["surface"], rimCount=len(rim))
         self.mesh = {}
         self.depth_mesh = {}
         self.deforming_buffers = {}
@@ -530,6 +556,16 @@ class Renderer:
                 reflectMode=int(profile.reflect),
                 giMode=("baked", "hybrid", "path").index(profile.gi),
             )
+            if haze and haze.reflections:
+                center, radius = np.array(haze.center), np.array(haze.size) * 0.5
+                uniforms(
+                    self.passes[name],
+                    lowAir=center - radius,
+                    highAir=center + radius,
+                    airTint=rgb(haze.albedo) ** 2.2,
+                    extinction=haze.extinction,
+                    anisotropy=haze.anisotropy,
+                )
         self.raw = c.texture(profile.size, 4, dtype="f2")
         self.depth = (
             c.depth_texture(profile.size)
@@ -653,7 +689,7 @@ class Renderer:
             gains = tuple(levels.values()) + (0.0,) * (4 - len(levels))
             for program in self.passes.values():
                 uniforms(program, powerLevels=gains)
-        radius = self.transport.update(poses, cam.eye, levels)
+        radius = self.transport.update(poses, cam.eye, levels) - self.wave_bound
         if rig.panes:
             radius = pane_clearance(rig.panes, poses, cam.eye, radius)
         eye, projection, axes = optics(cam, w, h, jitter, lens, radius)
@@ -670,6 +706,8 @@ class Renderer:
                 uniforms(self.haze.program, **fields)
         else:
             uniforms(self.passes["surface"], fieldTime=weather_time)
+            if self.waves:
+                uniforms(self.passes["depth"], fieldTime=weather_time)
         if self.discharges:
             self.discharges.apply(weather_time, eye, 2.0 * math.tan(0.5 * math.radians(cam.fov)) / h)
         planet = env.planet
@@ -706,6 +744,9 @@ class Renderer:
             signals.surface()
         c.enable_only(gl.DEPTH_TEST)
         sh = self.passes["surface"]
+        if self.rim is not None:
+            # Deformation and GI temporarily use slot 6 between shutter samples.
+            self.rim.bind_to_storage_buffer(6)
         # Unit zero is reused by later passes. Keep unit 15 free for glTF cutouts.
         if self.finish_map is not None:
             self.finish_map.use(0)

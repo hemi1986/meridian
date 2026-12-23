@@ -235,6 +235,7 @@ class Project:
         slots = self.scene.environment.light_slots
         keys = []
         self.draws = {}
+        self.wave_chop = None
         for obj in self.rig.order:
             seed = obj.seed if obj.seed is not None else int(digest(self.scene.seed, obj.id)[:8], 16)
             params = self.rig.params[obj.id].copy()
@@ -277,6 +278,21 @@ class Project:
                     mesh.auxiliary,
                     np.full(len(mesh.v), channel, np.int32),
                 )
+            # Keep the reference plane consistent for probes, direct, depth
+            # and forward passes. Check the final transform even for a tiled
+            # .mprop or a rigid lake parented to an assembly.
+            if obj.asset == "land.lake@1" or recipe(obj.asset).family == "prop":
+                water = mesh.v[:, 11] == finishes.LAKE
+                if water.any():
+                    normals = mesh.v[water, 3:6] @ matrices[obj.id][:3, :3].T
+                    if not self.rig.static[obj.id] or not np.allclose(normals, (0, 1, 0), atol=1.0e-5):
+                        raise ValueError(
+                            f"{obj.id}: open water needs a stationary horizontal surface facing upwards"
+                        )
+                    amplitude = mesh.v[water, 6]
+                    if not (0 <= amplitude.min() and amplitude.max() <= 1.650001):
+                        raise ValueError(f"{obj.id}: invalid open water chop")
+                    self.wave_chop = max(self.wave_chop or 0.0, float(amplitude.max()))
             self.nodes[obj.id] = mesh
             if self.rig.static[obj.id]:
                 tr = matrices[obj.id]

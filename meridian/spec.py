@@ -310,6 +310,7 @@ class Haze(Record):
     anisotropy: float = Field(0.26, ge=-0.8, le=0.85)
     albedo: Color = "f1ebe2"
     local_lights: bool = Field(False, exclude_if=lambda x: not x)
+    reflections: bool = Field(False, exclude_if=lambda x: not x)
 
     @model_validator(mode="after")
     def positive_size(self):
@@ -331,6 +332,14 @@ class WheelWake(Record):
 WeatherSeconds = Annotated[float, Field(strict=True, ge=0, le=5000000, allow_inf_nan=False)]
 
 
+class RainEnd(Record):
+    """Absolute second of the last drops on the weather clock."""
+
+    at_s: WeatherSeconds
+    fade_s: float = Field(1, ge=0, le=3600, allow_inf_nan=False)
+    dry_half_life_s: float = Field(300, ge=0.05, le=86400, allow_inf_nan=False)
+
+
 class Rain(Record):
     """Finite world-space rain volume. Wind in X/Z, downward speed in metres per second."""
 
@@ -342,10 +351,23 @@ class Rain(Record):
     wind: tuple[float, float] = (0.72, -0.19)
     speed: float = Field(7.7, ge=2, le=14)
     mm_per_hour: float = Field(24, gt=0, le=150)
+    end: RainEnd | None = Field(None, exclude_if=lambda x: x is None)
     scattering: float = Field(1.0, ge=0, le=10)
     wetness: float = Field(1.0, ge=0, le=1)
     resolution: Literal[512, 1024, 2048, 4096] = 2048
     wakes: list[WheelWake] = Field(default_factory=list, max_length=32, exclude_if=lambda x: not x)
+
+    def state(self, seconds):
+        """Fraction of visible drops and remaining film. Evaluate without history."""
+        if self.end is None:
+            return 1.0, self.wetness
+        left = self.end.at_s - (self.offset_s + seconds)
+        if left <= 0.0:
+            return 0.0, self.wetness * 2.0 ** (left / self.end.dry_half_life_s)
+        if self.end.fade_s == 0 or left >= self.end.fade_s:
+            return 1.0, self.wetness
+        t = left / self.end.fade_s
+        return t * t * (3.0 - 2.0 * t), self.wetness
 
     @model_validator(mode="after")
     def valid(self):

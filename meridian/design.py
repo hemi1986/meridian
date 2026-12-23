@@ -18,14 +18,15 @@ from .staging import Storyboard, stage
 def motion(text, index):
     for mode, pattern in (
         ("hold", "still statisch* unbewegt* locked fixed static"),
+        ("depart", "rueckwaerts zurueckweichen* zurueck entfernen* retreat pullback away"),
         ("cross", "seitwaerts vorbei seitlich* lateral* track* sideways"),
         (
             "approach",
-            "annaeher* naeher langsam* hinein durch vorwaerts approach* push* through toward* enter*",
+            "annaeher* naeher hinein durch vorwaerts approach* push* through toward* enter*",
         ),
-        ("depart", "rueckwaerts zurueckweichen* entfernen* retreat pullback away"),
         ("crane", "hoeher aufwaerts kranfahrt* crane rise rises"),
         ("orbit", "umrundet umkreis* bogen kreist orbit* arc"),
+        ("approach", "langsam*"),
     ):
         if seen(text, pattern):
             return mode
@@ -117,6 +118,16 @@ def subject(a, beat, text):
     for prop in (k for k in order if k in a.props):
         if all(o in (prop, a.audit[prop]["support"]) for o in order):
             return prop
+    if a.setting == "shore" and order:
+        if seen(text, "nah nahaufnahme* detail* macro* close* insert"):
+            framing = [k for k in order if k not in ("lake", "ridge")]
+            if framing:
+                return framing[0]
+        if "gate" in order:
+            return "gate"
+        if "pier" in order:
+            return "pier"
+        return order[0]
     if "shrine" in order and "gate" in order:
         return "shrine"
     if "house" in order and seen(text, "schiebetuer* tuer* doorway* inside* shoji* veranda*"):
@@ -131,6 +142,139 @@ def subject(a, beat, text):
     if not a.items:
         raise ValueError("no subject after exclusions. Choose objects via --guide")
     return next(iter(a.items))
+
+
+def shore_lens(a, key, text, close):
+    if key == "gate":
+        p = a.specs[key]
+        if close and seen(text, "wasserlinie* wasserstand* wasserfleck* waterline tide*"):
+            return dict(
+                target="gate:waterline",
+                radius=0.286,
+                pitch=11,
+                yaw=54,
+                arc=16,
+                pitch_arc=4,
+                fov=38,
+                fill=0.67,
+                iris_mm=5.1,
+                travel=0.16,
+                must_see=["gate:waterline"],
+            )
+        if close:
+            return dict(
+                target="gate:right",
+                radius=0.524,
+                pitch=1,
+                yaw=32,
+                arc=28,
+                pitch_arc=7,
+                fov=42,
+                fill=0.61,
+                iris_mm=8.2,
+                must_see=["gate:right"],
+            )
+        # Derive a common framing from real post spacing and roof height.
+        # Leave breathing room beyond the arch for the reflected sky.
+        h = p.height
+        half = p.opening * 0.5 + 0.356 * h
+        scale = max(h / 4.52, half / 3.08)
+        return dict(
+            target="gate:opening",
+            bias=(2.18 * scale, -0.126 * h, -0.36 * scale),
+            yaw=13,
+            pitch=1.16,
+            radius=2.69 * scale,
+            fov=40,
+            fill=0.6,
+            arc=7,
+            pitch_arc=1.92,
+            iris_mm=5.4,
+            travel=0.149,
+            sweep=9,
+            must_see=["gate:left", "gate:right", "gate:cap"],
+            safe_margin=0.073,
+            portrait=dict(
+                radius=2.44 * scale, bias=(0.56 * scale, 0.036 * h, -0.033 * scale), pitch=-1.85, yaw=11
+            ),
+        )
+    if key == "pier":
+        if close and seen(text, "tau* seil* hanf* schlinge* knoten* cord* rope* knot* hemp*"):
+            return dict(
+                target="pier:tie",
+                pitch=11,
+                yaw=151,
+                radius=0.206,
+                arc=14,
+                pitch_arc=5,
+                travel=0.169,
+                iris_mm=4.36,
+                fov=36,
+                must_see=["pier:tie"],
+            )
+        if close:
+            return dict(
+                target="pier:edge",
+                bias=(0.16, 0, 0.26),
+                radius=0.239,
+                pitch=24,
+                yaw=15,
+                arc=31,
+                pitch_arc=8,
+                iris_mm=6.9,
+                fov=42,
+            )
+        return dict(
+            target="pier:edge",
+            bias=(0, 0.26, 0.61),
+            yaw=16,
+            pitch=12,
+            arc=20,
+            pitch_arc=5,
+            radius=min(1.43, a.specs[key].length * 0.31),
+            fill=0.65,
+            fov=51,
+            iris_mm=7,
+        )
+    if key == "ridge":
+        # Face the distant bank from lake level. Target an actual point of
+        # relief instead of the centre of the full 360 degree footprint.
+        return dict(
+            target="ridge:shore",
+            radius=0.192 * a.specs[key].radius,
+            yaw=0,
+            pitch=-4.0,
+            arc=9,
+            pitch_arc=1.4,
+            travel=0.066,
+            fov=34,
+            fill=0.63,
+            portrait=dict(radius=0.148 * a.specs[key].radius),
+        )
+    if close:
+        return dict(
+            target="lake:ripple",
+            bias=(1.61, 0, 1.08),
+            radius=0.316,
+            yaw=7,
+            pitch=13,
+            arc=26,
+            pitch_arc=4,
+            iris_mm=3.0,
+            fov=40,
+            travel=0.21,
+        )
+    return dict(
+        target="lake:ripple",
+        radius=2.18,
+        bias=(0.347, 0.696, 0),
+        yaw=2,
+        pitch=5,
+        fov=48,
+        arc=12,
+        pitch_arc=4,
+        iris_mm=6.2,
+    )
 
 
 def frame(a, beat, text, i):
@@ -168,6 +312,8 @@ def frame(a, beat, text, i):
             lens.update(target=f"{who}:{anchor}")
         if a.audit[key]["support"] in a.shelves:
             lens.update(pitch=27, yaw=166 if "house" in a.rooms else 17, arc=38, pitch_arc=11)
+    elif a.setting == "shore" and key in ("gate", "pier", "lake", "ridge"):
+        lens.update(**shore_lens(a, key, text, close))
     elif key == "house":
         door = seen(text, "schiebetuer* tuer* schwelle* shoji* doorway* door* veranda*")
         if door and crossing(text):

@@ -1,5 +1,30 @@
 uniform bool reflectedLights;
 
+#ifdef REFLECT_AIR
+#include "air.glsl"
+uniform vec3 airTint;
+#endif
+vec3 throughAir(vec3 X,vec3 D,float reach,vec3 source){
+#ifdef REFLECT_AIR
+    vec2 span=volume(X,D);
+    float start=max(span.x,0.),end=min(span.y,reach);
+    if(start>=end)return source;
+    float sigma=airSigma(X,D,start,end);
+    float opacity=1.-exp(-sigma*(end-start));
+    float g=anisotropy;
+    float phase=.25*(1.-g*g)/pow(max(.0001,1.+g*g-2.*g*dot(D,sun)),1.5);
+    // One deterministic quadrature point in optical depth. Direct sky and
+    // sun illuminate the reflected air. Local panels remain a primary pass.
+    float s=start-log(max(.0000001,1.-.5*opacity))/sigma;
+    vec3 q=X+D*s;
+    float through=exp(-extinction*max(0.,volume(q,sun).y))*visible(q,sun);
+    vec3 inscatter=airTint*(sunlight*phase*through+ambient+fill*.15);
+    return mix(source,inscatter,opacity);
+#else
+    return source;
+#endif
+}
+
 // Importance sample one real panel at the mirror hit. Sampling a side of
 // the rectangle still works at a grazing angle or a narrow beam boundary.
 // Only that selected panel costs a shadow ray. Radiance varies with the
@@ -33,7 +58,7 @@ vec3 pathRadiance(vec3 origin,vec3 D,float rough,float backGain){
 #ifdef LIGHTNING
         radiance+=discharge(origin,D);
 #endif
-        return radiance;
+        return throughAir(origin,D,1600.,radiance);
     }
     Primitive face=faces[j];
     vec3 nn=faceNormal(face)*mat3(models[inst].inv);
@@ -50,7 +75,7 @@ vec3 pathRadiance(vec3 origin,vec3 D,float rough,float backGain){
             else if(kind==14)gain=35./1.38;
             else if(imported(kind))gain=1.;
         }
-        return abs(base)*lampGain(j)*(back?backGain:1.)*gain;
+        return throughAir(origin,D,t,abs(base)*lampGain(j)*(back?backGain:1.)*gain);
     }
     float nl=max(.0,dot(nn,sun));
     if(nl>.0)nl*=visible(origin+D*t+nn*.002,sun);
@@ -65,5 +90,5 @@ vec3 pathRadiance(vec3 origin,vec3 D,float rough,float backGain){
         value+=reflectedLocal(origin+D*t+nn*.0008,nn);
         seed=saved;
     }
-    return base*value;
+    return throughAir(origin,D,t,base*value);
 }

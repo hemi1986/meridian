@@ -9,7 +9,7 @@ import math
 import random
 import re
 
-from .artdirection import STOCK, Request, Stock, clauses, matches, plain, prop_targets
+from .artdirection import STOCK, WATERGATE, Request, Stock, clauses, matches, plain, prop_targets
 from .catalog import recipe
 from .generators import landscape, rural
 from .io import digest
@@ -18,6 +18,7 @@ from .venue import Venue
 
 # Primary subject, sparse complements, normal dressing, rich extras.
 CONTEXT = {
+    "shore": ("lake", ("ridge",), (), ()),
     "valley": ("house", ("ground", "forest"), ("leaves",), ("crate", "jar", "pot")),
     "glasshouse": (
         "table",
@@ -189,14 +190,22 @@ def choose(analysis, guide):
             if "house" in disabled:
                 raise ValueError(f"{k}: the house was excluded. Supply a position")
             suggest("house", "support")
-    if setting != "valley":
-        for k in list(items):
-            if k in STOCK and STOCK[k].support == "site" and k not in ("leaves", "houseglass"):
-                if k in guide.objects:
-                    raise ValueError(f"{k}: this site object requires the valley setting")
-                items.pop(k)
-                if not (setting == "glasshouse" and k in ("house", "forest")):
-                    analysis["review"].append(dict(subject=k, issue="outside_setting"))
+    shore_only = {"lake", "ridge", "pier"}
+    for k in list(items):
+        if k not in STOCK or STOCK[k].support != "site" or k == "houseglass":
+            continue
+        if setting == "shore":
+            if k in shore_only | {"gate", "lantern", "leaves"}:
+                continue
+        elif k not in shore_only and (setting == "valley" or k == "leaves"):
+            continue
+        if k in guide.objects:
+            raise ValueError(
+                f"{k}: this site object requires the {'shore' if k in shore_only else 'valley'} setting"
+            )
+        items.pop(k)
+        if not (setting == "glasshouse" and k in ("house", "forest")):
+            analysis["review"].append(dict(subject=k, issue="outside_setting"))
     if setting != "glasshouse" and "houseglass" in items:
         if "houseglass" in guide.objects:
             raise ValueError("houseglass requires the glasshouse setting")
@@ -204,6 +213,17 @@ def choose(analysis, guide):
         analysis["review"].append(dict(subject="houseglass", issue="outside_setting"))
     if not items or guide.density != "bare":
         suggest(primary, "setting")
+    if setting == "shore":
+        if "lake" in disabled:
+            raise ValueError("shore needs lake")
+        suggest("lake", "support")
+        if any(
+            guide.objects.get(k, Request()).pos is None
+            for k in items.keys() - {"lake", "ridge", "pier", "gate"}
+        ):
+            if "pier" in disabled:
+                raise ValueError("supply a position or allow a pier to support the requested props")
+            suggest("pier", "support")
     if setting == "valley":
         if "ground" in disabled:
             raise ValueError("valley needs ground")
@@ -355,7 +375,15 @@ class Arrangement:
         else:
             if kind not in STOCK:
                 raise ValueError(f"{key}: supply kind or asset in guide.objects")
-            stock = STOCK[kind]
+            stock = WATERGATE if self.setting == "shore" and kind == "gate" else STOCK[kind]
+            if self.setting == "shore" and kind in ("lantern", "leaves"):
+                stock = Stock(stock.words, stock.asset, stock.colors, "pier")
+        if self.setting == "shore" and key in ("lake", "ridge", "gate", "pier"):
+            expected = WATERGATE if key == "gate" else STOCK[key]
+            if stock.asset != expected.asset:
+                raise ValueError(
+                    f"{key}: shore requires {expected.asset}. Give another object its own name"
+                )
         if recipe(stock.asset).family != "static":
             raise ValueError(f"{key}: choose a rigid built-in recipe")
         return opt, kind, stock
@@ -664,6 +692,73 @@ class Arrangement:
                 self.reason.pop("leaves")
         return {"camera_inside": False}
 
+    def shore(self):
+        """Own one still water level and an unbroken horizon for all shots."""
+        n = ["bare", "sparse", "normal", "rich"].index(self.guide.density)
+        sea = self.condition
+        chop = 0.57 if sea["storm"] else 0.4 if sea["wind"] else 0.21
+        if self.guide.weather:
+            chop = min(1.28, 0.18 + 0.14 * math.hypot(*self.guide.weather.wind))
+        water = self.put("lake", defaults={"chop": chop})
+        origin = self.audit["lake"]["pos"]
+        if "ridge" in self.reason:
+            hills = self.put(
+                "ridge",
+                origin,
+                defaults=dict(
+                    radius=119,
+                    relief=22,
+                    trees=(0, 1600, 4650, 9150)[n],
+                    detail=n,
+                ),
+            )
+            if self.audit["ridge"]["pos"] != origin:
+                raise ValueError("the ridge and lake must share their origin")
+            # The entire inner ridge fits inside a circle of radius
+            # 1.313 + .329 nominal radii. Include it at any relative yaw.
+            if water.span < 3.29 * hills.radius:
+                raise ValueError(
+                    "lake.span must cover the entire inner bank (at least 3.29 × ridge.radius)"
+                )
+        x, y, z = origin
+        if "gate" in self.reason:
+            # Painted shrine timber is red unless a measured or authored
+            # colour or a noun modifier describes it more precisely.
+            defaults = {}
+            if self.palette["paint"]["method"] not in ("guide", "region"):
+                defaults["paint"] = "bc3922"
+            self.put("gate", (x - 2.7, y, z - 0.5), yaw=-9, defaults=defaults)
+        if "pier" in self.reason:
+            pier = self.put(
+                "pier",
+                (x + 1.32, y, z + 7.64) if "gate" in self.reason else origin,
+                yaw=14 if "gate" in self.reason else 0,
+            )
+            self.shelves["pier"] = dict(
+                on="pier:top", size=(pier.width - 0.14, pier.length - 0.07), height=3, gap=0.024, items=[]
+            )
+        for name in ("gate", "pier"):
+            if name not in self.items:
+                continue
+            u, v, w = self.audit[name]["pos"]
+            if abs(v - y) > 1e-6:
+                raise ValueError(
+                    f"{name}: pos.y must be at the still level of the lake. Adjust height instead"
+                )
+            ext = (
+                math.hypot(pier.length, pier.width * 0.5 + 0.25)
+                if name == "pier"
+                else math.hypot(
+                    self.specs[name].opening * 0.5 + 0.356 * self.specs[name].height,
+                    0.35 * self.specs[name].height,
+                )
+            )
+            if math.hypot(u - x, w - z) + ext > min(
+                water.span * 0.5, hills.radius * 0.687 if "ridge" in self.items else math.inf
+            ):
+                raise ValueError(f"{name}: move the structure within the guaranteed stretch of open water")
+        return {"camera_inside": False}
+
     def interior(self):
         floor = dict(size=(self.width, self.depth), height=self.height, gap=0.105)
         room = dict(floor=floor)
@@ -748,6 +843,8 @@ class Arrangement:
                 continue
             opt, kind, stock = self.item(key)
             on = opt.on or stock.support
+            if on == "floor" and self.setting == "shore":
+                on = "pier"
             if on == "floor" and self.setting == "valley":
                 on = "room"
             if on != "floor" and on not in self.shelves:
@@ -858,7 +955,7 @@ class Arrangement:
             at = float(timestamp[1].replace(",", ".")) if timestamp else round(a + (end - a) * 0.45, 4)
             if not a <= at < end:
                 raise ValueError(f"line {b.line}: lightning time outside shot. Use absolute seconds")
-            strikes.append(dict(at_s=at))
+            strikes.append(dict(at_s=at, strength=0.154) if self.setting == "shore" else dict(at_s=at))
             if visible_bolt(line):
                 self.visible_flashes.append(at)
         return dict(
@@ -908,6 +1005,14 @@ class Arrangement:
                 (0.019, 0.024, 0.034),
             ),
         }[light]
+        if self.setting == "shore" and light == "storm":
+            direction, sun, sky, fill, ambient = (
+                (0.26, 0.64, -1),
+                (0.056, 0.058, 0.066),
+                "34405a",
+                (0.096, 0.128, 0.177),
+                (0.048, 0.071, 0.09),
+            )
         if self.palette["sky"]["method"] in ("guide", "region"):
             sky = self.palette["sky"]["color"]
         panels = []
@@ -967,6 +1072,19 @@ class Arrangement:
                     specular=0.23,
                 )
             )
+        elif self.setting == "shore":
+            x, y, z = self.audit["lake"]["pos"]
+            if light == "storm":
+                env["exposure"] = 0.665
+                panels.append(
+                    dict(
+                        pos=(x - 4.6, y + 8.6, z + 5),
+                        aim=(x, y, z),
+                        size=(23, 12),
+                        radiance=(0.49, 0.498, 0.522),
+                        specular=0.3,
+                    )
+                )
         elif self.setting != "valley":
             panels.append(
                 dict(
@@ -1007,19 +1125,31 @@ class Arrangement:
                 albedo="ced8e2" if light == "storm" else "eee8dc",
                 anisotropy=0.42,
             )
-        if self.condition["rain"]:
+        if self.setting == "shore":
+            env["haze"] = dict(
+                center=(x, y + 45, z),
+                size=(1100, 150, 1100),
+                extinction=(0.0058 if light == "storm" else 0.0047 if weather["mist"] else 0.0021),
+                albedo="c7d8ec" if light in ("night", "storm") else "eee8dc",
+                anisotropy=0.31,
+                reflections=True,
+            )
+        damp = self.condition.get("after_rain", False)
+        if self.condition["rain"] or damp:
             env["rain"] = dict(
-                center=[0, 6, 0],
+                center=[x, y + 6, z] if self.setting == "shore" else [0, 6, 0],
                 size=[49, 19, 44],
                 wind=weather["wind"],
                 scattering=4.3 if self.condition["storm"] else 1.74,
                 mm_per_hour=51 if self.condition["storm"] else 18,
                 wetness=self.condition["wet"],
             )
+            if damp:
+                env["rain"]["end"] = dict(at_s=0.0)
         return env
 
     def build(self):
-        params = self.valley() if self.setting == "valley" else self.interior()
+        params = {"valley": self.valley, "shore": self.shore}.get(self.setting, self.interior)()
         self.dress()
         venue = Venue(
             version=1,
