@@ -1,0 +1,315 @@
+# Y-up, +X along the spindle. All lengths are in metres.
+version: 1
+title: Werkstatt · Akkuschrauber 15
+seed: 15
+parameters:
+  axis: 0.145
+  motor: 0.032
+  chuck: 0.016
+  grip: 0.031
+  foot_length: 0.086
+  foot_width: 0.051
+  foot_height: 0.034
+finishes:
+  shell: {surface: phenolic, color: "c72c17", edge_mm: 0.7}
+  inset: {surface: phenolic, color: "951b0c", edge_mm: 0.4}
+  grip: {surface: vulcanized, color: "292829", edge_mm: 0.55}
+  rim: {surface: phenolic, color: "212125", edge_mm: 0.25}
+  slot: {surface: gum, color: "100f10", edge_mm: 0.12}
+  stripe: {surface: carpaint, color: "e34114", edge_mm: 0.2}
+  iron: {surface: steelwork, color: "77716b", edge_mm: 0.15}
+  silver: {surface: brightwork, color: "bdb69e", edge_mm: 0.12}
+  ink: {surface: lacquer, color: "efe1bb", edge_mm: 0}
+parts:
+  drive:
+    pos: [0, $axis, 0]
+    rot: [0, 90, 0]
+  casing:
+    parent: drive
+    finish: shell
+    shape:
+      kind: turn
+      bore: 0.002
+      edge: 0.0006
+      segments: 48
+      stations:
+        - [-0.094, {param: motor, factor: 0.59}]
+        - [-0.092, {param: motor, factor: 0.76}]
+        - [-0.087, {param: motor, factor: 0.9}]
+        - [-0.078, $motor]
+        - [-0.035, $motor]
+        - [-0.029, {param: motor, factor: 1.045}]
+        - [0.01, {param: motor, factor: 1.045}]
+        - [0.016, $motor]
+  back:
+    parent: drive
+    pos: [0, 0, -0.093]
+    finish: shell
+    shape: {kind: cylinder, radius: {param: motor, factor: 0.54}, depth: 0.003, segments: 40}
+  exhaust:
+    parent: drive
+    pos: [0, 0, -0.0944]
+    finish: slot
+    shape: {kind: box, size: [0.018, 0.0018, 0.0006]}
+    repeat: {kind: grid, counts: [1, 3, 1], step: [0, 0.0036, 0]}
+  vents:
+    parent: drive
+    repeat: {kind: radial, count: 8}
+  vent:
+    parent: vents
+    pos: [{param: motor, offset: -0.00045}, 0, -0.066]
+    finish: inset
+    shape: {kind: box, size: [0.001, 0.009, 0.023]}
+  slits:
+    parent: vents
+    pos: [{param: motor, offset: 0.00014}, 0, -0.066]
+    finish: slot
+    shape: {kind: box, size: [0.00055, 0.0017, 0.02]}
+    repeat: {kind: grid, counts: [1, 3, 1], step: [0, 0.0033, 0]}
+  joint:
+    parent: drive
+    finish: inset
+    shape:
+      kind: turn
+      bore: 0.005
+      edge: 0.00025
+      segments: 48
+      stations:
+        - [-0.048, {param: motor, offset: 0.00035}]
+        - [-0.046, {param: motor, offset: 0.00035}]
+  gearbox:
+    parent: drive
+    finish: rim
+    shape:
+      kind: turn
+      bore: 0.002
+      edge: 0.0006
+      segments: 48
+      stations:
+        - [0.002, {param: motor, factor: 1.06}]
+        - [0.016, {param: motor, factor: 1.06}]
+        - [0.019, $motor]
+        - [0.031, $motor]
+        - [0.035, $chuck]
+  gear_ribs:
+    parent: drive
+    pos: [{param: motor, factor: 1.055}, 0, 0.009]
+    finish: grip
+    shape: {kind: box, size: [0.002, 0.004, 0.014]}
+    repeat: {kind: radial, count: 12}
+  clutch:
+    parent: drive
+    finish: stripe
+    shape:
+      kind: turn
+      bore: 0.005
+      edge: 0.0003
+      segments: 48
+      stations:
+        - [0.019, {param: motor, offset: 0.0006}]
+        - [0.027, {param: motor, offset: 0.0006}]
+  graduations:
+    parent: drive
+    pos: [{param: motor, offset: 0.00065}, 0, 0.023]
+    finish: rim
+    shape: {kind: box, size: [0.00035, 0.00068, 0.003]}
+    repeat: {kind: radial, count: 24}
+  collar:
+    parent: drive
+    finish: rim
+    shape:
+      kind: turn
+      bore: 0.002
+      edge: 0.0006
+      segments: 48
+      stations:
+        - [0.031, {param: chuck, factor: 1.08}]
+        - [0.046, {param: chuck, factor: 1.08}]
+        - [0.048, $chuck]
+        - [0.054, $chuck]
+        - [0.055, {param: chuck, factor: 0.89}]
+  jaw:
+    parent: drive
+    finish: grip
+    shape:
+      kind: turn
+      bore: 0.005
+      edge: 0.0006
+      segments: 48
+      stations:
+        - [0.053, {param: chuck, factor: 0.89}]
+        - [0.056, $chuck]
+        - [0.073, $chuck]
+        - [0.078, {param: chuck, factor: 0.94}]
+        - [0.087, {param: chuck, factor: 0.63}]
+  flutes:
+    parent: drive
+    pos: [{param: chuck, offset: -0.00015}, 0, 0.066]
+    finish: rim
+    shape: {kind: box, size: [0.0019, 0.0021, 0.0215]}
+    repeat: {kind: radial, count: 28}
+  sleeve:
+    parent: drive
+    finish: silver
+    shape:
+      kind: turn
+      bore: 0.005
+      edge: 0.0006
+      segments: 48
+      stations:
+        - [0.086, {param: chuck, factor: 0.61}]
+        - [0.09, {param: chuck, factor: 0.55}]
+  inside:
+    parent: drive
+    pos: [0, 0, 0.079]
+    finish: slot
+    shape: {kind: cylinder, radius: 0.006, depth: 0.007, segments: 24}
+  jaws:
+    parent: drive
+    pos: [0.0044, 0, 0.087]
+    finish: iron
+    shape: {kind: cylinder, radius: 0.00165, depth: 0.007, segments: 8}
+    repeat: {kind: radial, count: 3}
+  badge_mount:
+    parent: drive
+    pos: [0, 0, 0]
+    repeat: {kind: radial, count: 2}
+  badge:
+    parent: badge_mount
+    pos: [{param: motor, factor: 1.035, offset: -0.0012}, 0, -0.018]
+    rot: [0, 90, 0]
+    finish: rim
+    shape: {kind: panel, size: [0.039, 0.021, 0.005], corner: 0.005, edge: 0.0008}
+  border:
+    parent: badge_mount
+    pos: [{param: motor, factor: 1.035, offset: 0.00136}, 0, -0.018]
+    rot: [0, 90, 0]
+    finish: stripe
+    shape: {kind: panel, size: [0.035, 0.017, 0.00065], corner: 0.003, edge: 0.0002}
+  plaque:
+    parent: badge_mount
+    pos: [{param: motor, factor: 1.035, offset: 0.0018}, 0, -0.018]
+    rot: [0, 90, 0]
+    finish: slot
+    shape: {kind: panel, size: [0.033, 0.015, 0.00055], corner: 0.0025, edge: 0.00017}
+  chevron:
+    parent: badge_mount
+    pos: [{param: motor, factor: 1.035, offset: 0.00212}, 0, -0.026]
+    rot: [26, 0, 0]
+    finish: stripe
+    shape: {kind: box, size: [0.00025, 0.009, 0.0026]}
+    repeat: {kind: grid, counts: [1, 1, 3], step: [0, 0, 0.0042]}
+  index:
+    parent: badge_mount
+    pos: [{param: motor, factor: 1.035, offset: 0.0021}, 0.002, -0.01]
+    finish: ink
+    shape: {kind: box, size: [0.0002, 0.0014, 0.009]}
+  index_low:
+    parent: badge_mount
+    pos: [{param: motor, factor: 1.035, offset: 0.0021}, -0.002, -0.01]
+    finish: ink
+    shape: {kind: box, size: [0.0002, 0.001, 0.009]}
+    repeat: {kind: grid, counts: [1, 2, 1], step: [0, 0.002, 0]}
+  shoulder:
+    pos: [0, $axis, 0]
+  throat:
+    parent: shoulder
+    finish: shell
+    shape: {kind: extrude, depth: {param: grip, factor: 1.13},
+      outline: [[-0.081, -0.009], [-0.074, -0.021], [-0.065, -0.028], [-0.052, -0.03], [-0.045, -0.039], [0.009, -0.039], [0.018, -0.033], [0.017, -0.008]]}
+  switch:
+    parent: shoulder
+    pos: [-0.009, -0.036, 0]
+    finish: rim
+    shape: {kind: panel, size: [0.019, 0.008, {param: grip, factor: 1.24}], corner: 0.003, edge: 0.0009}
+  trigger:
+    parent: shoulder
+    finish: rim
+    shape: {kind: extrude, depth: 0.022,
+      outline: [[-0.014, -0.033], [0.014, -0.033], [0.014, -0.04], [0.006, -0.043], [0.003, -0.05], [0.004, -0.055], [0.009, -0.06], [0.007, -0.064], [-0.018, -0.064]]}
+  handle:
+    finish: shell
+    shape: {kind: extrude, depth: $grip,
+      outline: [[-0.069, 0.021], [-0.062, 0.037], [-0.06, 0.073], [-0.052, 0.101], [-0.056, {param: axis, offset: -0.021}], [-0.01, {param: axis, offset: -0.018}], [-0.009, 0.095], [-0.016, 0.064], [-0.024, 0.039], [-0.013, 0.028], [-0.004, 0.018]]}
+  rubber:
+    finish: grip
+    shape: {kind: extrude, depth: {param: grip, offset: 0.0015},
+      outline: [[-0.067, 0.035], [-0.065, 0.07], [-0.06, 0.092], [-0.055, 0.108], [-0.061, {param: axis, offset: -0.024}], [-0.04, {param: axis, offset: -0.024}], [-0.01, {param: axis, offset: -0.036}], [-0.012, 0.094], [-0.031, 0.091], [-0.043, 0.084], [-0.048, 0.069], [-0.052, 0.045], [-0.057, 0.037]]}
+  treads:
+    pos: [-0.059, 0.063, 0]
+    rot: [0, 0, -8]
+    finish: rim
+    shape: {kind: box, size: [0.011, 0.0015, {param: grip, offset: 0.0022}]}
+    repeat: {kind: grid, counts: [1, 6, 1], step: [0, 0.004, 0]}
+  fastener:
+    pos: [-0.03, 0.068, 0]
+    finish: inset
+    shape: {kind: cylinder, radius: 0.004, depth: {param: grip, offset: 0.0009}, segments: 24}
+  screw:
+    pos: [-0.03, 0.068, 0]
+    finish: iron
+    shape: {kind: cylinder, radius: 0.0026, depth: {param: grip, offset: 0.0015}, segments: 12}
+  screw_recess:
+    pos: [-0.03, 0.068, 0]
+    finish: slot
+    shape: {kind: cylinder, radius: 0.00146, depth: {param: grip, offset: 0.0019}, segments: 6}
+  pack:
+    pos: [-0.017, 0, 0]
+  sole:
+    parent: pack
+    pos: [0, 0.003, 0]
+    rot: [-90, 0, 0]
+    finish: grip
+    shape: {kind: panel, size: [{param: foot_length, offset: -0.003}, {param: foot_width, offset: -0.003}, 0.006], corner: 0.011, edge: 0.002}
+  battery:
+    parent: pack
+    pos: [0, {param: foot_height, factor: 0.5, offset: 0.002}, 0]
+    rot: [-90, 0, 0]
+    finish: shell
+    shape: {kind: panel, size: [$foot_length, $foot_width, {param: foot_height, offset: -0.004}], corner: 0.013, edge: 0.004}
+  seam:
+    parent: pack
+    pos: [0, 0.007, 0]
+    rot: [-90, 0, 0]
+    finish: inset
+    shape: {kind: panel, size: [{param: foot_length, offset: 0.0006}, {param: foot_width, offset: 0.0006}, 0.0014], corner: 0.013, edge: 0.00036}
+  socket:
+    parent: pack
+    pos: [-0.017, {param: foot_height, offset: -0.001}, 0]
+    rot: [-90, 0, 0]
+    finish: shell
+    shape: {kind: panel, size: [0.059, 0.044, 0.014], corner: 0.014, edge: 0.005}
+  latch:
+    parent: pack
+    pos: [{param: foot_length, factor: 0.5, offset: -0.001}, 0.012, 0]
+    rot: [0, 90, 0]
+    finish: rim
+    shape: {kind: panel, size: [0.027, 0.009, 0.004], corner: 0.003, edge: 0.0008}
+  tabs:
+    parent: pack
+    pos: [{param: foot_length, factor: 0.5, offset: 0.001}, 0.012, 0]
+    finish: grip
+    shape: {kind: box, size: [0.0014, 0.001, 0.02]}
+    repeat: {kind: grid, counts: [1, 3, 1], step: [0, 0.0022, 0]}
+  plate:
+    parent: pack
+    pos: [0, 0.015, 0]
+    finish: rim
+    shape: {kind: panel, size: [0.046, 0.012, {param: foot_width, offset: 0.0006}], corner: 0.002, edge: 0.00065}
+  bars:
+    parent: pack
+    pos: [-0.013, 0.015, 0]
+    rot: [0, 0, -19]
+    finish: stripe
+    shape: {kind: box, size: [0.0028, 0.006, {param: foot_width, offset: 0.00095}]}
+    repeat: {kind: grid, counts: [3, 1, 1], step: [0.0044, 0, 0]}
+  stamp:
+    parent: pack
+    pos: [0.008, 0.015, 0]
+    finish: ink
+    shape: {kind: box, size: [0.019, 0.00084, {param: foot_width, offset: 0.00085}]}
+    repeat: {kind: grid, counts: [1, 3, 1], step: [0, 0.0021, 0]}
+anchors:
+  center: {pos: [0, 0.095, 0]}
+  nose: {parent: shoulder, pos: [0.09, 0, 0]}
+  heel: {parent: pack, pos: [0, 0, 0]}

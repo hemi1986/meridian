@@ -46,6 +46,8 @@ Setze im Objekt die erhaltene ID als `params.source` und zusätzlich in `refs` e
 
 Nutze die [Modellbeschaffung](../../../docs/Modellbeschaffung.md) und `schema model-catalog --json`. Beschreibe je fehlender Objekt-ID die erforderliche Funktion und bekannte Maße in `props.ID.need`. Ergänze nach Bedarf `maps`, `min_texture_px`, `max_triangles` und `detail`. Prüfe `requests.json` und gleiche zuerst lokale Modelle mit `source-props Auftrag/breakdown.json --catalog Katalog.yaml --out Fundus --json` ab. Mehrere Kataloge lassen sich gemeinsam durchsuchen.
 
+Passt kein Katalogeintrag zum konkreten Vorbild, gib das Messpaket an [studio-generator](../studio-generator/SKILL.md) für [fit-prop](../../../docs/Bildmodell.md). Registriere bei Bedarf `Fitted.kit.yaml` samt Prüfsumme des gebauten `Fitted.mprop`. Bewahre Herkunft von Vorlagen, Modell und Material getrennt auf. Für freie Formen funktioniert weiterhin ein extern erstelltes GLB.
+
 Bei Lücken kann ein Lieferant einen weiteren Katalog zum betroffenen `request` liefern. Prüfe Quelle, Rechte, Freigabe und Hash vor einem externen Abruf. Ein Download braucht pro Aufruf `--fetch-from HOST`. Der Katalog selbst erteilt keine Freigabe. Verwende für unklare Angebote die Ablehnungsgründe in `selection.json`. Prüfe bei Gleichstand die Bilder, bevor du `need.prefer` auf eine ID setzt.
 
 Kontrolliere im Ergebnis `ready`, `needs_placement`, reale Maße, die verwendeten Materialkarten und den Auflagepunkt. Nutze bei überhängender Geometrie `pivot: foot`. Ein gelieferter Fundus lässt sich mit `--catalog Fundus/catalog.yaml` wiederverwenden. Gib den ganzen Ordner weiter, wenn die Rechte das erlauben.

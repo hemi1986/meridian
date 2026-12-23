@@ -51,6 +51,8 @@ Bei [Mehrkanal-EXRs](../../../docs/Filmkanaele.md) kontrolliere die RGB-Summe un
 
 ## Bilder, Modellreferenzen und Ton abgleichen
 
+Für `fit-prop` öffne [Bildmodell](../../../docs/Bildmodell.md), `Fit.html` und `fit.json`. Prüfe vor allem die Ansicht mit `purpose: holdout`, Randkontakt, lokale Fehler, `search.at_bound`, `search.no_observed_effect` und `depth_estimated`. Eine gute Überdeckung belegt nur die Silhouette aus den geprüften Richtungen. Prüfe Material und kleine Anbauteile am inszenierten Objekt. Melde bei `verified: false` den fehlenden oder fehlgeschlagenen unabhängigen Nachweis.
+
 Prüfe `guides ORDNER --json`, die Anzahl der Abschnitte und die Clipping-Zahlen der Tiefenbilder. Stelle die Maske mit `guides ORDNER --mask OBJEKT --out AUSWAHL --json` her. Kontrolliere Vordergrund, Verdeckung, Anbauteile, Ausschnitte und ausdrücklich auch Bilder, auf denen das Objekt fehlt. Bewerte Bewegungen nur dort, wo `valid` gesetzt ist. An Schnitten muss das Feld leer bleiben. Die Kontrollfilme dienen der Sichtprüfung, Modelladapter verwenden die Rohdaten.
 
 Für eine konkrete Fläche nutze `probe ORDNER --frame BILD --pixel X Y --follow 4 --json` mit ganzzahligen Pixeln der Referenz. Prüfe Objektname, Tiefe, Weltposition und Abbruchgrund. Nutze `compare Regie.yaml --measure --out Vergleich.html --json` für die Sichtung mit Meterskala und Pfeilen. Mit P lässt sich ein Pixel untersuchen. Halte den zusätzlichen Ordner `Vergleich.Messung` bei der Seite. Das Messwerkzeug zeigt die Geometrieprobe auch über dem fertigen Film. Prüfe Glas und Partikel zusätzlich im Render.

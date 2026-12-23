@@ -32,6 +32,8 @@ Verwende `brief`, wenn die Schnittzeiten feststehen. Überführe frei formuliert
 
 ## Lokale starre Modelle und Größen aus Fotos
 
+Für [Modellierung nach Bildern](../../../docs/Bildmodell.md) sammle pro Hauptobjekt eine Gesamtansicht, eine andere Perspektive, ein sicheres Maß und gegebenenfalls ein Materialdetail. Lege vor dem Modellieren ein eigenes Bild als `holdout` zurück. Liefere je Ansicht das Original, Credit, eine deckungsgleiche Ganzmaske, eine Außenkontur oder ein freigestelltes PNG und die Kameradaten. Trenne unveränderliche Messpunkte für `solve` von variablen Modellankern in `points`. Dokumentiere Verdeckungen und angenommene Maße. Eine generierte Ansicht kann Proportionen ändern.
+
 Verwende [Modellfundus](../../../docs/Modellfundus.md) für eigene starre GLB- oder MProp-Dateien in `design`. Trenne `observations[].subjects` einer Bildstudie von `props.<id>.mesh` mit eigenen Angaben zu Herkunft und Nutzungsrechten. Belege die Zuordnung zwischen Bild und Modell. Wenn du eine GLB-Größe aus dem Foto ableitest, wähle genau eine Achse und eine Referenzstrecke in vergleichbarer Tiefe. Lass `scale` weg und prüfe `measured_m`, `unscaled_m` und `size_m`. Native MProp-Dateien haben feste metrische Maße.
 
 ## Formuliere den Zweck vor der Suche

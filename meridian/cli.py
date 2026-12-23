@@ -182,6 +182,9 @@ def parser():
     c.add_argument("design", type=Path, help="The original design folder or its design.json")
     c.add_argument("--out", type=Path, required=True, help="New JSON file")
     c.add_argument("--cache", type=Path, help="Original studio's local geometry cache")
+    c = cmd("fit-prop", "Fit a parametric kit to measured silhouettes and check unseen views on CPU")
+    c.add_argument("plan", type=Path)
+    c.add_argument("--out", type=Path, required=True, help="New folder for recipe, prop and comparisons")
     c = cmd("build-prop", "Compile a declarative kit into a reusable .mprop")
     c.add_argument("recipe", type=Path)
     c.add_argument("--out", type=Path, required=True, help="New .mprop file")
@@ -343,6 +346,7 @@ def parser():
             "credit",
             "camera-fit",
             "shape-check",
+            "prop-fit",
             "blockout",
             "proof",
             "story",
@@ -854,6 +858,10 @@ def execute(a):
         from .sourcing import acquire
 
         return acquire(a.plan, a.out, catalog=a.catalog, fetch_from=a.fetch_from)
+    if k == "fit-prop":
+        from .fitting import fit_prop
+
+        return fit_prop(a.plan, a.out)
     if k == "build-prop":
         from .kit import build_prop
 
@@ -951,6 +959,7 @@ def execute(a):
 
             return dict(schema=kit_schema())
 
+        from .fit_views import PropFit
         from .plate import Header
         from .production import Production
         from .proof import Proof
@@ -970,6 +979,7 @@ def execute(a):
                 "credit": Credit,
                 "camera-fit": CameraFit,
                 "shape-check": ShapeCheck,
+                "prop-fit": PropFit,
                 "blockout": Blockout,
                 "proof": Proof,
                 "stage": Storyboard,

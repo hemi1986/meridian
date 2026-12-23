@@ -234,8 +234,20 @@ class Part(Mount):
         return self
 
 
+class Derived(Record):
+    """Tie dimensions and pivots to one continuous parameter, without expressions."""
+
+    param: Name
+    factor: StrictFloat = 1.0
+    offset: StrictFloat = 0.0
+
+
 def substitute(value, params, used):
     if isinstance(value, dict):
+        if isinstance(value.get("param"), str):
+            ref = Derived.model_validate(value)
+            number = substitute("$" + ref.param, params, used)
+            return number * ref.factor + ref.offset
         return {k: substitute(v, params, used) for k, v in value.items()}
     if isinstance(value, list):
         return [substitute(v, params, used) for v in value]
@@ -250,7 +262,7 @@ def substitute(value, params, used):
 
 class Kit(Record):
     """Static prop. Local XYZ angles in degrees, lengths in metres. A numeric value inside
-    parts, anchors or finishes may use a literal $name from parameters before validation."""
+    parts, anchors or finishes may use $name or {param: name, factor: 1, offset: 0}."""
 
     version: Literal[1]
     title: str = Field(min_length=1, max_length=120)
@@ -344,13 +356,14 @@ def kit_schema():
     def allow_parameter(node):
         if isinstance(node, dict):
             if node.get("type") in ("number", "integer"):
-                return {"anyOf": [node, {"$ref": "#/$defs/ParameterRef"}]}
+                return {"anyOf": [node, {"$ref": "#/$defs/ParameterRef"}, {"$ref": "#/$defs/Derived"}]}
             return {k: allow_parameter(v) for k, v in node.items()}
         if isinstance(node, list):
             return [allow_parameter(item) for item in node]
         return node
 
     definitions = allow_parameter(schema["$defs"])
+    definitions["Derived"] = Derived.model_json_schema()
     definitions["ParameterRef"] = {
         "type": "string",
         "pattern": r"^\$[a-z][a-z0-9_-]{0,47}$",

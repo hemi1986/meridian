@@ -84,6 +84,8 @@ CODE = (
     "fixtures/sourcing/Storyboard.md",
     "fixtures/sourcing/Regie.yaml",
     "fixtures/sourcing/Katalog.yaml",
+    "fixtures/fitting/Akkuschrauber.kit.yaml",
+    "fixtures/fitting/Fit.yaml",
     "fixtures/nah/Regie.yaml",
     "fixtures/nah/Storyboard.md",
     "fixtures/nah/Automatik.md",

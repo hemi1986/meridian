@@ -33,6 +33,8 @@ Wenn die Regie schon fertig vorliegt, genügt nach der ersten Analyse auch `pyth
 
 Das vollständige Beispiel besteht aus [Ventilator.kit.yaml](../fixtures/workshop/Ventilator.kit.yaml) und [Lochwand.kit.yaml](../fixtures/workshop/Lochwand.kit.yaml). Die Dateien sind unabhängig. Für eine Variante des Lüfters reichen zwei Parameter.
 
+Bei einem konkreten Bildvorbild verwende [Modellierung nach Bildern](Bildmodell.md). `fit-prop` baut aus einer flachen Frontkontur ein Rezept oder passt gewählte Maße eines vorhandenen Rezepts an.
+
 ```powershell
 python studio.py schema kit --json
 python studio.py build-prop fixtures/workshop/Ventilator.kit.yaml --set tilt=5 --set spokes=16 --out Arbeit/Luefter.mprop --json
@@ -63,7 +65,7 @@ anchors:
 
 | Feld oder Form | Bedeutung |
 | --- | --- |
-| `parameters` | Endliche Zahlen. `$name` ersetzt genau einen Zahlenwert. Keine Ausdrücke oder Dateiverweise. `--set` überschreibt einen vorhandenen Namen. |
+| `parameters` | Endliche Zahlen. `$name` übernimmt den Wert. `{param: breite, factor: 0.5, offset: -0.003}` ergibt die halbe Breite abzüglich 3 mm. Der Faktor ist standardmäßig 1, der Versatz 0. `--set` überschreibt einen vorhandenen Namen. |
 | `parts` | Schlüssel sind stabile IDs. Ohne `shape` und `finish` entsteht eine Gruppe. Jeder Teil kann einen `parent` besitzen. Ein Bauteil kann vor seinem Elternteil stehen. |
 | `pos`, `rot` | Lokale Meter und Grad, X dann Y dann Z. Y zeigt nach oben. Der Fuß eines Tischobjekts liegt auf y = 0. |
 | `box`, `cylinder`, `ring` | Quader mit materialabhängiger Kantenrundung, Zylinder entlang Z und Ring um Z. `edge_mm` überschreibt die Rundung für geeignete Quader. `wire` ist der Drahtradius. |
