@@ -25,6 +25,7 @@ SIGNALS = (
 def layers(project):
     env = project.scene.environment
     active = dict(
+        diffusion=any(m.scatter > 0 for m in project.materials),
         runoff=env.runoff,
         rain=env.rain,
         particles=project.rig.fx,
@@ -145,7 +146,7 @@ class FilmChannels:
         self.skins = renderer.future_skins
         self.illum = [keep(c.texture(self.size, 4, dtype="f2")) for _ in range(3)]
         self.reset = keep(c.framebuffer(self.illum))
-        other = [renderer.scatter] if renderer.diffusion else []
+        other = renderer.diffusion_targets
         self.target = keep(c.framebuffer([renderer.raw, *self.illum, *other], renderer.depth))
         self.target.depth_mask = False
         self.prev = keep(c.texture(self.size, 4, dtype="f2"))

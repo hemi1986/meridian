@@ -14,6 +14,7 @@ from PIL import Image
 from scipy.spatial.transform import Rotation
 
 from . import geo
+from .diffusion import profile as diffusion_profile
 
 FIRST = 32
 COMPONENTS = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
@@ -73,7 +74,7 @@ class Material:
             require(type(v) in (float, int) and 0 <= v <= cap, f"invalid material {name}")
             return float(v)
 
-        self.scatter = property_value("scatter_mm", 20)
+        self.scatter, self.diffusion_mm = diffusion_profile(optics.get("scatter_mm", 0))
         self.fiber = property_value("fiber")
         self.coat = property_value("coat")
         mode = mat.get("alphaMode", "OPAQUE")
@@ -481,6 +482,7 @@ class Model:
             occlusion_uv1=self.separate_uv,
             masked_materials=sum(m.masked for m in self.materials),
             clearcoat_materials=sum(m.varnish > 0 for m in self.materials),
+            spectral_materials=sum(bool(m.diffusion_mm) for m in self.materials),
             lower=self.low,
             upper=self.high,
             size_m=self.high - self.low,
@@ -541,7 +543,7 @@ def gpu_layers(ctx, materials, limit):
             metadata[0, index] = [*m.wrap, m.scale, m.strength]
             layer = -(slot + 1) if pool else slot
             metadata[1, index] = [*m.ao_wrap, float(m.ao_uv or m.ao_wrap != m.wrap), layer]
-            metadata[2, index] = [m.scatter, m.fiber, m.coat, 0]
+            metadata[2, index] = [m.scatter, m.fiber, m.coat, float(bool(m.diffusion_mm))]
             metadata[3, index] = [
                 m.varnish,
                 m.varnish_rough,

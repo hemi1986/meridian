@@ -74,7 +74,7 @@ class Profile:
         if self.instances:
             files.append("instances.py")
         if p.materials:
-            files.append("glb.py")
+            files.extend(["glb.py", "diffusion.py"])
         if p.rig.actors or p.rig.plates:
             files.append("deformation.py")
         if p.rig.actors:
@@ -324,6 +324,7 @@ class Renderer:
             e.kind in ("steam", "smoke") for e in self.scene.effects
         )
         channels = len(self.scene.environment.circuits)
+        self.spectral = any(m.diffusion_mm for m in project.materials)
         for name in ["sky", "surface", "depth", "combine", "film"]:
             vertex = shader(
                 "surface.vert" if name in ("surface", "depth") else "quad.vert",
@@ -336,6 +337,8 @@ class Renderer:
                 medium_shadows=self.medium_shadows and name == "surface",
                 rain=bool(name == "surface" and self.scene.environment.rain),
             )
+            if name == "surface" and self.spectral:
+                fragment = fragment.replace("\n", "\n#define SPECTRAL_DIFFUSION\n", 1)
             if name == "surface" and any(m.varnish for m in project.materials):
                 fragment = fragment.replace("\n", "\n#define GLTF_VARNISH\n", 1)
             if film_mask is not None and name in ("surface", "depth"):
@@ -508,14 +511,27 @@ class Renderer:
         self.target = c.framebuffer([self.raw], self.depth)
         self.target.depth_mask = False
         self.diffusion = any(m.scatter > 0 for m in project.materials)
+        self.diffusion_targets = []
         if self.diffusion:
-            program = c.program(vertex_shader=shader("quad.vert"), fragment_shader=shader("diffuse.frag"))
+            code = shader("diffuse.frag")
+            if self.spectral:
+                code = code.replace("\n", "\n#define SPECTRAL_DIFFUSION\n", 1)
+            program = c.program(vertex_shader=shader("quad.vert"), fragment_shader=code)
             program["irradiance"].value = 0
             self.diffuser = program
             self.diffuse_vao = c.vertex_array(program, [])
             self.scatter = c.texture(profile.size, 4, dtype="f2")
-            self.clear_scatter = c.framebuffer([self.scatter])
-            self.scattering = c.framebuffer([self.raw, self.scatter], self.depth)
+            self.diffusion_targets.append(self.scatter)
+            if self.spectral:
+                from .diffusion import texture as profiles
+
+                self.scatter_support = c.texture(profile.size, 4, dtype="f4")
+                self.profiles = profiles(c, project.materials)
+                self.items.extend([self.scatter_support, self.profiles])
+                self.diffusion_targets.append(self.scatter_support)
+                uniforms(program, hitSurface=20, kernels=21)
+            self.clear_scatter = c.framebuffer(self.diffusion_targets)
+            self.scattering = c.framebuffer([self.raw, *self.diffusion_targets], self.depth)
             self.scattering.depth_mask = False
             self.items.extend(
                 [program, self.diffuse_vao, self.scatter, self.clear_scatter, self.scattering]
@@ -681,17 +697,23 @@ class Renderer:
                 capture=drive.state(t)["capture"] if drive else 0.0,
             )
             self.draw_mesh(sh, name, vao)
+        gain = 2.0 ** (env.exposure + cam.ev) / self.options.samples
+        if signals:
+            signals.gather(gain=gain, first=sample_id == 1)
+            self.target.use()
         if self.diffusion:
             self.target.use()
             c.enable_only(gl.BLEND)
             c.blend_func = gl.ONE, gl.ONE
             self.scatter.use(0)
+            if self.spectral:
+                self.scatter_support.use(20)
+                self.profiles.use(21)
+                uniforms(self.diffuser, **axes, viewProjection=projection)
             self.diffuser["angle"].value = math.pi * halton(sample_id, 2)
             self.diffuse_vao.render(vertices=3)
-        gain = 2.0 ** (env.exposure + cam.ev) / self.options.samples
-        if signals:
-            signals.gather(gain=gain, first=sample_id == 1)
-            self.target.use()
+            if signals:
+                signals.gather("diffusion")
         xi = ((sample_id - 0.5) / self.options.samples, halton(sample_id, 2))
         if self.water:
             self.water.draw(t, eye, projection, sun, xi, lon)

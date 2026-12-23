@@ -17,7 +17,7 @@ from .io import checksum, digest, local, log, publish, read, revision, write_jso
 from .render import Renderer
 
 VERSION = 1
-EFFECTS = ("runoff", "rain", "particles", "panes", "plates", "haze")
+EFFECTS = ("diffusion", "runoff", "rain", "particles", "panes", "plates", "haze")
 
 
 def names(components):

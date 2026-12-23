@@ -128,11 +128,11 @@ Zwei Texturarrays je Kanal reservieren jeweils bis zu 16 Megatexels. Die regulä
 
 ### Optionale Oberflächeneigenschaften
 
-Ein Material in der GLB kann unter `extras.meridian` weitere optische Eigenschaften angeben. Alle drei Einträge sind als Zahl anzugeben und haben den Standardwert 0. Die üblichen PBR-Werte bleiben für andere glTF-Programme erhalten.
+Ein Material in der GLB kann unter `extras.meridian` weitere optische Eigenschaften angeben. Die drei Einträge sind optional und haben den Standardwert 0. Die üblichen PBR-Werte bleiben für andere glTF-Programme erhalten.
 
 | Feld | Bereich | Verwendung |
 |---|---|---|
-| `scatter_mm` | 0 bis 20 | Radius für die Streuung des diffusen Lichts in Millimetern. Zuerst an einem maßstäblichen Modell prüfen. |
+| `scatter_mm` | 0 bis 20 oder drei Werte | Als einzelne Zahl der bisherige Radius in Millimetern. Ein Array `[R, G, B]` wählt das [metrische Profil](Streuung.md) mit drei Streulängen. Je Kanal 0 oder 0,001 bis 20 mm. |
 | `fiber` | 0 bis 1 | Gewicht gerichteter Glanzlichter. Die U-Achse der ersten UV-Koordinaten muss in Faserrichtung verlaufen. |
 | `coat` | 0 bis 1 | Stärke einer glatten, spiegelnden Deckschicht für die rechteckigen Lichtquellen. |
 

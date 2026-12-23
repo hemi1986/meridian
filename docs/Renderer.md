@@ -128,6 +128,8 @@ Der Cache liegt unter `.meridian` oder dem explizit gewählten `--cache`. Er wir
 
 Die optionalen [Materialwerte](Vertraege.md#optionale-oberflächeneigenschaften) wirken für statische und bewegte GLB-Dateien. Die GPU projiziert den Streuradius anhand von Abstand, Auflösung und Bildwinkel. Bei aktiver Streuung speichert sie den diffusen Lichtanteil separat. Für jede Abtastung des Verschlusses verteilt `diffuse.frag` diesen Anteil in der Bildebene. Die drei Farbkanäle nutzen unterschiedliche Reichweiten. Unterschiede im projizierten Radius schwächen den Einfluss der Nachbarn ab. Spiegelnde Details bleiben scharf.
 
+Bei drei Millimeterwerten in `scatter_mm` projiziert das [metrische Streuprofil](Streuung.md) die Tastpunkte aus der lokalen Tangentialebene ins Kamerabild. Die zusätzlichen Flächendaten werden nur bei aktivem Profil angelegt. Im Filmkanal `diffusion` ist der Unterschied vor und nach der Streuung sichtbar.
+
 Das Verfahren schätzt die Lichtverteilung auf sichtbaren Flächen. Dünne Ohren im Gegenlicht, verdeckte Partien und verschiedene Oberflächen mit ähnlichen projizierten Radien sind Grenzfälle. Für die Durchleuchtung eines Volumens wäre eine zusätzliche Lösung nötig.
 
 Bei Fasern bestimmt die erste UV-Achse die Richtung zweier unterschiedlich breiter Glanzlichter. Die klare Deckschicht prüft den reflektierten Strahl gegen die Flächenleuchten und testet die Sichtbarkeit im Raum. So wandert etwa ein Reflex auf einer gewölbten Linse mit Kamera und Objekt. Für diese Effekte werden ausschließlich Geometrie, Material und Licht der Szene gebraucht.

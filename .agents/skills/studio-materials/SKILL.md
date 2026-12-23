@@ -43,6 +43,10 @@ Nutze für ein starres Set `inspect <Set> --frame N --height 1080 --pixel X Y --
 
 Prüfe bei einer gelieferten GLB den Eintrag `clearcoat_materials` im Modellbericht. Bei `KHR_materials_clearcoat` sind die Deckung, Rauheit und Oberflächennormale des Lacks von denen des Grundmaterials unabhängig. Lass die ältere Angabe `extras.meridian.coat` dort aus. Prüfe [Lack im Film](../../../docs/Klarlack.md) mit einem großen Licht im Reflex, einer seitlichen Kamera und einer Version ohne Beschichtung. Kontrolliere Geometrie, Belichtung und Abnutzung bei unveränderter Kamera.
 
+## Licht unter einer Oberfläche
+
+Verwende an einer maßstäblichen GLB `extras.meridian.scatter_mm` als Array dreier Längen nur bei einem passenden durchscheinenden Material. Prüfe [Streuung](../../../docs/Streuung.md) an einer scharfen Lichtkante und an einem farbigen Nachbarteil in zwei Entfernungen. In `passes` zeigt der signierte Kanal `diffusion` die Änderung. Schalte ihn im Mischer auf null, um die Grundbeleuchtung mit demselben Bild zu prüfen.
+
 ## Probe unter identischen Bedingungen
 
 ```powershell

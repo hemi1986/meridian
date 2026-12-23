@@ -44,10 +44,11 @@ Das Format ist [OpenEXR mit benannten Kanälen](https://openexr.com/en/latest/Op
 | --- | --- |
 | `R G B` | Filmbild im linearen Speicher des Renderers |
 | `sky` | Unverdeckter Hintergrund, einschließlich Himmel oder Planet |
-| `direct` | Direkte Beleuchtung der sichtbaren Oberflächen, einschließlich direkter Glanzlichter und der Korrektur für Lichtstreuung |
+| `direct` | Direkte Beleuchtung der sichtbaren Oberflächen einschließlich direkter Glanzlichter |
 | `bounce` | Diffuse indirekte Beleuchtung aus der gewählten GI-Betriebsart |
 | `reflection` | Spiegelung der Umgebung und Deckschicht. Direkt gesampelte Glanzlichter bleiben in `direct`. |
 | `emission` | Sichtbares Eigenleuchten der Oberflächen |
+| `diffusion` | Änderung durch Streuung unter einer GLB-Oberfläche. Negative Werte markieren abgegebenes, positive empfangenes Licht. |
 | `runoff` | Dynamischer Wasserlauf und Tropfen des Auslaufs. Bach und Pfützen aus Oberflächenmaterialien gehören zu den normalen Lichtanteilen. |
 | `rain` | Sichtbare Niederschlags- und Aufprallspuren. Die Nässe an Oberflächen und Regentropfen an Fenstern haben eigene Materialberechnungen. |
 | `particles` | Sichtbare Partikel wie Dampf, Rauch und Funken |

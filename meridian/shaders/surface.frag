@@ -29,8 +29,21 @@ layout(location=1) out vec4 filmBounce;
 layout(location=2) out vec4 filmReflection;
 layout(location=3) out vec4 filmEmit;
 layout(location=4) out vec4 outDiffusion;
+#ifdef SPECTRAL_DIFFUSION
+layout(location=5) out vec4 outSupport;
+#endif
 #else
 layout(location=1) out vec4 outDiffusion;
+#ifdef SPECTRAL_DIFFUSION
+layout(location=2) out vec4 outSupport;
+#endif
+#endif
+#ifdef SPECTRAL_DIFFUSION
+vec2 encodeSurface(vec3 n){
+    n/=max(1.e-12,abs(n.x)+abs(n.y)+abs(n.z));
+    if(n.z<0.)n.xy=(1.-abs(n.yx))*mix(vec2(-1.),vec2(1.),step(vec2(0.),n.xy));
+    return n.xy;
+}
 #endif
 
 float propCoord(float x,float mode){
@@ -185,6 +198,10 @@ void main(){
     float emit=0.;
     float cavity=1.;
     vec3 optics=vec3(0.);
+#ifdef SPECTRAL_DIFFUSION
+    outSupport=vec4(0.);
+    bool hasProfile=false;
+#endif
 #ifdef GLTF_VARNISH
     vec3 topN=Ng;
     vec2 top=vec2(0.);
@@ -409,7 +426,11 @@ void main(){
         int layer=kind-32;
         vec4 params=texelFetch(propLayers,ivec2(layer,0),0);
         vec4 secondary=texelFetch(propLayers,ivec2(layer,1),0);
-        optics=texelFetch(propLayers,ivec2(layer,2),0).xyz;
+        vec4 appearance=texelFetch(propLayers,ivec2(layer,2),0);
+        optics=appearance.xyz;
+#ifdef SPECTRAL_DIFFUSION
+        hasProfile=appearance.w>.5;
+#endif
         bool high=secondary.w<0.;
         vec3 tc=vec3(propCoord(uv.x,params.x),propCoord(uv.y,params.y),high ? -secondary.w-1. : secondary.w);
         vec4 colorTex,ormTex,emitTex,normalTex;
@@ -577,12 +598,20 @@ void main(){
 #ifdef GLTF_VARNISH
         if(top.x>0.)subsurface*=1.-coatShare;
 #endif
+#ifdef SPECTRAL_DIFFUSION
+        if(hasProfile){
+            // Preserve full metric depth even when sub-millimetre material
+            // radii fall well below half float precision in camera space.
+            outSupport=vec4(encodeSurface(Ng),1./gl_FragCoord.w,float(1+selfIndex*128+kind-32));
+            radius=-1.;
+        }
+#endif
         outDiffusion=vec4(clamp(subsurface,0.,260.),radius);
     }
     outColor=vec4(clamp(outLight,vec3(0.),vec3(260.)),1.);
 #ifdef FILM_SIGNALS
     // At peaks apportion the renderer's clamp to the same component colours.
-    // The remaining direct layer includes direct specular and the diffusion pass.
+    // The remaining direct layer includes direct specular. Diffusion is a later signed change.
     vec3 scaleLight=min(vec3(1.),vec3(260.)/max(outLight,vec3(.001)));
     vec3 gain=(1.-coatShare)*scaleLight;
     filmBounce=vec4(gain*cavity*bounce*diffuse,1.);

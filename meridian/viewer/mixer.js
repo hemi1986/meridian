@@ -11,7 +11,7 @@ $("proof").src=spec.proof;
 $("frame").textContent="BILD "+String(frame).padStart(4,"0")+" / "+spec.fps+" FPS";
 $("format").textContent="EXR "+size.join(" × ")+"   /   SDR-PROBE "+w+" × "+h+"   /   LINEAR REC.709";
 $("id").textContent="SET "+spec.source.slice(0,14);
-const labels={sky:"Himmel",direct:"Direktlicht",bounce:"Indirektes Licht",reflection:"Spiegelung",emission:"Eigenleuchten",runoff:"Wasserlauf",rain:"Regen",particles:"Partikel",panes:"Glasscheiben",plates:"Aufnahmen",haze:"Dunst"};
+const labels={sky:"Himmel",direct:"Direktlicht",bounce:"Indirektes Licht",reflection:"Spiegelung",emission:"Eigenleuchten",diffusion:"Streuung im Material",runoff:"Wasserlauf",rain:"Regen",particles:"Partikel",panes:"Glasscheiben",plates:"Aufnahmen",haze:"Dunst"};
 const tooltips={
     mix:"Die Regler verändern das lineare Filmbild vor der SDR-Umwandlung.",
     mask:selected.length?"Ausgewählt  ·  "+selected.join(", "):"Keine Auswahl. Beim Rendern mit --mask ein undurchsichtiges Objekt angeben.",

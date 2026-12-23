@@ -5,9 +5,18 @@
 uniform sampler2D irradiance;
 uniform float angle;
 out vec4 outColor;
+#ifdef SPECTRAL_DIFFUSION
+#include "diffusion.glsl"
+#endif
 void main(){
     ivec2 at=ivec2(gl_FragCoord.xy);
     vec4 center=texelFetch(irradiance,at,0);
+#ifdef SPECTRAL_DIFFUSION
+    if(center.a<0.){
+        outColor=vec4(metricDiffusion(at,center.rgb),0.);
+        return;
+    }
+#endif
     if(center.a<.14)discard;
     ivec2 end=textureSize(irradiance,0)-1;
     vec3 sum=vec3(0.),weights=vec3(0.);
@@ -22,6 +31,7 @@ void main(){
         vec3 kernel=(exp(-r*vec3(1.,2.22,4.2))+.615*exp(-r*vec3(3.6,6.1,10.)))*f;
         for(int side=-1;side<=1;side+=2){
             vec4 value=texelFetch(irradiance,clamp(at+side*delta,ivec2(0),end),0);
+            if(value.w<=0.)continue;
             float dz=abs(value.w-center.w)/max(.0001,center.w);
             vec3 w=kernel*(1.-smoothstep(.008,.045,dz));
             sum+=value.rgb*w;
