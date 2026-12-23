@@ -7,6 +7,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 from functools import lru_cache
 from pathlib import Path
 
@@ -119,6 +120,20 @@ def revision(*files):
     return digest([(file, checksum(PACKAGE / file)) for file in files])
 
 
+def _replace(source, target):
+    """Retry a transient Windows sharing conflict without exposing a partial file."""
+    for attempt in range(7):
+        try:
+            os.replace(source, target)
+            return
+        except OSError as exc:
+            # A reader without FILE_SHARE_DELETE can hold an otherwise
+            # replaceable checkpoint. Never remove the old one as a fallback.
+            if getattr(exc, "winerror", None) not in (5, 32, 33) or attempt == 6:
+                raise
+            time.sleep(0.02 * 2**attempt)
+
+
 @contextlib.contextmanager
 def publish(path):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -126,7 +141,7 @@ def publish(path):
     os.close(fd)
     try:
         yield Path(tmp)
-        os.replace(tmp, path)
+        _replace(tmp, path)
     finally:
         Path(tmp).unlink(missing_ok=True)
 
