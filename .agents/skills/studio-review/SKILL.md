@@ -7,6 +7,12 @@ description: "Use for quality assurance, troubleshooting and acceptance of a Mer
 
 <!--STUDIO_ROOT-->
 
+## Einen Entwurf vor dem Film prüfen
+
+Lies die [Selbstkontrolle](../../../docs/Selbstkontrolle.md). Setze `self-check Entwurf --out Sichtung --json` ein. Mit `--plan` gibst du feste Erwartungen vor, mit `--repair` erlaubst du einen Korrekturversuch. Prüfe `issues`, `director`, `history`, `rounds_remaining` und die Bilder. Öffne jedes Vorschaubild und seine Maske. Verwechsle ein sichtbares Teilstück mit Randkontakt nicht mit einem vollständig sichtbaren Motiv. Lies die einzelnen Messwerte am Anfang, in der Mitte und am Ende.
+
+Bewerte in `feedback.yaml` für jede Ansicht `material`, `wear`, `scale` und `light` mit `pass`, `issue` oder `pending`. Belege das Urteil in `note` an sichtbaren Details. Bei Mängeln schlage nur betroffene Felder in `changes` vor. Übernimm die Rückmeldung mit `self-check ENTWURF --previous Sichtung --feedback Sichtung/feedback.yaml --out Auswertung --json`. Setze für ENTWURF den zuletzt zurückgegebenen Pfad `design` ein. Bei Änderungen ergänze `--repair`. Rechne höchstens zwei Runden für alle Einstellungen zusammen. Neue Bilder brauchen eine neue Sichtung. Dokumentiere ungeklärte Punkte ausdrücklich. Die eigentliche Filmprüfung bleibt separat.
+
 Stelle den genauen Renderbefehl aus den Einstellungen der Lieferung wieder her. Halte beim Lesen des Caches Profil, kurze Kante, Samples, GI-Modus, Strahlenzahl, Atlas, Format, Verschluss, Reflexionen und HDR-Auswahl gleich. Bewerte das tatsächlich dekodierte Ergebnis.
 
 ```powershell

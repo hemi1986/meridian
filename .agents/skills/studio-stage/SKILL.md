@@ -13,6 +13,8 @@ Lies im [Szenenauftrag](../../../docs/Szenenauftrag.md) die Auflagen, gewünscht
 
 Für einen gelieferten [Modellfundus](../../../docs/Modellfundus.md) gib je Gegenstand die Begriffe als kurze wörtliche Phrasen, `on`, optional `anchor` und `mesh` unter `props` an. Verwende für die Dateipfade den Ordner der Regie als Bezug. Prüfe mit `design-library --guide Regie.yaml --json` die Maße, Anschlüsse und Herkunft. Wenn der Katalog unbenutzte private Dateien enthält, wähle vor dem vollständigen Prüflauf eine projektbezogene Auswahl. `design` liest nur ausgewählte Modelle.
 
+Gib der [Selbstkontrolle](../../../docs/Selbstkontrolle.md) für jede kritische Einstellung die zusätzlich nötigen Objekte in `shots.ID.subjects`, den Mindestbildanteil und den verlangten Rand mit. Lege für bewusste Ausschnitte `whole: false` und `margin: 0` fest. Prüfe beide Formate bei einer Hochkantlieferung. Eine feste Kamera oder ein gesperrtes Set bleibt geschützt.
+
 Überprüfe nach `design` die erkannten Wörter unter `analysis.beats`, die IDs und Maße in `props` sowie Auflage und Anzahl unter `objects`. Kontrolliere die Bildausschnitte der Druckflächen und die tatsächlichen Ziele je Einstellung. Mehrere Kopien haben dreistellige Endnummern. Übernimm für eine identische Wiederholung `brief.json` und die erzeugte `guide.yaml` mit den gepinnten Modellen. Prüfe die Kameras in beiden Formaten.
 
 Für die automatische Erstausstattung verwende `design` nach [Weltenbau](../../../docs/Weltenbau.md). Arbeite mit dem gelieferten `brief.json` oder dem zeitlich gegliederten Markdown. Nutze `--guide` für Aufstellorte, Materialproben und Messstrecken. Archiviere den gesamten Entwurf mit seinen Studien, Nachweisen, `set-proof.json` und dem aufgelösten Drehplan.

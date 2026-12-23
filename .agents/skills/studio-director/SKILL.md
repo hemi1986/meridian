@@ -13,6 +13,8 @@ Ist ein bestimmtes Vorbild für ein Hauptobjekt entscheidend, nutze [Modellierun
 
 Bei einer Zeittabelle prüfe zuerst `design-library --json`. Für erfasste Motive baut `design Storyboard.md --images Bilder --out Entwurf --json` ein gemeinsames Set und beide Kamerapläne. Kontrolliere `review`, `Design.html`, die Bilder und den Weg jeder Kamera. Für fehlende Motive und eigene Einstellungen nutze die weiteren Schritte in [Weltenbau](../../../docs/Weltenbau.md).
 
+Führe vor dem Filmrender eine [visuelle Selbstkontrolle](../../../docs/Selbstkontrolle.md) am aufgebauten Entwurf aus. Halte Pflichtmotive, Formate, bekannte Maße und beabsichtigte Anschnitte vorab in `schema self-check` fest. Verwende `self-check Entwurf --plan Pruefplan.yaml --out Sichtung --repair --json`. Bewahre den ersten Versuch. Für die nächste Sichtung zählen der zurückgegebene `design`-Ordner, `--previous` und die ausgefüllte Bewertung aus `studio-review`. Lasse zusammen mit `--protect-views` höchstens zwei Korrekturrunden über den gesamten Auftrag zu. Berichte anschließend offene Mängel.
+
 Arbeite im Studio-Stamm mit `studio.cmd` und `studio.py`. In PowerShell gelten die folgenden Befehle. Auf anderen Plattformen ersetze `.\studio.cmd` durch `python studio.py` in der Python-3.12-Umgebung. Ersetze Beispielpfade durch das konkrete Projekt. Lies den JSON-Rückgabewert, prüfe `ok` und den Exitcode. Fortschritt steht auf stderr.
 
 ## Von einer Geschichte zum neuen Schauplatz

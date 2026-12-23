@@ -9,6 +9,8 @@ description: "Use when a Meridian object looks synthetic, tiled, overly shiny, w
 
 Prüfe zuerst eine große Referenz derselben Oberfläche bei schrägem Lichteinfall. Lege fest, wo Metall freiliegt, wo Lack oder Isolierung darüber liegt und welche Teile regelmäßig angefasst werden.
 
+In der [Selbstkontrolle](../../../docs/Selbstkontrolle.md) bewerte Material und Alterung getrennt. Prüfe Glanz, Kantenlicht, Fugen und Gebrauchsspuren an Griffen und Auflagen. Vergleiche dasselbe Objekt über die Einstellungen. Benenne im Feld `note` die konkrete Stelle. Schlage nur dann `objects.ID.color` oder `objects.ID.wear` vor, wenn das gewählte Rezept sie unterstützt. Wenn der Eindruck aus der Geometrie kommt, dokumentiere den offenen Modellfehler.
+
 ## Zuordnung
 
 - Nutze für `kit.solid@1` die Oberflächen aus `.\studio.cmd describe kit.solid@1 --json`. Angegebene Farben sind sechs hexadezimale sRGB-Ziffern ohne Raute. Setze sie in YAML in Anführungszeichen. Ein fester Weißabgleich erleichtert den Vergleich.

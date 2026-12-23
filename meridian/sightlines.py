@@ -9,11 +9,12 @@ from functools import lru_cache
 import numpy as np
 
 from .artdirection import Guide
+from .check_plan import MAX_ROUNDS
 from .generators.rural import Gate, rope_point
 from .io import digest
 from .layout import Footprint, overlap
 
-MAX_REBUILDS = 3
+MAX_REBUILDS = MAX_ROUNDS
 MAX_RAYS = 8192
 
 

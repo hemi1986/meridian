@@ -1,0 +1,24 @@
+# Deliberately omit the support to exercise storyboard review.
+version: 1
+density: bare
+seed: 501
+wear: 0.63
+props:
+  akkuschrauber:
+    words: [Akkuschrauber, Akkuschraubers, cordless drill]
+    anchor: center
+    mesh:
+      file: Akkuschrauber.kit.yaml
+      origin: authored
+      credit: "Meridian · Werkstatt 15 · MIT · Formreferenz YCB-Video, Xiang et al."
+      rights: licensed
+      use: Maßmodell als Hauptobjekt auf der Werkbank zeigen.
+objects:
+  table: {at: [-1.9, -2.35], yaw: 0, params: {depth: 1.08}}
+  akkuschrauber: {at: [0.02, 0.13], yaw: -8}
+  tools: {at: [0.50, 0.12], yaw: 17}
+  oil: {at: [0.28, -0.21], yaw: 35}
+  lamp: {at: [-0.39, -0.18], yaw: 34, color: "623a27"}
+shots:
+  shot-001: {target: akkuschrauber:center, mode: approach, pitch: 15, yaw: 24, radius: 0.26, fov: 40, fill: 0.76, travel: 0.16, iris_mm: 6}
+  shot-002: {target: akkuschrauber:center, mode: orbit, pitch: 12, yaw: 20, radius: 0.119, fov: 32, fill: 0.87, sweep: 24, iris_mm: 2.8}

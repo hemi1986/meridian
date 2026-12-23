@@ -11,6 +11,8 @@ Entwirf eine zusammenhängende Welt im Studio-Stamm. Nutze `docs/Ablauf.md`, `do
 
 Nutze beim [Szenenauftrag](../../../docs/Szenenauftrag.md) für jedes Pflichtobjekt eine dauerhafte ID aus `breakdown.json`. Prüfe Raummaße und ihre Herkunft, Vordergrund, Hintergrund, Zahl der Exemplare und Kontaktflächen. `support` bezeichnet eine Auflage. Eine Wandmontage mit offener Höhe braucht eine feste Weltposition in `objects.ID.pos`. Unterscheide von Meridian ergänzte Ausstattung von tatsächlich im Bild verlangten Gegenständen. Behalte das gemeinsame Set über alle Blickwinkel.
 
+Für die [Selbstkontrolle](../../../docs/Selbstkontrolle.md) dokumentiere bekannte Sollmaße in Metern mit Toleranz und ausdrücklich gewünschte Auflagen unabhängig vom Entwurf. Prüfe Lücken, Einsinken und gemeldete Dreieckspaare. Unterscheide reale Durchdringung, gewollten Kontakt und fehlende Referenzmaße. Freie Weltpositionen brauchen bei gefordertem Bodenkontakt `on: floor` im Prüfplan.
+
 ## Raum und Kontinuität
 
 - Bestimme aus einer belastbaren Größenangabe mindestens ein Referenzmaß. Notiere Schätzungen getrennt. Nutze Meter, Sekunden, Grad, eine rechtshändige Welt mit +Y nach oben und +Z zur Vorderseite. Lokale Transformationen folgen X, Y, Z. Eine Drehung um +Z bewegt +X nach +Y.

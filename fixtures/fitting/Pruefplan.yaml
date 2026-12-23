@@ -1,0 +1,8 @@
+version: 1
+objects:
+  akkuschrauber:
+    size_m: {width: 0.185, height: 0.18}
+    tolerance: 0.08
+shots:
+  shot-001: {whole: true, min_visible: 0.9, margin: 0.02}
+  shot-002: {whole: true, min_visible: 0.9, margin: 0.02}

@@ -178,6 +178,18 @@ def parser():
         metavar="HOST",
         help="Allow pinned HTTPS files from this exact host for this call only. Default offline",
     )
+    c = cmd("self-check", "Measure a staged design on CPU, collect visual feedback and limit revisions")
+    c.add_argument("design", type=Path)
+    c.add_argument(
+        "--out", type=Path, required=True, help="New folder for Check.html, previews and check.json"
+    )
+    c.add_argument("--plan", type=Path, help="Optional object and shot requirements, see schema self-check")
+    c.add_argument("--cache", type=Path)
+    c.add_argument(
+        "--repair", action="store_true", help="Try one batch of targeted corrections in a fresh design"
+    )
+    c.add_argument("--previous", type=Path, help="Previous check folder for this design")
+    c.add_argument("--feedback", type=Path, help="Completed feedback.yaml from --previous")
     c = cmd("set-proof", "Record mesh data and anchor transforms for a staged design")
     c.add_argument("design", type=Path, help="The original design folder or its design.json")
     c.add_argument("--out", type=Path, required=True, help="New JSON file")
@@ -346,6 +358,7 @@ def parser():
             "credit",
             "camera-fit",
             "shape-check",
+            "self-check",
             "prop-fit",
             "blockout",
             "proof",
@@ -844,6 +857,18 @@ def execute(a):
         from .score import cues
 
         return dict(music=cues(a.score))
+    if k == "self-check":
+        from .self_check import self_check
+
+        return self_check(
+            a.design,
+            a.out,
+            plan=a.plan,
+            cache=a.cache,
+            repair=a.repair,
+            previous=a.previous,
+            feedback=a.feedback,
+        )
     if k == "set-proof":
         from .model_record import record
 
@@ -950,6 +975,7 @@ def execute(a):
         from .assembly import Assembly, Prefabs
         from .blockout import Blockout
         from .briefing import Briefing, Credit
+        from .check_plan import CheckPlan
         from .compare import Comparison
         from .coverage import Brief
         from .director import Direction, Move, Story
@@ -975,6 +1001,7 @@ def execute(a):
                 "scene": Scene,
                 "brief": Briefing,
                 "design": Guide,
+                "self-check": CheckPlan,
                 "model-catalog": ModelCatalog,
                 "credit": Credit,
                 "camera-fit": CameraFit,
