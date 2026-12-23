@@ -2,7 +2,7 @@
 // coordinate is cumulative transit time, integrated along the actual bed.
 const int CEDAR=193, SLATE=194, LOAM=195, MOSS=196, REED=197, WASHI=198;
 const int TILE_ROOF=199, CURRENT=200, CANOPY=201, STONEWARE=202, LIME=203;
-const int LAKE=204, DISTANT=205, PIGMENT=206;
+const int LAKE=204, DISTANT=205, PIGMENT=206, HEMP=207;
 
 void landscapeFinish(inout vec3 a,vec3 G,inout float rough,inout float metal,
                      inout vec2 bump,inout float patina,inout float cavity,inout float water){
@@ -119,6 +119,26 @@ void landscapeFinish(inout vec3 a,vec3 G,inout float rough,inout float metal,
         bump=vec2(.141*(bands.y-.5)+.143*(fibres.z-.5),.05*(pores.a-.5));
         cavity*=1.-.51*checks;
         rough=.49+.24*bands.w;
+    }else if(kind==HEMP){
+        // u wraps one ply. v measures arclength along its helical centreline.
+        // Integer turns and local dirt carry across the seam. Fade both
+        // scales of yarn before they alias on the receding line.
+        float lay=5.*uv.x-uv.y/.028;
+        float fibre=4.*lay+2.*uv.x-.196*pores.x+.038*m.x;
+        float coarse=1.-smoothstep(.15,.64,fwidth(lay));
+        float fine=1.-smoothstep(.12,.59,fwidth(fibre));
+        float groove=cos(6.283185*lay);
+        float thread=cos(6.283185*fibre);
+        float grime=smoothstep(.57,.777,.39*patchwork.w+.55*m.x+.214*pores.y);
+        vec2 st=vec2(uv.y*.64,sin(6.283185*uv.x)*.019);
+        vec4 lint=texture(randomMap,st+.045*patchwork.yz);
+        a*=mix(vec3(1.),vec3(.515,.574,.423),grime);
+        patina=.43*(lint.x-.5)+.37*(pores.a-.5)+.24*(m.y-.5)
+              -.227*coarse*groove+.17*fine*thread;
+        bump=vec2(1.,-.293)*(.131*coarse*sin(6.283185*lay)-.094*fine*sin(6.283185*fibre))
+            +.146*(pores.xy-.5);
+        cavity*=1.-.24*coarse*smoothstep(.37,.99,groove);
+        rough=.571+.209*lint.w+.078*grime;
     }else if(kind==REED || kind==WASHI){
         float width=kind==REED?.0044:.00088;
         float fibres=sin(uv.x*6.28318/width+pores.r)*exp(-px/width);

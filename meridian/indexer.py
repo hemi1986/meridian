@@ -38,6 +38,8 @@ LABELS = {
     "rural.shrine": ("Bergdorf", "Schrein"),
     "rural.lantern": ("Bergdorf", "Steinlaterne"),
     "rural.bridge": ("Bergdorf", "Holzsteg"),
+    "rural.pier": ("Seeufer", "Bootsanleger"),
+    "rural.watergate": ("Seeufer", "Torii im See"),
     "rural.chest": ("Bergdorf", "Kommode mit Eisenbeschlägen"),
     "rural.cushion": ("Bergdorf", "Sitzkissen"),
     "rural.house": ("Bergdorf", "Holzhaus mit Schiebetür"),

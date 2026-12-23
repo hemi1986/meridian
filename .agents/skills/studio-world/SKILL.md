@@ -50,3 +50,5 @@ Gib an die Kamera die Objekt-IDs, Zielanker, ungefähren Motivradien, freie Rich
 ## Seeufer
 
 Für ein offenes Gewässer mit Steg und Wald verwende `setting: shore`. Lies [See und Ufer](../../../docs/See.md). Liefere `lake` und `ridge` mit demselben Ursprung, `pier` und `gate` auf der Ruhehöhe. Die Länge des Anlegers verläuft vom seeseitigen Ende in lokaler +Z-Richtung. Stelle Gegenstände mit `on: pier` auf die Bohlen. Prüfe mindestens eine Totale und einen Blick knapp über der Wasserlinie. Bei einem stehenden Gewässer gehört der Wellengang zu `objects.lake.params.chop`. Verwende für einen abwärts fließenden Bach das Bergtal.
+
+Für eine Nahaufnahme am nassen Hanfseil prüfe `objects.pier.params.hitch` und `pier:tie`. [Ein Knoten in der Nahaufnahme](../../../docs/See.md#ein-knoten-in-der-nahaufnahme) zeigt, wie die Kreuzung, das lose Ende und die Materialvorgabe zusammengehören. Prüfe bei einem Variantenvergleich, ob du den Ort der Kamera über `--lock-mounts` festhalten willst.

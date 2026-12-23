@@ -952,6 +952,8 @@ def builder_sources(draw):
         files.extend(("generators/finishes.py", "generators/grove.py"))
     if source == "generators/rural.py":
         files.extend(("generators/landscape.py", "generators/atelier.py"))
+    if source == "generators/waterside.py":
+        files.append("generators/cordage.py")
     if source in ("generators/garden.py", "generators/waterside.py"):
         files.extend(
             (
@@ -1069,6 +1071,12 @@ ASSETS = {
         "Fixed pier, outboard edge at z=0. Painted pile caps, hemp handline and individually secured boards.",
         waterside.Pier,
         waterside.pier,
+        waterside.pier_marks,
+    ),
+    "rural.pier@2": Recipe(
+        "Close pier with split piles, salt marks, rolled iron caps, rivets and an optional clove hitch.",
+        waterside.Quayside,
+        waterside.quayside,
         waterside.pier_marks,
     ),
     "rural.watergate@1": Recipe(

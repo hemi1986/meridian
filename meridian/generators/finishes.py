@@ -56,7 +56,8 @@ START = FIRST + MAX_MATERIALS
     LAKE,
     DISTANT,
     PIGMENT,
-) = range(START, START + 47)
+    HEMP,
+) = range(START, START + 48)
 
 DIFFUSE = (
     0.74,
@@ -106,6 +107,7 @@ DIFFUSE = (
     0.095,  # still lake, majority of the outgoing light is specular
     0.71,  # far terrain and canopy
     0.61,  # painted timber, exposed to spray
+    0.73,  # weathered strands and whipping
 )
 
 SURFACES = {

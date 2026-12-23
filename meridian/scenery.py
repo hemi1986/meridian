@@ -9,7 +9,7 @@ import math
 import random
 import re
 
-from .artdirection import STOCK, WATERGATE, Request, Stock, clauses, matches, plain, prop_targets
+from .artdirection import MOORING, STOCK, WATERGATE, Request, Stock, clauses, matches, plain, prop_targets
 from .catalog import recipe
 from .generators import landscape, rural
 from .io import digest
@@ -370,8 +370,15 @@ class Arrangement:
                 "", data["asset"], support=self.guide.props[key].on, preset=tuple(data["params"].items())
             )
             return opt, kind, stock
+        tied = (
+            self.setting == "shore"
+            and kind == "pier"
+            and ("hitch" in opt.params or self.analysis.get("pier_hitch") and opt.params.get("line", True))
+        )
         if opt.asset:
             stock = Stock("", opt.asset)
+        elif tied:
+            stock = MOORING
         else:
             if kind not in STOCK:
                 raise ValueError(f"{key}: supply kind or asset in guide.objects")
@@ -379,7 +386,7 @@ class Arrangement:
             if self.setting == "shore" and kind in ("lantern", "leaves"):
                 stock = Stock(stock.words, stock.asset, stock.colors, "pier")
         if self.setting == "shore" and key in ("lake", "ridge", "gate", "pier"):
-            expected = WATERGATE if key == "gate" else STOCK[key]
+            expected = WATERGATE if key == "gate" else MOORING if tied else STOCK[key]
             if stock.asset != expected.asset:
                 raise ValueError(
                     f"{key}: shore requires {expected.asset}. Give another object its own name"
@@ -729,10 +736,13 @@ class Arrangement:
                 defaults["paint"] = "bc3922"
             self.put("gate", (x - 2.7, y, z - 0.5), yaw=-9, defaults=defaults)
         if "pier" in self.reason:
+            fields = self.guide.objects.get("pier", Request()).params
+            hitch = self.analysis.get("pier_hitch") and fields.get("line", True)
             pier = self.put(
                 "pier",
                 (x + 1.32, y, z + 7.64) if "gate" in self.reason else origin,
                 yaw=14 if "gate" in self.reason else 0,
+                defaults={"hitch": True} if hitch else {},
             )
             self.shelves["pier"] = dict(
                 on="pier:top", size=(pier.width - 0.14, pier.length - 0.07), height=3, gap=0.024, items=[]

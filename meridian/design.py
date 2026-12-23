@@ -4,7 +4,7 @@ import math
 import tempfile
 from pathlib import Path
 
-from .artdirection import Guide, describe, seen
+from .artdirection import Guide, describe, mooring, seen
 from .briefing import source_file
 from .catalog import recipe
 from .generators.landscape import channel
@@ -199,7 +199,11 @@ def shore_lens(a, key, text, close):
             ),
         )
     if key == "pier":
-        if close and seen(text, "tau* seil* hanf* schlinge* knoten* cord* rope* knot* hemp*"):
+        if (
+            close
+            and a.specs[key].line
+            and (mooring(text) or seen(text, "tau* seil* hanf* schlinge* knoten* cord* rope* knot* hemp*"))
+        ):
             return dict(
                 target="pier:tie",
                 pitch=11,

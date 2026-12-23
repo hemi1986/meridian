@@ -1,9 +1,10 @@
 """Waterline, pilings and forested shore. The still level of the lake is local Y=0."""
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from ..geo import *
 from ..spec import Color, Pose, Record
+from . import cordage
 from .atelier import Level, scar
 from .finishes import BRASS, CEDAR, DISTANT, LAKE, PIGMENT, REED, STEELWORK, TILE_ROOF, ZINC
 from .rural import board
@@ -419,11 +420,29 @@ class Pier(Record):
     line: bool = True
 
 
+class Quayside(Pier):
+    """Second construction with riven timber, fitted caps and a choice of tie."""
+
+    hitch: bool = False
+
+    @model_validator(mode="after")
+    def check_line(self):
+        if self.hitch and not self.line:
+            raise ValueError("pier.hitch requires line=true")
+        return self
+
+
 def pier_marks(p):
+    # The target sits just clear of the leading crossover, including loose yarns.
+    x = -p.width * 0.5 - 0.101
+    tie = (x, p.height + (0.54 if p.line else 0.25), 0.034)
+    if isinstance(p, Quayside) and p.hitch:
+        front = cordage.REST + 0.0281 + cordage.RAD + 0.012
+        tie = (x + sin(cordage.FRONT) * front, p.height + 0.54, 0.154 - cos(cordage.FRONT) * front)
     return {
         "top": Pose(pos=(0, p.height, p.length / 2)),
         "edge": Pose(pos=(0, p.height, 0)),
-        "tie": Pose(pos=(-p.width * 0.5 - 0.101, p.height + (0.54 if p.line else 0.25), 0.034)),
+        "tie": Pose(pos=tie),
         "foot": Pose(pos=(0, p.height, p.length)),
     }
 
@@ -445,18 +464,35 @@ def hawser(points, cord=0.0063):
     ]
 
 
-def handline(posts, y, c):
-    for p, q in zip(posts, posts[1:]):
+def handline(posts, y, c, hitch=False, wear=0.68, detail=False):
+    for index, (p, q) in enumerate(zip(posts, posts[1:])):
         p = p + Y * y + Z * 0.091
         q = q + Y * y - Z * 0.091
         t = np.linspace(0, 1, 1 + ceil(np.linalg.norm(q - p) * 73))[:, None]
-        arc = p + (q - p) * t - Y * (4 * t * (1 - t) * rr(0.128, 0.292))
+        # The end fitting has its own random sequence. Changing it must
+        # leave all the spans and piles beyond the next eye untouched.
+        sag = rr(0.128, 0.292)
+        state = random.getstate() if detail and index == 0 else None
+        arc = p + (q - p) * t - Y * (4 * t * (1 - t) * sag)
         # Tensioned hemp enters through a bored hole. Metal cheeks protect the wood.
-        for point, sign in ((p, 1), (q, -1)):
+        fittings = ((p, 1), (q, -1))
+        for point, sign in fittings[::-1] if state is not None else fittings:
+            if hitch and index == 0 and sign == 1:
+                continue
             for r, d, m in ((0.036, 0.01, STEELWORK), (0.019, 0.011, BRASS)):
                 rod(point - Z * 0.004 * sign, point + Z * d * sign, r, m, "58463c", 14, caps=True)
+        if hitch and index == 0:
+            anchor = posts[0] + Y * y
+            cordage.tie(anchor, q[2] - anchor[2] - 0.004, sag, c, wear)
+            if state is not None:
+                random.setstate(state)
+            continue
         for k, path in enumerate(hawser(arc)):
             tube(path, 0.0063, REED, tint(c, 0.73 + k * 0.11), 6, up=X)
+        if state is not None:
+            random.setstate(state)
+    if hitch:
+        return
     # Turn around the free post and a loose frayed end.
     p = posts[0] + Y * y
     a = np.linspace(0, 4.5 * pi, 211)[:, None]
@@ -489,6 +525,14 @@ def handline(posts, y, c):
 
 
 def pier(width, length, height, timber, rope, wear, line):
+    _deck(width, length, height, timber, rope, wear, line, False, False)
+
+
+def quayside(width, length, height, timber, rope, wear, line, hitch):
+    _deck(width, length, height, timber, rope, wear, line, True, hitch)
+
+
+def _deck(width, length, height, timber, rope, wear, line, detail, hitch):
     w = width * 0.5
     joists = max(3, 1 + ceil((width - 0.28) / 0.84))
     supports = np.linspace(-w + 0.14, w - 0.14, joists)
@@ -533,32 +577,10 @@ def pier(width, length, height, timber, rope, wear, line):
         posts = V((w + 0.101) * side, 0, 0) + Z * centres[:, None]
         for j, p in enumerate(posts):
             h = height + (0.72 if side < 0 and line else 0.295) + rr(-0.039, 0.044)
-            r = 0.099
-            lathe(
-                p,
-                [(r, -0.74), (r, -0.05), (r, 0.004), (r, 0.117), (r, 0.283), (r, h - 0.06), (r * 0.964, h)],
-                CEDAR,
-                tint(timber, rr(0.446, 0.728)),
-                24,
-            )
-            lathe(p, [(0.1, -0.052), (0.101, 0.032), (0.0995, 0.089), (0.098, 0.169)], CEDAR, "302f20", 24)
-            lathe(
-                p,
-                [
-                    (0.106, h - 0.083),
-                    (0.108, h - 0.078),
-                    (0.108, h - 0.065),
-                    (0.106, h - 0.052),
-                    (0.108, h - 0.011),
-                    (0.104, h + 0.005),
-                    (0.089, h + 0.012),
-                    (0.007, h + 0.016),
-                ],
-                STEELWORK,
-                "463a33",
-                24,
-            )
-            rod(p + Y * (h + 0.009), p + Y * (h + 0.02), 0.014, BRASS, "705241", 8, caps=True)
+            if detail:
+                piling(p, h, timber, wear, j == 0 and side < 0)
+            else:
+                plain_post(p, h, timber)
             at = p + Y * (beam_height - 0.067) + X * side * 0.098
             rod(at - X * 0.011 * side, at + X * 0.008 * side, 0.039, STEELWORK, "362f29", 16, caps=True)
             rod(at + X * 0.008 * side, at + X * 0.024 * side, 0.024, ZINC, "61594a", 6, caps=True)
@@ -575,4 +597,132 @@ def pier(width, length, height, timber, rope, wear, line):
                     step=0.288,
                 )
         if side < 0 and line:
-            handline(posts, height + 0.54, rope)
+            if detail:
+                first = posts
+            else:
+                handline(posts, height + 0.54, rope)
+    if detail and line:
+        handline(first, height + 0.54, rope, hitch, wear, True)
+
+
+def plain_post(p, h, timber):
+    r = 0.099
+    lathe(
+        p,
+        [(r, -0.74), (r, -0.05), (r, 0.004), (r, 0.117), (r, 0.283), (r, h - 0.06), (r * 0.964, h)],
+        CEDAR,
+        tint(timber, rr(0.446, 0.728)),
+        24,
+    )
+    lathe(p, [(0.1, -0.052), (0.101, 0.032), (0.0995, 0.089), (0.098, 0.169)], CEDAR, "302f20", 24)
+    lathe(
+        p,
+        [
+            (0.106, h - 0.083),
+            (0.108, h - 0.078),
+            (0.108, h - 0.065),
+            (0.106, h - 0.052),
+            (0.108, h - 0.011),
+            (0.104, h + 0.005),
+            (0.089, h + 0.012),
+            (0.007, h + 0.016),
+        ],
+        STEELWORK,
+        "463a33",
+        24,
+    )
+    rod(p + Y * (h + 0.009), p + Y * (h + 0.02), 0.014, BRASS, "705241", 8, caps=True)
+
+
+def piling(p, h, timber, wear, close):
+    """Weather checks are a depression in the shaft. Its outside radius fits the line."""
+    resolution = 64 if close else 32
+    count = 9 if close else 4
+    checks = sorted(random.sample(range(1, resolution), count))
+    y = np.unique(
+        np.r_[
+            [-0.74, -0.14, -0.024, 0.012, 0.048, 0.083, 0.101, 0.137, 0.165],
+            np.linspace(0.22, h - 0.052, 26 if close else 12),
+        ]
+    )
+    bands = []
+    cuts = []
+    for i in range(resolution + 1):
+        a = tau * i / resolution
+        bands.append(a)
+        cuts.append(0.0)
+        if i in checks:
+            # Three extra angular samples resolve the lips and valley of a split.
+            bands[-1] -= 0.028
+            bands.extend([a - 0.012, a, a + 0.012, a + 0.028])
+            cuts.extend([0.21, 1.0, 0.26, 0.0])
+    angle = np.array(bands)[None, :]
+    along = y[:, None]
+    phase = rr(0, tau)
+    drift = wear * (
+        0.0091 * np.sin(along * 19.0 + phase) + 0.006 * np.sin(along * 37 + np.cos(angle * 3.0))
+    )
+    a = angle + drift
+    cut = np.asarray(cuts)[None, :] * wear
+    waviness = 0.0018 + 0.0012 * np.sin(4 * a + phase) + 0.00049 * np.sin(9 * a + 3 * along)
+    groove = (
+        cordage.ramp(
+            0.34 + 0.68 * np.sin(17.0 * a + phase + 4.91 * along) + 0.31 * np.sin(18.0 * along + 5 * a)
+        )
+        * cut
+    )
+    rad0 = cordage.PILE - wear * waviness - 0.00478 * groove
+    pos = p + coord(rad0 * np.sin(a), along, rad0 * np.cos(a))
+    uv = coord(0.099 * angle + phase, along, 0)[:, :, :2]
+    base = np.array([0.59, 0.523, 0.48])
+    body = tint(timber, rr(0.68, 0.945))
+    # Salt marks the boundary of the splash zone. Blackened fibres wick up
+    # along the grain and around the stem, across the join in the cylindrical UV.
+    wet = 1.0 - cordage.ramp((along - 0.018 - 0.022 * np.sin(7.0 * angle + phase)) / 0.168)
+    streak = cordage.ramp((np.sin(angle * 15 + phase) + np.cos(angle * 4 + along * 2.6)) * 0.53 - 0.08)
+    salt = 0.29 * np.exp(-(((along - 0.114 - 0.021 * streak) / 0.014) ** 2)) * wear
+    lightness = 1.0 - 0.41 * wet - 0.33 * wear * streak - 0.63 * groove
+    color = body * np.maximum(0.104, lightness)[:, :, None] + salt[:, :, None] * base
+    normals = gridsurface(pos)
+    seam = unit(normals[:, 0] + normals[:, -1])
+    normals[:, 0] = normals[:, -1] = seam
+    grid(pos, CEDAR, color, uv, normals)
+    # A folded iron cap with a lower return, top seam and a recessed pin.
+    cap = np.array(
+        [
+            (0.092, -0.078),
+            (0.103, -0.0815),
+            (0.1068, -0.080),
+            (0.1071, -0.076),
+            (0.1052, -0.073),
+            (0.105, -0.023),
+            (0.1065, -0.016),
+            (0.107, -0.011),
+            (0.106, -0.004),
+            (0.101, 0.004),
+            (0.096, 0.006),
+            (0.016, 0.011),
+            (0.009, 0.009),
+        ]
+    )
+    t = np.linspace(0, tau, resolution + 1)[None, :]
+    d = 0.5 + 0.5 * np.sin(t * 7.0 + phase) * np.sin(t * 3.0)
+    crush = wear * (0.0011 * d + 0.0021 * cordage.ramp((d - 0.77) / 0.2))
+    r = cap[:, 0:1] - crush * np.clip((cap[:, 0:1] - 0.02) * 14, 0, 1)
+    z = cap[:, 1:2] + 0.0012 * np.sin(t * 5 + phase) * wear
+    shell = p + coord(np.sin(t) * r, h + z, np.cos(t) * r)
+    uv = coord(t * 0.105, cap[:, 1:2], 0)[:, :, :2]
+    metal = tint("604e3f", rr(0.79, 1.02))
+    rust = cordage.ramp((d - 0.64) * 4) * wear
+    dark = 1 - 0.33 * rust - 0.21 * np.exp(-(((z + 0.072) / 0.013) ** 2))
+    shell_color = metal * dark[:, :, None] + rust[:, :, None] * V(0.088, 0.012, 0.002)
+    normals = gridsurface(shell)
+    edge = unit(normals[:, 0] + normals[:, -1])
+    normals[:, 0] = normals[:, -1] = edge
+    grid(shell, STEELWORK, shell_color, uv, normals)
+    rod(p + Y * (h + 0.006), p + Y * (h + 0.018), 0.014, BRASS, "705241", 8, caps=True)
+    for j in range(5 if close else 3):
+        q = rad((j + 0.47) * tau / (5 if close else 3))
+        loc = p + Y * (h - 0.049 + rr(-0.003, 0.003))
+        rod(loc + 0.1007 * q, loc + 0.1068 * q, 0.0084, STEELWORK, "5d3c22", 10, caps=True)
+        rod(loc + 0.1067 * q, loc + 0.1095 * q, 0.0054, ZINC, "757062", 7, caps=True)

@@ -55,7 +55,7 @@ BASE = dict(
     leather="734533",
     sky="a9bacc",
 )
-SHORES = "bergsee* waldsee* stausee* seeufer* seespiegel* seeoberflaeche* bootsteg* anlegesteg* bootsanleg* seesteg* lake lakes lakeside lakeshore* lakefront pier jetty jetties"
+SHORES = "bergsee* waldsee* stausee* seeufer* seespiegel* seeoberflaeche* bootsteg* bootssteg* anlegesteg* bootsanleg* seesteg* lake lakes lakeside lakeshore* lakefront pier jetty jetties"
 SETTINGS = {
     "shore": SHORES,
     "valley": "bergdorf* bergdoerfer weiler holzhaus* holzhaeus* shrine* schrein schreine schreins torii* mountain-village village* minka* rural",
@@ -91,7 +91,7 @@ STOCK = {
         "site",
     ),
     "pier": Stock(
-        "bootsteg* anlegesteg* bootsanleg* seesteg* pier jetty jetties",
+        "bootsteg* bootssteg* anlegesteg* bootsanleg* seesteg* pier jetty jetties",
         "rural.pier@1",
         ("timber:wood",),
         "site",
@@ -260,6 +260,7 @@ STOCK = {
 
 # A gate on the waterline has bracing, tide marks and a painted finish.
 WATERGATE = Stock(STOCK["gate"].words, "rural.watergate@1", ("paint", "cap:roof"), "site")
+MOORING = Stock(STOCK["pier"].words, "rural.pier@2", STOCK["pier"].colors, "site")
 
 
 class Sample(Record):
@@ -401,7 +402,15 @@ def library(guide_path=None):
     info = dict(
         settings=SETTINGS,
         variants={
-            "shore": {"gate": {"asset": WATERGATE.asset, "channels": WATERGATE.colors, "support": "site"}}
+            "shore": {
+                "gate": {"asset": WATERGATE.asset, "channels": WATERGATE.colors, "support": "site"},
+                "pier": {
+                    "asset": MOORING.asset,
+                    "channels": MOORING.colors,
+                    "support": "site",
+                    "when": "rope knot or explicit hitch parameter",
+                },
+            }
         },
         slots=list(get_args(Slot)),
         objects={
@@ -684,6 +693,27 @@ def shore_words(hits, hints):
                 hints.setdefault(new, []).extend(hints.pop(old))
 
 
+def mooring(text):
+    """Use a local rope cue. Wind speeds, wood knots and negated cues do not request a hitch."""
+    rope = "tau seil seile seils hanfseil* handlauf* seilknoten* cord rope ropes handline hemp hawser"
+    specific = "mastwurf* webleinstek* webeleinstek* seilknoten* clove-hitch"
+    for line in text.splitlines():
+        terms = [token for _, token, negative in clauses(line) if not negative]
+        for j, t in enumerate(terms):
+            if matches(t, specific) or (t == "hitch" and j and terms[j - 1] == "clove"):
+                return True
+            if not matches(t, "knoten knot knotted geknotet* verknotet*"):
+                continue
+            if j and (
+                terms[j - 1].isnumeric()
+                or matches(terms[j - 1], "zwei drei vier fuenf sechs sieben acht neun zehn")
+            ):
+                continue
+            if any(matches(k, rope) for k in terms[max(0, j - 6) : j + 7]):
+                return True
+    return False
+
+
 def describe(doc, text, guide):
     # Exclude table header and time column. The parsed, verified beats carry the shot text.
     prose = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("|"))
@@ -721,6 +751,8 @@ def describe(doc, text, guide):
         if setting == "shore":
             shore_words(signals, {})
             shore_words(omitted, {})
+            if "pier" in found and "pier" not in suppress and mooring(b.text) and not signals:
+                signals["pier"] = "hitch"
         if not signals and key not in guide.shots:
             review.append(dict(shot=key, issue="no_subject_word", text=b.text))
         if seen(b.text, "figur* mensch* person* woman man frau mann kind character*"):
@@ -734,6 +766,7 @@ def describe(doc, text, guide):
         rows.append(dict(shot=key, words=signals, absent=list(omitted)))
     return dict(
         setting=setting,
+        **({"pier_hitch": True} if setting == "shore" and "pier" in found and mooring(story) else {}),
         condition=condition(story, guide),
         words=found,
         negatives=negative,

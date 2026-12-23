@@ -22,7 +22,7 @@ Starte im Studio-Ordner. Für den Entwurf und die Prüfung des Drehplans genügt
 | Bild | Worauf achten? |
 | --- | --- |
 | 7 und 24 | Der Blitz sollte neben dem Tor stehen. Der Bergrücken verdeckt das untere Ende. Im Hochformat Abstand zum Dach prüfen. |
-| 96 | Die Stränge des Seils sollen am Poller anliegen. Auf den Planken ist der letzte Regen zu sehen. |
+| 96 | Der Mastwurf am Pfosten zeigt zwei Durchgänge unter der schrägen Wicklung. Auf den Planken ist der letzte Regen zu sehen. |
 | 144 | Die Wasserlinie wandert an der alten dunklen Spur auf und ab. Die Reflexionen knicken am Pfosten ein. |
 | 191 | Kleine Wellen müssen sich bei einer Kamerafahrt über die Oberfläche bewegen. Bei einer stehenden Kamera zusätzlich zwei Zeiten vergleichen. |
 | 280 | Die Kamera entfernt sich. Kappe, Pfosten und Ufer behalten dieselben Proportionen und Gebrauchsspuren. |
@@ -69,7 +69,7 @@ objects:
   lake:
     params: {span: 570, chop: 0.53, phase: 1.8}
   pier:
-    params: {width: 2.16, length: 7.84, height: 0.54, line: true}
+    params: {width: 2.16, length: 7.84, height: 0.54, line: true, hitch: true}
   gate:
     params: {height: 4.52, opening: 2.77}
   ridge:
@@ -103,3 +103,13 @@ Die Geometrie von Steg, Bergen und Tor wird einmal gebaut. Die Ruhefläche dient
 Die Wellen folgen der Aufteilung in geometrische und kürzere optische Wellen, wie sie Mark Finch in [Effective Water Simulation from Physical Models](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models) beschreibt. Meridian berechnet 22 Richtungsanteile mit Wellenlängen von 4,27 m bis 1,9 cm. Die acht längsten verschieben das Gitter in Farb-, Tiefen- und Bewegungspass. Die Neigungen aller 22 gehen in die Spiegelung ein. Unterhalb eines Pixels wandert ihre Varianz in die Breite des Glanzes.
 
 Mit `haze.reflections: true` durchläuft auch der reflektierte Strahl die Luft bis zum nächsten Treffer oder Volumenende. Himmel und Sonne liefern die Näherung für das Streulicht im Spiegelbild. Lokale Leuchten streuen nur auf dem ersten Weg. Wellen brechen weder an Stränden noch schütten sie Wasser auf den Steg. Der [Bach](Weltenbau.md) und die [Rinne](Wasserwerk.md) besitzen eigene Strömungsmodelle.
+
+## Ein Knoten in der Nahaufnahme
+
+Im Storyboard fährt die Kamera an einem nassen Hanfseil und seinem Knoten vorbei. Für solche Hinweise wählt `design` das Rezept `rural.pier@2` mit gespaltenen Pfosten und vernieteten Metallkappen und setzt `objects.pier.params.hitch` auf `true`. Die gleiche Wahl trifft es bei „Mastwurf“ oder „clove hitch“. Eine Beschreibung des Windes in Knoten allein ändert den Steg nicht. Die Regie hat das letzte Wort. Ohne entsprechende Hinweise oder die Option `hitch` bleibt das frühere Rezept `rural.pier@1` aktiv. Mit `hitch: false` bleibt die einfache Wicklung erhalten, mit `line: false` entfällt das Seil. Eine ausdrückliche Kombination aus `line: false` und `hitch: true` führt zu einer Fehlermeldung.
+
+Das lange Seil läuft vom Auge am zweiten Pfosten um den Endpfosten herum. Die beiden inneren Windungen liegen unter der schrägen Kreuzung. Das lose Ende tritt seitlich aus und hängt zum Wasser. Die Silhouette der Umschlingung orientiert sich am [Mastwurf, USCG PTC Developer, CC0](https://commons.wikimedia.org/wiki/File:Clove_Hitch_-_ABoK_11_-_USCG.jpg). Das Foto zeigt ein blaues Geflecht auf einem hellen Rundholz. Das Hanfseil im Set folgt der Materialvorgabe des Storyboards. Der Verlauf ist für die Abbildung konstruiert. Kräfte, Seilzug und Reibung werden nicht simuliert.
+
+`pier:tie` zeigt auf die vordere Kreuzung. Kontrolliere ihre Sichtbarkeit in beiden Bildformaten. Mit `--cameras-from` und `--lock-mounts` lässt sich die frühere Kamerafahrt beibehalten, auch wenn der Zielpunkt durch den neuen Knoten verrückt wurde. Für den Vergleich mit einer bereits gebauten Szene muss der Ausgangsplan neben seinem Set liegen, wenn ihm die gespeicherten Aufhängungen fehlen.
+
+Die drei Stränge drehen sich entlang der Bogenlänge um eine mitgeführte Achse. Die Geometrie enthält die erhabene Wicklung, abstehende Fasern, einen kleinen Takling und das ausgefranste Ende. Im Film folgt der Glanz den einzelnen Garnen. Die feinste Zeichnung wird mit zunehmendem Abstand ausgeblendet. `tests/test_cordage.py` prüft an sechs Kombinationen aus Länge und Durchhang die Abstände der Strangachsen. Weitere Prüfungen betreffen die Ausrichtung der Dreiecke und die Wiederholbarkeit der Aufnahme.
