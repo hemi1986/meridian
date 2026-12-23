@@ -661,7 +661,45 @@ class Focus(Record):
     window: Travel | None = Field(None, exclude_if=lambda x: x is None)
 
 
+MountRow = tuple[float, float, float, float]
+
+
+class RigidMount(Record):
+    """The original rigid local-to-world frame. Keep the unrounded basis and translation."""
+
+    rows: tuple[MountRow, MountRow, MountRow]
+    focus_points: dict[Anchor, Point] = Field(
+        default_factory=dict, max_length=2, exclude_if=lambda x: not x
+    )
+
+    @model_validator(mode="after")
+    def proper(self):
+        def dot(u, v):
+            return sum(u[i] * v[i] for i in range(3))
+
+        for i, u in enumerate(self.rows):
+            if any(abs(x) > 1.0e8 for x in u):
+                raise ValueError("camera mount outside the supported range")
+            for j, v in enumerate(self.rows):
+                if abs(dot(u, v) - float(i == j)) > 1.0e-9:
+                    raise ValueError("camera mount must be orthonormal")
+        (a, b, c, _), (d, e, f, _), z = self.rows
+        if dot((b * f - c * e, c * d - a * f, a * e - b * d), z) < 0:
+            raise ValueError("camera mount must preserve handedness")
+        if any(abs(x) > 1.0e8 for point in self.focus_points.values() for x in point):
+            raise ValueError("focus point outside the supported range")
+        return self
+
+    def check(self, focus, lock_eye_at):
+        if lock_eye_at is not None:
+            raise ValueError("use either fixed_mount or lock_eye_at")
+        allowed = {focus.target, focus.source} if focus else set()
+        if self.focus_points.keys() - allowed:
+            raise ValueError("fixed focus point without matching focus anchor")
+
+
 class Camera(Record):
+    fixed_mount: RigidMount | None = Field(None, exclude_if=lambda x: x is None)
     focus: Focus | None = Field(None, exclude_if=lambda x: x is None)
     eye_on: Anchor | None = None
     lock_eye_at: float | None = Field(None, ge=0, le=1, exclude_if=lambda x: x is None)
@@ -672,6 +710,10 @@ class Camera(Record):
 
     @model_validator(mode="after")
     def curve(self):
+        if self.fixed_mount is not None:
+            if not self.eye_on or self.aim_on != self.eye_on:
+                raise ValueError("a fixed mount requires the same eye and aim anchor")
+            self.fixed_mount.check(self.focus, self.lock_eye_at)
         if self.focus and any(k.focus_m is not None for k in self.keys):
             raise ValueError("use focus anchors or keyed focus_m, exclusively")
         if self.lock_eye_at is not None and not self.eye_on:

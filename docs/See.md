@@ -46,6 +46,17 @@ Die [Beobachtungen](../fixtures/shore/Beobachtungen.json) geben vier Farbfläche
 
 Ein veränderter Pfostenabstand verschiebt auch den Anker der Nahaufnahme. Bei [gleichen Kameras](Weltenbau.md) vergleicht Meridian die ausgewerteten Bildfolgen und meldet jede Abweichung.
 
+### Den Pfosten versetzen
+
+Das erste Set verwendet beide Fotos ohne manuelle Messpunkte. Beim zweiten Set ändern sich Farbe und Öffnung. Beide Kameras behalten den ursprünglichen Blick. Die Bilder bei Frame 144 zeigen den Unterschied am rechten Pfosten. Verwende für die Bildprobe dieselben Einstellungen in beiden Ordnern.
+
+```powershell
+.\studio.cmd design fixtures/shore/Storyboard.md --id nagi --images .work/SeeFotos --credits fixtures/shore/Credits.json --out .work/nagi-frei --json
+.\studio.cmd design fixtures/shore/Storyboard.md --id nagi --images .work/SeeFotos --credits fixtures/shore/Credits.json --guide fixtures/shore/Beobachtungen.json --cameras-from .work/nagi-frei/shoot/stage.json --lock-mounts --out .work/nagi-fest --json
+```
+
+Kontrolliere `locked_mounts` und die zehn Kameraprüfsummen beider Berichte. Für diese Geometrie liegt die Pfostenachse etwa 8,4 cm näher an der Mitte. Farbänderungen ergeben sich auch aus den vier Messfeldern. Für einen reinen Maßvergleich entferne in einer eigenen Kopie der Beobachtungen die Farbfelder und alle Einträge ohne Messlinie.
+
 ## Regie am Ufer
 
 `design` versteht „Bergsee“, „Bootsanleger“ und „lake“. Mit `setting: shore` in der [Regie](Weltenbau.md) lässt sich das Set ausdrücklich wählen. Ein Holzsteg ist am See ein Anleger und im Bergtal eine Brücke. Das Torii erhält am See Stützen und einen eigenen Anstrich. Mit `objects.lake.params.chop` bestimmst du die Höhe und Steigung der Wellen. Null ergibt glattes Wasser. `weather.wind` dreht die Laufrichtung, der Seed legt die Phasen fest. Eine eigene Wettervorgabe enthält auch die gewünschten [Blitze](Blitz.md).

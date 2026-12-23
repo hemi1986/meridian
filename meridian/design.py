@@ -506,9 +506,12 @@ def design(
     cache=None,
     preview_height=216,
     cameras_from=None,
+    lock_mounts=False,
     protect_views=False,
 ):
     out = Path(out).resolve()
+    if lock_mounts and cameras_from is None:
+        raise ValueError("--lock-mounts requires --cameras-from")
     if draft_only and protect_views:
         raise ValueError("--protect-views needs a full design with camera checks")
     if draft_only and cameras_from is not None:
@@ -553,7 +556,15 @@ def design(
                 return other, built
 
             root, report, trial = recover(
-                root, report, guide, variant, work, cameras_from, protect_views, stage
+                root,
+                report,
+                guide,
+                variant,
+                work,
+                cameras_from,
+                protect_views,
+                stage,
+                lock_mounts=lock_mounts,
             )
             if protect_views:
                 result["sightlines"] = report["sightlines"]
@@ -581,10 +592,9 @@ def design(
                     plan=out / "shoot" / "Plan.html",
                     **report["stage"],
                 )
-                if "cameras_from_sha256" in trial:
-                    result["cameras_from_sha256"] = report["cameras_from_sha256"] = trial[
-                        "cameras_from_sha256"
-                    ]
+                for key in ("cameras_from_sha256", "locked_mounts"):
+                    if key in trial:
+                        result[key] = report[key] = trial[key]
                 if preview_height:
                     from .studyview import previews
 

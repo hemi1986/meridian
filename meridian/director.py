@@ -7,7 +7,20 @@ from pydantic import Field, model_validator
 
 from .assembly import Assembly
 from .io import local, read
-from .spec import Anchor, Camera, CameraKey, Focus, Name, Object, Record, RefId, Scene, Shot, Travel
+from .spec import (
+    Anchor,
+    Camera,
+    CameraKey,
+    Focus,
+    Name,
+    Object,
+    Record,
+    RefId,
+    RigidMount,
+    Scene,
+    Shot,
+    Travel,
+)
 
 
 class Move(Record):
@@ -34,6 +47,13 @@ class Move(Record):
         description="Freeze the camera base at this fraction of the shot, keeping its aim on the moving target.",
     )
     window: Travel | None = Field(None, exclude_if=lambda x: x is None)
+    fixed_mount: RigidMount | None = Field(None, exclude_if=lambda x: x is None)
+
+    @model_validator(mode="after")
+    def check_mount(self):
+        if self.fixed_mount is not None:
+            self.fixed_mount.check(self.focus, self.lock_eye_at)
+        return self
 
 
 def compose(move, portrait=False):
@@ -67,6 +87,7 @@ def compose(move, portrait=False):
         iris_mm=move.iris_mm,
         window=move.window,
         lock_eye_at=move.lock_eye_at,
+        fixed_mount=move.fixed_mount,
         focus=move.focus,
     )
 

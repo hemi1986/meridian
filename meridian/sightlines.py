@@ -269,7 +269,7 @@ def same_design(before, after, changes):
     return True
 
 
-def recover(root, report, guide, variant, cache, cameras_from, protect, stage):
+def recover(root, report, guide, variant, cache, cameras_from, protect, stage, *, lock_mounts=False):
     """Try bounded changes in private folders. On failure keep the original diagnostics."""
 
     def attempt(folder, adviser):
@@ -279,6 +279,7 @@ def recover(root, report, guide, variant, cache, cameras_from, protect, stage):
                 folder / "shoot",
                 cache=cache,
                 cameras_from=cameras_from,
+                lock_mounts=lock_mounts,
                 adviser=adviser,
             )
         except ValueError as exc:

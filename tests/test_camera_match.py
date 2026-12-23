@@ -8,6 +8,8 @@ from test_engine import Sandbox
 
 from meridian.io import checksum, read, write, write_json, write_yaml
 from meridian.project import Project
+from meridian.quality import camera_bytes
+from meridian.spec import Camera, RigidMount
 
 
 class CameraMatch(Sandbox):
@@ -110,6 +112,98 @@ class CameraMatch(Sandbox):
         self.assertIn("deck/entry/16x9", error["message"])
         self.assertFalse(target.exists())
 
+    def test_displaced_rotated_set_preserves_both_splines_and_focus_between_frames(self):
+        obj = self.world["objects"][0]
+        obj.update(pos=[2.141, 0.4, -3.72], rot=[12, 31.7, -9])
+        self.world["objects"].append(
+            dict(
+                id="mark", asset="kit.solid@1", pos=[3.06, 0.7, -3.97], params={"size": [0.08, 0.08, 0.08]}
+            )
+        )
+        self.board["shots"][0].update(
+            mode="orbit",
+            sweep=48,
+            iris_mm=14,
+            roll=3.0,
+            window={"start": 0.07, "end": 0.81},
+            focus={"source": "case", "target": "mark", "window": {"start": 0.2, "end": 0.9}},
+            portrait={"yaw": -11.35, "bias": [0.05, 0, 0.03]},
+        )
+        old = self.root / "orbit"
+        self.run_stage(0, "--out", old)
+        src = Project(old / "sets/deck")
+        report = self.root / "portable.json"
+        write_json(report, read(old / "stage.json"))
+        obj.update(pos=[2.216, 0.42, -3.68], rot=[-1, 21.7, 4])
+        self.world["objects"][1]["pos"][2] -= 0.09
+        self.run_stage(2, "--plan-only", "--cameras-from", report)
+        moved = self.root / "new"
+        result = self.run_stage(0, "--out", moved, "--cameras-from", report, "--lock-mounts")
+        self.assertEqual(result["locked_mounts"], 2)
+        p = Project(moved / "sets/deck")
+        self.assertFalse(np.array_equal(p.rig.matrices(0)["case"], src.rig.matrices(0)["case"]))
+        for tall in (False, True):
+            for f in np.linspace(0, 11, 177):
+                self.assertEqual(camera_bytes(p.rig.camera(f, tall)), camera_bytes(src.rig.camera(f, tall)))
+        # A chain of revisions must never start tracking the new, moved anchor.
+        obj["pos"][0] += 0.02
+        for extra in ([], ["--lock-mounts"]):
+            self.run_stage(0, "--plan-only", "--cameras-from", moved / "stage.json", *extra)
+
+    def test_old_report_gets_mount_only_from_matching_sibling_project(self):
+        original = self.out / "sets/deck/studio/scene.yaml"
+        data = read(self.previous)
+        for lens in data["shots"][0]["lenses"].values():
+            del lens["mount"]
+        write_json(self.previous, data)
+        self.world["objects"][0]["pos"] = [0.1, 0, 0]
+        opts = ["--plan-only", "--lock-mounts", "--cameras-from"]
+        detached = self.root / "external.json"
+        write_json(detached, data)
+        self.assertIn("original sets", self.run_stage(2, *opts, detached)["message"])
+        self.assertEqual(self.run_stage(0, *opts, self.previous)["plan"]["locked_mounts"], 2)
+        self.assertFalse((self.out / "sets/deck/.meridian").exists())
+        changed = read(original)
+        changed["title"] = "changed"
+        write_yaml(original, changed)
+        self.assertIn("changed since", self.run_stage(2, *opts, self.previous)["message"])
+
+    def test_moving_target_follows_the_original_camera_or_fails(self):
+        spin = dict(type="spin", axis="y", degrees_sec=11)
+        self.world["objects"][0]["motion"] = spin
+        self.board["shots"][0]["lock_eye_at"] = 0.3
+        old = self.root / "moving"
+        self.run_stage(0, "--out", old)
+        opts = ["--plan-only", "--lock-mounts", "--cameras-from", old / "stage.json"]
+        self.assertEqual(self.run_stage(0, *opts)["plan"]["locked_mounts"], 0)
+        spin["degrees_sec"] = 8.5
+        self.assertIn("camera differs", self.run_stage(2, *opts)["message"])
+
+    def test_mount_is_not_a_way_to_override_camera_or_visibility_checks(self):
+        self.assertIn("requires", self.run_stage(2, "--plan-only", "--lock-mounts")["message"])
+        opts = ["--plan-only", "--lock-mounts", "--cameras-from", self.previous]
+        data = read(self.previous)
+        self.board["shots"][0]["must_see"] = ["case"]
+        self.assertEqual(self.run_stage(3, *opts)["blocked"], ["entry"])
+        self.board["shots"][0].pop("must_see")
+        mount = data["shots"][0]["lenses"]["9x16"].pop("mount")
+        write_json(self.previous, data)
+        self.assertIn("incomplete", self.run_stage(2, *opts)["message"])
+        mount["rows"][0][3] += 0.003
+        data["shots"][0]["lenses"]["9x16"]["mount"] = mount
+        write_json(self.previous, data)
+        self.assertIn("9x16", self.run_stage(2, *opts)["message"])
+        for x in (-1, 2, float("nan"), 1e99):
+            with self.assertRaises(ValueError):
+                RigidMount(rows=((x, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0)))
+        cam = read(self.out / "sets/deck/studio/scene.yaml")["shots"][0]["camera"]
+        for patch in ({"aim_on": "other"}, {"eye_on": None}, {"lock_eye_at": 0.2}):
+            with self.assertRaises(ValueError):
+                Camera.model_validate(dict(cam, fixed_mount=mount, **patch))
+        mount["focus_points"] = {"spare": [0, 0, 0]}
+        with self.assertRaises(ValueError):
+            Camera.model_validate(dict(cam, fixed_mount=mount))
+
     def test_invalid_or_partial_old_report_never_disables_a_check(self):
         for kind in ("missing", "lens", "target", "path", "timing", "fps", "invalid"):
             metadata = read(self.previous)
@@ -160,3 +254,20 @@ class CameraMatch(Sandbox):
         self.cli(0, "design", page, "--out", second, "--cameras-from", report, "--preview-height", "0")
         self.assertEqual(read(second / "design.json")["cameras_from_sha256"], checksum(report))
         self.cli(2, "design", page, "--out", self.root / "skip", "--draft-only", "--cameras-from", report)
+        third = self.root / "locked"
+        self.cli(2, "design", page, "--out", third, "--lock-mounts")
+        reply = self.cli(
+            0,
+            "design",
+            page,
+            "--out",
+            third,
+            "--cameras-from",
+            report,
+            "--lock-mounts",
+            "--protect-views",
+            "--preview-height",
+            "0",
+        )
+        self.assertEqual(reply["locked_mounts"], 2)
+        self.assertEqual(read(third / "design.json")["locked_mounts"], 2)

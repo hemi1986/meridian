@@ -114,6 +114,11 @@ def parser():
         "--cameras-from", type=Path, help="Reuse both cameras from stage.json and verify every frame"
     )
     c.add_argument(
+        "--lock-mounts",
+        action="store_true",
+        help="With --cameras-from, hold the old world space bases of static targets and focus points",
+    )
+    c.add_argument(
         "--protect-views",
         action="store_true",
         help="Try moving loose decorations when a required landmark is obstructed, then verify both formats",
@@ -179,6 +184,11 @@ def parser():
     c.add_argument("--match", type=Path, help="require recurring sets to match a prior stage.json")
     c.add_argument(
         "--cameras-from", type=Path, help="Reuse both cameras from stage.json and verify every frame"
+    )
+    c.add_argument(
+        "--lock-mounts",
+        action="store_true",
+        help="With --cameras-from, hold the old world space bases of static targets and focus points",
     )
     c.add_argument("--carry", action="store_true", help="start at the last storyboard poses in --match")
     c.add_argument("--cache", type=Path, help="optional shared CPU geometry cache")
@@ -727,6 +737,7 @@ def execute(a):
             cache=a.cache,
             preview_height=a.preview_height,
             cameras_from=a.cameras_from,
+            lock_mounts=a.lock_mounts,
             protect_views=a.protect_views,
         )
     if k == "brief":
@@ -744,6 +755,7 @@ def execute(a):
             match=a.match,
             carry=a.carry,
             cameras_from=a.cameras_from,
+            lock_mounts=a.lock_mounts,
         )
     if k == "screen":
         from .screen import screen

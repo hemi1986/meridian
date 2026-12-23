@@ -62,11 +62,12 @@ class BehindLens(ValueError):
     """This candidate cannot focus on its subject from the selected position."""
 
 
-def focus_distance(focus, t, frames, eye, ahead, distance):
+def focus_distance(focus, t, frames, eye, ahead, distance, points=None):
     def depth(key):
         if not key:
             return distance
-        z = float((frames[key][:3, 3] - eye) @ ahead)
+        point = points[key] if points and key in points else frames[key][:3, 3]
+        z = float((point - eye) @ ahead)
         if z <= 0.01:
             raise BehindLens(f"{key} focus plane behind or too close to the camera")
         return z
@@ -87,8 +88,15 @@ def focus_distance(focus, t, frames, eye, ahead, distance):
 class Lens:
     def __init__(self, camera, rig=None, shot=None):
         self.data = camera
-        self.mount = None
-        if camera.lock_eye_at is not None:
+        self.mount = self.look = None
+        self.focus_points = {}
+        if camera.fixed_mount is not None:
+            # Apply the original basis *after* sampling the spline, even at
+            # fractional shutter times. Transforming keys first changes rounding.
+            fixed = camera.fixed_mount
+            self.mount = self.look = np.array([*fixed.rows, (0, 0, 0, 1)], dtype=np.float64)
+            self.focus_points = {k: np.array(v) for k, v in fixed.focus_points.items()}
+        elif camera.lock_eye_at is not None:
             if rig is None or shot is None:
                 raise ValueError("a locked base needs a rig and a shot")
             start, stop = rig.spans[shot]
@@ -108,7 +116,10 @@ class Lens:
         p = self.curve(max(0.0, min(t, 1.0)))
         mount = self.mount if self.mount is not None else frames.get(self.data.eye_on)
         eye = apply(mount, p[:3]) if mount is not None else p[:3]
-        aim = apply(frames[self.data.aim_on], p[3:6]) if self.data.aim_on else p[3:6]
+        look = self.look
+        if look is None and self.data.aim_on:
+            look = frames[self.data.aim_on]
+        aim = apply(look, p[3:6]) if look is not None else p[3:6]
         d = aim - eye
         if np.linalg.norm(d) < 0.01:
             raise ValueError(f"{shot} camera aim coincides with eye at {frame}")
@@ -121,7 +132,7 @@ class Lens:
         rows = RZ(-radians(p[7])) @ np.array([right, up, -ahead])
         sharp = float(p[9]) if p[9] > 0.01 else float(np.linalg.norm(d))
         if self.data.focus:
-            sharp = focus_distance(self.data.focus, phase, frames, eye, ahead, sharp)
+            sharp = focus_distance(self.data.focus, phase, frames, eye, ahead, sharp, self.focus_points)
         return Sample(
             shot,
             float(frame),

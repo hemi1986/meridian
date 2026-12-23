@@ -13,9 +13,9 @@ from typing import Literal
 from pydantic import Field, TypeAdapter, model_validator
 
 from . import coverage, floorplan
-from .camera_match import compare_tracks, load_cameras
+from .camera_match import compare_tracks, load_cameras, mount_record
 from .detail import detail_objects, detail_report
-from .director import compose
+from .director import Move, compose
 from .dressing import dress
 from .io import checksum, digest, local, read, safe_name, write, write_json, write_yaml
 from .mirror import Reflector
@@ -512,6 +512,7 @@ def build_world(
     diagram = dict(objects=floorplan.outlines(p), paths={}, geometry={}) if dest else {}
     for row, take, decision in zip(rows, selection["takes"], selection["report"], strict=True):
         row["lenses"] = {}
+        matrices = p.rig.matrices(row["local"][0])
         paths = {}
         if dest:
             diagram["paths"][row["shot"]] = paths
@@ -522,7 +523,10 @@ def build_world(
             rank = decision["selected"][index]
             quality = decision[view]["ranked"][rank]
             row["lenses"][aspect] = dict(
-                move=take[field], visible_min=quality["visible_min"], screen_mean=quality["screen_mean"]
+                move=take[field],
+                visible_min=quality["visible_min"],
+                screen_mean=quality["screen_mean"],
+                mount=mount_record(p.rig, matrices, Move.model_validate(take[field])),
             )
             if dest:
                 paths[aspect] = floorplan.view(p, row, aspect == "9x16")
@@ -543,7 +547,16 @@ def build_world(
 
 
 def stage(
-    path, out=None, *, plan_only=False, cache=None, match=None, carry=False, cameras_from=None, adviser=None
+    path,
+    out=None,
+    *,
+    plan_only=False,
+    cache=None,
+    match=None,
+    carry=False,
+    cameras_from=None,
+    lock_mounts=False,
+    adviser=None,
 ):
     if (out is None) != plan_only:
         raise ValueError("choose either --plan-only or --out with a new directory")
@@ -558,8 +571,10 @@ def stage(
         board = Storyboard.model_validate(document)
         timeline = board.timeline()
     fixed, camera_source = {}, None
+    if lock_mounts and cameras_from is None:
+        raise ValueError("--lock-mounts requires --cameras-from")
     if cameras_from is not None:
-        fixed, camera_source = load_cameras(cameras_from, board, timeline)
+        fixed, camera_source = load_cameras(cameras_from, board, timeline, lock_mounts=lock_mounts)
     audio_hash = music.get("audio_sha256") if music else None
     if board.audio:
         track = local(path.parent, board.audio)
@@ -655,6 +670,13 @@ def stage(
     )
     if camera_source:
         report["cameras_from_sha256"] = camera_source
+        if lock_mounts:
+            report["locked_mounts"] = sum(
+                camera.move.fixed_mount is not None
+                for pairs in fixed.values()
+                for pair in pairs.values()
+                for camera in pair
+            )
     if music:
         report["music"] = music
     if track:
@@ -719,4 +741,5 @@ def stage(
         sets=list(board.sets),
         matched=report["matched"],
         **({"cameras_from_sha256": camera_source} if camera_source else {}),
+        **({"locked_mounts": report["locked_mounts"]} if lock_mounts else {}),
     )

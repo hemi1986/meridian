@@ -48,6 +48,8 @@ Bei gleicher Fahrt und geändertem Material oder Modell verwende `design` oder `
 
 Prüfe `ok`, `cameras_from_sha256` und die `camera_sha256` beider Formate je Einstellung. Bei Verdeckung stehen im Kamerabericht unter `landscape.failure` oder `portrait.failure` das erste betroffene Setbild, der Pflichtpunkt, das Hindernis und die Trefferposition in Metern. Behebe die Ursache oder plane eine eigenständige Variante mit neuer Kamera. Vergleiche gerenderte Proben bei identischer Zeit, Qualität und Beleuchtung. Die Prüfung gilt für die ganzzahligen Bilder. [Weltenbau](../../../docs/Weltenbau.md) beschreibt den Ablauf.
 
+Bei einer Maßkorrektur kann der Zielanker mitwandern. Soll die Kamera am bisherigen Ort bleiben, übernimm `--cameras-from` mit `--lock-mounts`. Halte bei früheren Fassungen als `0.6.1.dev6` den Ordner `sets` daneben bereit. Prüfe `locked_mounts` für beide Formate und alle Kameraprüfsummen. Bewegliche Ziele und animierte Schärfepunkte bleiben an ihre Bewegungen gebunden. Beurteile zusätzlich die Schärfe am verschobenen Motiv. Ein unveränderter Fokus kann jetzt davor oder dahinter liegen. [Beispiel mit Messpunkten](../../../docs/See.md#den-pfosten-versetzen)
+
 ## Manuelle Kamera
 
 Gib unter `camera.keys` mindestens Anfang und Ende mit `t` von 0 bis 1, `eye`, `aim` und vertikalem `fov` an. Über `eye_on` und `aim_on` können Auge und Ziel verschiedene Bezugssysteme verwenden. Standardfokus ist die Entfernung zum Ziel. Gib bei einer Schärfeverlagerung `focus_m` an jedem Key an. `iris_mm` ist der Eintrittspupillendurchmesser. Reduziere ihn bei zu starker Unschärfe. Setze `subject` für die Prüfung des projizierten Motivankers. Für Hochformat ist ein eigener Satz `portrait.keys` erforderlich.

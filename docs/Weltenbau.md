@@ -73,6 +73,14 @@ Erst bei `ok: true` und passendem `cameras_from_sha256` ist der Vergleich gülti
 
 Ein verschobener Zielanker kann bei identischen Einstellungen eine andere Aufnahme ergeben. In diesem Fall stoppt der Vergleich. Verdeckt eine neue Strebe einen Pflichtpunkt, nennt `design.json` unter `failure.report` die betroffene Kamera und bei einem Sichttreffer das erste betroffene Setbild, den Punkt und das Hindernis. Ändere das Objekt oder plane bewusst eine neue Fahrt ohne `--cameras-from`. Für die Identität des gesamten Ortes gibt es weiterhin `stage --match`. Ein Entwurf mit `--draft-only` hat keine Kameraprüfung.
 
+### Die Kamera bei einer Maßänderung stehen lassen
+
+Soll der Pfosten im Bild wandern, während die Kamera ihre Fahrt behält? Ergänze `--lock-mounts` wie im [Vergleich am Anleger](See.md#den-pfosten-versetzen). Meridian speichert zu jeder Kamera in `stage.json` den ursprünglichen Bezugsrahmen mit Orientierung und Position. Bei feststehenden Kamerazielen wird die Kurve in ihrem alten Koordinatensystem abgetastet. So bleiben auch eine Fahrt mit Schwenk und eine Schärfeverlagerung zwischen ortsfesten Punkten reproduzierbar.
+
+Der Wert `locked_mounts` zählt festgehaltene Kameras über beide Formate. Fünf Einstellungen mit fünf festen Zielen ergeben zehn. Ziele an bewegten Objekten und bewegliche Schärfepunkte folgen weiter ihrer Animation. Die Prüfung umfasst auch deren Kameras. Ein Unterschied an einem einzigen ganzen Bild bricht den Vergleich ab. Die Prüfung der neuen Sichtlinien bleibt aktiv. Bei einer erneuten Übernahme bleibt die gespeicherte Basis erhalten.
+
+Für Berichte vor `0.6.1.dev6` braucht die Option den unveränderten ursprünglichen Ordner `sets` neben `stage.json`. Das Studio vergleicht dessen Projektkennung mit der des Berichts. Spätere Dateien enthalten den Bezugsrahmen pro Format unter `shots[].lenses.<Format>.mount`. Dort steht `null` bei einem animierten Ziel. Zum erneuten Ausrichten auf einen verschobenen Pfosten lasse beide Schalter weg und erzeuge eine neue Aufnahme.
+
 ## Sicht auf ein Detail freihalten
 
 Bei Kameraangaben unter `shots` stehen unter `must_see` die Punkte, die während einer Einstellung zwingend sichtbar bleiben sollen. Für das Tor zum Schrein setzt der Bergdorfentwurf zum Beispiel die Glocke und die Vorderseiten der Laternen voraus. Sind alle Kameravorschläge für eine Ansicht unbrauchbar, kann das Studio begrenzt in die Dekoration eingreifen.
