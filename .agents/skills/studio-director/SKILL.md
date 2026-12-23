@@ -7,6 +7,8 @@ description: "Use for end-to-end Meridian Studio work from a brief, script or st
 
 <!--STUDIO_ROOT-->
 
+Bei einem neuen Schauplatz mit unbekannten Objekten starte mit dem [Szenenauftrag](../../../docs/Szenenauftrag.md). Nutze `breakdown Storyboard.md --out Auftrag --json`, bei Bildstudien zusätzlich `--images Bilder` und bei Bedarf `--credits Credits.yaml`. Gleiche `Auftrag.html` mit jeder Einstellung ab. Fasse Schreibvarianten unter einer ID zusammen, kläre offene Auflagen und ergänze in der Regie die ausgewählten Modelle. Folge bei technisch aufgebauten Gegenständen zuerst `studio-generator`. Lege die bearbeitete Regie mit `breakdown Auftrag/brief.json --guide Regie.yaml --out Besetzung --json` ab. Verwende bei `ready` den Befehl `design Besetzung/breakdown.json --out Entwurf --json`. Prüfe `staged` und die tatsächlichen Ansichten.
+
 Bei einer Zeittabelle prüfe zuerst `design-library --json`. Für erfasste Motive baut `design Storyboard.md --images Bilder --out Entwurf --json` ein gemeinsames Set und beide Kamerapläne. Kontrolliere `review`, `Design.html`, die Bilder und den Weg jeder Kamera. Für fehlende Motive und eigene Einstellungen nutze die weiteren Schritte in [Weltenbau](../../../docs/Weltenbau.md).
 
 Arbeite im Studio-Stamm mit `studio.cmd` und `studio.py`. In PowerShell gelten die folgenden Befehle. Auf anderen Plattformen ersetze `.\studio.cmd` durch `python studio.py` in der Python-3.12-Umgebung. Ersetze Beispielpfade durch das konkrete Projekt. Lies den JSON-Rückgabewert, prüfe `ok` und den Exitcode. Fortschritt steht auf stderr.
@@ -15,7 +17,7 @@ Arbeite im Studio-Stamm mit `studio.cmd` und `studio.py`. In PowerShell gelten d
 
 Gibt es bereits lokale starre Modelle, prüfe die passende Regie mit `design-library --guide Regie.yaml --json`. Lege für wiederkehrende Gegenstände unter `props` die Begriffe, den Pfad zur fertigen Datei, den Aufstellort und die Herkunft fest. Beachte [Modellfundus](../../../docs/Modellfundus.md). Für ein unbekanntes Objekt braucht der Agent einen Lieferanten oder eine Modellierung. Prüfe vor dem Dreh die tatsächlich gewählten IDs und Modellprüfsummen.
 
-Bei getaktetem Markdown und einem Bilderordner beginne mit `brief` nach `studio-references`. Öffne `Brief.html`, ordne jede Aufnahme einem konkreten Problem zu und fülle die Gerüste aus. Ein Agent entscheidet über Architektur, Bauweise und Kamera. Die wiederholbare Umsetzung von Maßen, Platzierung, Zeit und Tests gehört in die Dateien und den Code.
+Für eine freie Inszenierung ohne automatische Objektplanung beginne mit `brief` nach `studio-references`. Öffne `Brief.html`, ordne jede Aufnahme einem konkreten Problem zu und fülle die Gerüste aus. Ein Agent entscheidet über Architektur, Bauweise und Kamera. Die wiederholbare Umsetzung von Maßen, Platzierung, Zeit und Tests gehört in die Dateien und den Code.
 
 Bei einer Architekturstudie mit passenden Fluchtlinien und einem bekannten oder schätzbaren Höhenmaß lohnt sich ein [begehbarer Rohbau](../../../docs/Rohbau.md) vor den Detailmodellen. `studio-references` erklärt die Markierungen.
 

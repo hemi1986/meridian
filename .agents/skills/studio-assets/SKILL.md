@@ -42,6 +42,8 @@ Setze im Objekt die erhaltene ID als `params.source` und zusätzlich in `refs` e
 
 ## Starre Requisiten
 
+Prüfe für offene IDs des [Szenenauftrag](../../../docs/Szenenauftrag.md) zuerst Funktion, Maßstab und Silhouette. Verwende bei einem passenden Modell den lokalen Fundus. Technische Formen lassen sich mit `schema kit` und `studio-generator` konstruieren. Stelle `mesh.file` relativ zur Regie auf `.kit.yaml`, `.mprop` oder `.glb` und dokumentiere die Rechte für jedes Objekt. Bei einem Rezept gehört die SHA-256 zum gebauten Modell. Für freie Formen kann der Lieferant ein starres GLB bereitstellen. Lass ungelöste IDs offen.
+
 Für selbst konstruierte Requisiten mit Studio-Materialien und Ankern siehe `studio-generator`. Ein `.mprop` enthält Dreiecke und Anschlüsse in den ursprünglichen Modellkoordinaten. Verwende `library.prop@1` mit `params.source` und `refs`. Eine Größenkorrektur gehört in den Bau der Requisite. Mit `freeze SET --props --out ZIEL` kannst du bereits gebaute starre Teile für eine andere Installation sichern. Prüfe `props.json` auf verbleibende Spezialrezepte und halte Quelldateien und Rechtevermerke beim Projekt. Auch Studien können in der eingefrorenen Kopie enthalten sein.
 
 Zum Katalog gehören `layby.pavement@1`, `layby.garage@1`, `layby.pickup@1` und weitere unabhängige Teile. Das Beispiel in `docs/LastStop.md` beschreibt die Montage. Vergleiche bei Rädern den angegebenen Radius mit der tatsächlichen Nabenhöhe.

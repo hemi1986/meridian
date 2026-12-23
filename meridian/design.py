@@ -659,6 +659,13 @@ def design(
         raise ValueError("use a preview height of 96–720 px or 0 to skip")
     if out.exists() or (cache and Path(cache).resolve().is_relative_to(out)):
         raise ValueError("use a new design folder separate from the cache")
+    plan = None
+    if Path(path).name.casefold() == "breakdown.json":
+        from .breakdown import open_plan
+
+        if set_from is not None:
+            raise ValueError("use brief.json for a pickup from an existing set")
+        path, guide, plan = open_plan(path, guide)
     guide_path = Path(guide).resolve() if guide else None
     guide = Guide.model_validate(read(guide_path)) if guide_path else Guide()
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -679,6 +686,10 @@ def design(
                 images = Path(tmp) / "no-extra-pictures"
                 images.mkdir()
         doc, roles = import_studies(path, root, images, credits, name, fps)
+        if plan is not None:
+            from .breakdown import resolve_plan
+
+            guide = resolve_plan(root, doc, guide, plan)
         if source is not None:
             doc = source.studies(root, doc, roles)
         report = compile_set(

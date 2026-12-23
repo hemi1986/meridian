@@ -1,0 +1,265 @@
+# Dimensions in metres. The rotor, motor and guards share the pitch axis.
+version: 1
+title: Werkstattlüfter 36
+seed: 51
+parameters:
+  tilt: -8
+  spokes: 32
+  blades: 4
+  blade_pitch: -17
+  stand_height: 0.294
+  dial: 24
+finishes:
+  paint: {surface: enamel, color: "50857b"}
+  rim: {surface: enamel, color: "264843"}
+  brass: {surface: brass, color: "b49761"}
+  blade: {surface: pressed, color: "c2ad80"}
+  chrome: {surface: brightwork, color: "afa895"}
+  wire: {surface: steelwork, color: "8a8b7e"}
+  rubber: {surface: vulcanized, color: "282725"}
+  ivory: {surface: phenolic, color: "ecdcb6"}
+parts:
+  shoe:
+    pos: [0, 0.005, -0.024]
+    rot: [-90, 0, 0]
+    finish: rubber
+    shape: {kind: panel, size: [0.202, 0.213, 0.01], corner: 0.07, edge: 0.002}
+  plinth:
+    pos: [0, 0.022, -0.024]
+    rot: [-90, 0, 0]
+    finish: paint
+    shape: {kind: panel, size: [0.212, 0.222, 0.029], corner: 0.075, edge: 0.013}
+  lid:
+    pos: [0, 0.036, -0.024]
+    rot: [-90, 0, 0]
+    finish: rim
+    shape: {kind: panel, size: [0.17, 0.186, 0.005], corner: 0.062, edge: 0.002}
+  post:
+    pos: [0, 0.037, -0.069]
+    rot: [-90, 0, 0]
+    finish: paint
+    shape:
+      kind: turn
+      bore: 0.01
+      edge: 0.002
+      stations: [[0, 0.049], [0.008, 0.048], [0.014, 0.041], [0.025, 0.034], [0.046, 0.024], [0.075, 0.021], [0.127, 0.018], [0.152, 0.022], [0.167, 0.025]]
+  slider:
+    parent: post
+    pos: [0, 0, 0.179]
+    finish: chrome
+    shape: {kind: cylinder, radius: 0.0135, depth: 0.052}
+  collar:
+    parent: post
+    pos: [0, 0, 0.16]
+    finish: brass
+    shape: {kind: ring, radius: 0.024, wire: 0.002}
+  dial:
+    pos: [0, 0.04, 0.028]
+    rot: [-90, 0, $dial]
+    finish: brass
+    shape: {kind: cylinder, radius: 0.028, depth: 0.003}
+  knob:
+    parent: dial
+    pos: [0, 0, 0.009]
+    finish: rubber
+    shape: {kind: cylinder, radius: 0.019, depth: 0.016}
+  line:
+    parent: dial
+    pos: [0, 0.008, 0.017]
+    finish: ivory
+    shape: {kind: box, size: [0.002, 0.014, 0.001]}
+  grip:
+    parent: dial
+    pos: [0, 0.019, 0.009]
+    repeat: {kind: radial, count: 28}
+    finish: rubber
+    shape: {kind: cylinder, radius: 0.001, depth: 0.014, segments: 8}
+  fork:
+    pos: [0, 0, -0.069]
+    finish: rim
+    shape:
+      kind: tube
+      radius: 0.011
+      smooth: 6
+      sides: 16
+      points: [[-0.074, $stand_height, 0], [-0.074, 0.268, 0], [-0.062, 0.244, 0], [-0.034, 0.23, 0], [0, 0.228, 0], [0.034, 0.23, 0], [0.062, 0.244, 0], [0.074, 0.268, 0], [0.074, $stand_height, 0]]
+  hinge:
+    pos: [0, $stand_height, -0.069]
+    rot: [0, 90, 0]
+    finish: brass
+    shape: {kind: cylinder, radius: 0.015, depth: 0.176}
+  nut:
+    pos: [0, $stand_height, -0.069]
+    rot: [0, 90, 0]
+    repeat: {kind: grid, counts: [2, 1, 1], step: [0.18, 0, 0]}
+    finish: chrome
+    shape: {kind: cylinder, radius: 0.009, depth: 0.009, segments: 6}
+  head:
+    pos: [0, $stand_height, -0.069]
+    rot: [$tilt, 0, 0]
+  motor:
+    parent: head
+    finish: paint
+    shape:
+      kind: turn
+      bore: 0.0085
+      edge: 0.003
+      stations: [[-0.093, 0.02], [-0.089, 0.034], [-0.083, 0.045], [-0.073, 0.054], [-0.056, 0.06], [0.016, 0.061], [0.032, 0.059], [0.046, 0.049], [0.052, 0.037]]
+  vent:
+    parent: head
+    pos: [0, 0.056, -0.069]
+    rot: [62, 0, 0]
+    repeat: {kind: radial, count: 20}
+    finish: rubber
+    shape: {kind: panel, size: [0.006, 0.019, 0.002], corner: 0.0027, edge: 0.0007}
+  seam:
+    parent: head
+    pos: [0, 0, -0.047]
+    finish: brass
+    shape: {kind: ring, radius: 0.06, wire: 0.0018}
+  switch:
+    parent: head
+    pos: [0, 0.065, -0.024]
+    rot: [-90, 0, 0]
+    finish: brass
+    shape: {kind: cylinder, radius: 0.004, depth: 0.018}
+  button:
+    parent: head
+    pos: [0, 0.074, -0.024]
+    rot: [-90, 0, 0]
+    finish: ivory
+    shape: {kind: cylinder, radius: 0.009, depth: 0.009}
+  shaft:
+    parent: head
+    pos: [0, 0, 0.016]
+    finish: chrome
+    shape: {kind: cylinder, radius: 0.0085, depth: 0.22}
+  rotor:
+    parent: head
+    pos: [0, 0, 0.101]
+    rot: [0, 0, 13]
+  hub:
+    parent: rotor
+    finish: brass
+    shape: {kind: cylinder, radius: 0.033, depth: 0.044}
+  blade:
+    parent: rotor
+    rot: [0, $blade_pitch, 0]
+    repeat: {kind: radial, count: $blades}
+    finish: blade
+    shape:
+      kind: extrude
+      depth: 0.0022
+      outline:
+        - [-0.012, 0.019]
+        - [-0.028, 0.048]
+        - [-0.043, 0.071]
+        - [-0.051, 0.093]
+        - [-0.053, 0.11]
+        - [-0.051, 0.125]
+        - [-0.044, 0.137]
+        - [-0.034, 0.145]
+        - [-0.018, 0.151]
+        - [0.004, 0.153]
+        - [0.027, 0.151]
+        - [0.046, 0.146]
+        - [0.057, 0.139]
+        - [0.062, 0.129]
+        - [0.061, 0.115]
+        - [0.051, 0.095]
+        - [0.018, 0.051]
+        - [0.012, 0.019]
+  hub_bolts:
+    parent: rotor
+    pos: [0, 0.026, 0.023]
+    finish: chrome
+    repeat: {kind: radial, count: $blades}
+    shape: {kind: cylinder, radius: 0.003, depth: 0.003, segments: 6}
+  rear_band:
+    parent: head
+    pos: [0, 0, 0.044]
+    finish: rim
+    shape: {kind: ring, radius: 0.052, wire: 0.004}
+  rear_guard:
+    parent: head
+    repeat: {kind: radial, count: $spokes}
+    finish: wire
+    shape:
+      kind: tube
+      radius: 0.0011
+      smooth: 3
+      points: [[0, 0.052, 0.044], [0, 0.11, 0.046], [0, 0.154, 0.053], [0, 0.17, 0.067], [0, 0.175, 0.097]]
+  outer_band:
+    parent: head
+    pos: [0, 0, 0.098]
+    finish: rim
+    shape: {kind: ring, radius: 0.175, wire: 0.0034, segments: 128}
+  rim_tape:
+    parent: head
+    pos: [0, 0, 0.098]
+    finish: brass
+    shape: {kind: ring, radius: 0.178, wire: 0.0012, segments: 128}
+  clips:
+    parent: head
+    pos: [0, 0.176, 0.098]
+    repeat: {kind: radial, count: 4}
+    finish: chrome
+    shape: {kind: box, size: [0.012, 0.009, 0.019]}
+  front_guard:
+    parent: head
+    repeat: {kind: radial, count: $spokes}
+    finish: wire
+    shape:
+      kind: tube
+      radius: 0.00125
+      smooth: 4
+      points: [[0, 0.025, 0.167], [0.007, 0.087, 0.165], [0.009, 0.132, 0.156], [0.006, 0.159, 0.144], [0.002, 0.172, 0.124], [0, 0.175, 0.098]]
+  brace:
+    parent: head
+    pos: [0, 0, 0.16]
+    finish: chrome
+    shape: {kind: ring, radius: 0.117, wire: 0.00165, segments: 112}
+  crown:
+    parent: head
+    pos: [0, 0, 0.168]
+    finish: paint
+    shape: {kind: cylinder, radius: 0.038, depth: 0.008, segments: 64}
+  trim:
+    parent: crown
+    pos: [0, 0, 0.004]
+    finish: brass
+    shape: {kind: ring, radius: 0.0375, wire: 0.0017}
+  badge:
+    parent: crown
+    pos: [0, 0, 0.004]
+    finish: rim
+    shape: {kind: cylinder, radius: 0.03, depth: 0.002}
+  crest:
+    parent: badge
+    pos: [0, 0, 0.0018]
+    finish: ivory
+    shape: {kind: extrude, depth: 0.0018, outline: [[-0.024, 0.009], [-0.009, 0.009], [0, -0.003], [0.009, 0.009], [0.024, 0.009], [0.012, 0.003], [0, -0.016], [-0.012, 0.003]]}
+  flex:
+    finish: rubber
+    shape:
+      kind: tube
+      radius: 0.0036
+      smooth: 5
+      points: [[0, 0.014, -0.13], [-0.032, 0.006, -0.182], [-0.121, 0.0048, -0.208], [-0.212, 0.0048, -0.173], [-0.269, 0.0048, -0.097], [-0.324, 0.0048, -0.03], [-0.379, 0.011, -0.01]]
+  plug:
+    pos: [-0.399, 0.013, -0.01]
+    rot: [0, -90, 0]
+    finish: rubber
+    shape: {kind: cylinder, radius: 0.013, depth: 0.042}
+  pins:
+    parent: plug
+    pos: [0, 0, 0.03]
+    repeat: {kind: grid, counts: [2, 1, 1], step: [0.018, 0, 0]}
+    finish: brass
+    shape: {kind: cylinder, radius: 0.002, depth: 0.019}
+anchors:
+  foot: {}
+  hub: {parent: crown, pos: [0, 0, 0.007]}
+  motor: {parent: motor, pos: [0, 0, -0.093]}
+  switch: {parent: knob, pos: [0, 0, 0.009]}
+  axis: {parent: rotor}

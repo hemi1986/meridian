@@ -1,0 +1,34 @@
+version: 1
+seed: 192
+density: bare
+wear: 0.79
+props:
+  tischventilator:
+    words: [Tischventilator, Tischventilators, desk fan]
+    anchor: hub
+    mesh:
+      file: Ventilator.kit.yaml
+      origin: authored
+      credit: "Meridian · Werkstattlüfter 36 · MIT"
+      rights: licensed
+      use: Derselbe Lüfter in jeder Einstellung, Motiv auf der Nabe nach vorn.
+  lochwand:
+    words: [Lochwand, pegboard]
+    mesh:
+      file: Lochwand.kit.yaml
+      origin: authored
+      credit: "Meridian · Werkzeugtafel · MIT"
+      rights: licensed
+      use: Werkzeugtafel an der Rückwand über der Werkbank.
+objects:
+  table: {at: [-2.1, -2.72], yaw: 0, params: {depth: 1.08}}
+  lochwand: {pos: [-2.1, 1.68, -3.455]}
+  tischventilator: {at: [0.08, 0.025], yaw: -9}
+  lamp: {at: [-0.68, -0.24], yaw: 18, color: "40645d"}
+  tools: {at: [-0.77, 0.29], yaw: 0}
+  oil: {at: [0.67, -0.16], yaw: 21}
+  mug: {at: [0.55, 0.12], yaw: -31}
+shots:
+  shot-001: {target: tischventilator:axis, mode: approach, radius: 0.62, yaw: 20, pitch: 12, travel: 0.18, fill: 0.72, fov: 44, iris_mm: 6}
+  shot-002: {target: tischventilator:hub, mode: approach, radius: 0.194, fill: 0.78, yaw: 24, pitch: 10, fov: 32, travel: 0.11, iris_mm: 2.8}
+  shot-003: {target: tischventilator:axis, mode: orbit, radius: 0.275, fill: 0.76, yaw: -57, pitch: 16, sweep: 24, fov: 36, iris_mm: 4}

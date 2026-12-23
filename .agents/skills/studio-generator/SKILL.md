@@ -1,11 +1,17 @@
 ---
 name: studio-generator
-description: "Build missing rigid Meridian props from code as project-local .mprop files, or extend the versioned studio catalog for engine development. Nutze diesen Skill, wenn die Szene ein neues, in Code gebautes Modell braucht."
+description: "Build missing rigid Meridian props as parameterized .kit.yaml recipes and reusable .mprop models. Nutze diesen Skill für den Geometriebaukasten, neue Requisiten und eigene Katalogrezepte."
 ---
 
 # Meridian · Generatorentwicklung
 
 <!--STUDIO_ROOT-->
+
+## Eine fehlende Requisite aus einem Szenenauftrag bauen
+
+Öffne den [Szenenauftrag](../../../docs/Szenenauftrag.md) und `schema kit --json`. Prüfe die ID, wichtigste Einstellung, Auflage und bekannte Maße. Baue einen starren Gegenstand mit `finishes`, `parts` und `anchors`. Lege den Fuß auf y = 0, gib Gruppen gemeinsame Achsen und wiederhole Schrauben oder Streben mit `grid` oder `radial`. Verknüpfe Kameraziele mit eindeutigen Eltern. Verwende deklarierte Zahlen über `$name` für Varianten.
+
+Nutze `build-prop Modell.kit.yaml --out Modell.mprop --json` und prüfe `lower`, `upper`, `size_m`, `anchors` sowie die Anzahl der Instanzen. Für eine Variante ergänze z. B. `--set tilt=5` und wähle eine neue Ausgabedatei. Verweise aus der Regie direkt auf das Rezept oder auf die fertige Datei. Das Beispiel `fixtures/workshop/Ventilator.kit.yaml` enthält den vollständigen Aufbau. Prüfe eine zweite Ansicht mit demselben Modell.
 
 ## Zuerst eine Form aus Maßen prüfen
 

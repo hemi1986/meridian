@@ -150,6 +150,8 @@ def mentioned_modifiers(kind, notes):
                 "rostig* rostend* angeschlagen* zerlesen* abgeplatz* verwittert* rusty* chipped* broken",
             ):
                 features["wear"] = 0.94
+            if kind == "table" and matches(word, "abgenutzt* abgerieben* worn scuffed"):
+                features["wear"] = 0.82
             if kind in ("dossier", "pencil") and matches(word, "abgewetzt* scuffed threadbare worn"):
                 features["wear"] = 0.82
             if matches(word, "makellos* unbenutzt* neu neue neuer neuen neues new clean pristine"):

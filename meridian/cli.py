@@ -132,7 +132,7 @@ def parser():
         action="store_true",
         help="Try moving loose decorations when a required landmark is obstructed, then verify both formats",
     )
-    c.add_argument("source", type=Path, help="Timed Markdown table or verified brief.json")
+    c.add_argument("source", type=Path, help="Timed Markdown table, brief.json or breakdown.json")
     c.add_argument("--out", required=True, type=Path, help="New folder for the design and shoot")
     c.add_argument(
         "--images",
@@ -153,10 +153,29 @@ def parser():
         help="CPU prints of up to 20 staged shots, 96–720 px high. Set 0 to skip",
     )
     c.add_argument("--cache", type=Path, help="Reusable local mesh and acceleration cache for staging")
+    c = cmd("breakdown", "Inventory a timed storyboard and find missing props before staging.")
+    c.add_argument("source", type=Path, help="Timed Markdown table or verified brief.json")
+    c.add_argument("--out", type=Path, required=True, help="New folder for the plan and editable guide")
+    c.add_argument("--guide", type=Path)
+    c.add_argument("--images", type=Path)
+    c.add_argument("--credits", type=Path)
+    c.add_argument("--id")
+    c.add_argument("--fps", type=int)
     c = cmd("set-proof", "Record mesh data and anchor transforms for a staged design")
     c.add_argument("design", type=Path, help="The original design folder or its design.json")
     c.add_argument("--out", type=Path, required=True, help="New JSON file")
     c.add_argument("--cache", type=Path, help="Original studio's local geometry cache")
+    c = cmd("build-prop", "Compile a declarative kit into a reusable .mprop")
+    c.add_argument("recipe", type=Path)
+    c.add_argument("--out", type=Path, required=True, help="New .mprop file")
+    c.add_argument(
+        "--set",
+        dest="overrides",
+        action="append",
+        default=[],
+        metavar="NAME=NUMBER",
+        help="Override one declared kit parameter. Repeat for more",
+    )
     c = cmd("design-library", "List the design vocabulary, stock recipes and suggested supports.")
     c.add_argument(
         "--guide", type=Path, help="Inspect every declared local prop on CPU, without copying files"
@@ -302,6 +321,7 @@ def parser():
             "scene",
             "brief",
             "design",
+            "kit",
             "credit",
             "camera-fit",
             "shape-check",
@@ -806,6 +826,16 @@ def execute(a):
         from .model_record import record
 
         return record(a.design, a.out, cache=a.cache)
+    if k == "breakdown":
+        from .breakdown import breakdown
+
+        return breakdown(
+            a.source, a.out, images=a.images, credits=a.credits, name=a.id, fps=a.fps, guide=a.guide
+        )
+    if k == "build-prop":
+        from .kit import build_prop
+
+        return build_prop(a.recipe, a.out, a.overrides)
     if k == "design-library":
         from .artdirection import library
 
@@ -893,6 +923,12 @@ def execute(a):
         from .compare import Comparison
         from .coverage import Brief
         from .director import Direction, Move, Story
+
+        if a.kind == "kit":
+            from .kit import kit_schema
+
+            return dict(schema=kit_schema())
+
         from .plate import Header
         from .production import Production
         from .proof import Proof

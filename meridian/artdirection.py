@@ -1181,7 +1181,7 @@ def compounds(text, lookup):
     )
 
 
-def describe(doc, text, guide, *, default_light="day"):
+def describe(doc, text, guide, *, default_light="day", fallback_setting=None):
     # Exclude table header and time column. The parsed, verified beats carry the shot text.
     prose = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("|"))
     review = []
@@ -1200,7 +1200,7 @@ def describe(doc, text, guide, *, default_light="day"):
             subjects.setdefault(subject, []).append(obs.source)
     cues = {**found, **subjects, **guide.objects, **camera_props}
     default = {"works": "interior", "archive": "archive"}.get(guide.architecture)
-    setting = location(story, guide.setting, cues, fallback=default)
+    setting = location(story, guide.setting, cues, fallback=default or fallback_setting)
     building = architecture(setting, story, guide)
     if setting == "shore":
         shore_words(found, hints)

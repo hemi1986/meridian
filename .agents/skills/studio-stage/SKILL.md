@@ -7,6 +7,8 @@ description: "Build new reusable Meridian sets and a portable multi-shot product
 
 <!--STUDIO_ROOT-->
 
+Lies im [Szenenauftrag](../../../docs/Szenenauftrag.md) die Auflagen, gewünschten Einstellungen und offenen Platzierungen. Prüfe vor dem Dreh `ready`, dann `design Besetzung/breakdown.json --out Entwurf --json`, `staged` und beide Kamerapläne. Eine offene Position verschwindet erst nach einer begründeten Wahl in der Regie. Halte den gesamten Besetzungsordner mit den gebauten Modellen zusammen. Die Quellrezepte werden separat aufgehoben.
+
 Für einen gelieferten [Modellfundus](../../../docs/Modellfundus.md) gib je Gegenstand die Begriffe als kurze wörtliche Phrasen, `on`, optional `anchor` und `mesh` unter `props` an. Verwende für die Dateipfade den Ordner der Regie als Bezug. Prüfe mit `design-library --guide Regie.yaml --json` die Maße, Anschlüsse und Herkunft. Wenn der Katalog unbenutzte private Dateien enthält, wähle vor dem vollständigen Prüflauf eine projektbezogene Auswahl. `design` liest nur ausgewählte Modelle.
 
 Überprüfe nach `design` die erkannten Wörter unter `analysis.beats`, die IDs und Maße in `props` sowie Auflage und Anzahl unter `objects`. Kontrolliere die Bildausschnitte der Druckflächen und die tatsächlichen Ziele je Einstellung. Mehrere Kopien haben dreistellige Endnummern. Übernimm für eine identische Wiederholung `brief.json` und die erzeugte `guide.yaml` mit den gepinnten Modellen. Prüfe die Kameras in beiden Formaten.

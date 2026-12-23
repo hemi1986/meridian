@@ -1,0 +1,85 @@
+# A drilled sheet, a rack of hanging open-ended spanners and two driver handles.
+version: 1
+title: Werkzeugtafel
+parameters: {columns: 30, rows: 14}
+finishes:
+  sheet: {surface: pressed, color: "966944"}
+  lip: {surface: enamel, color: "43504c"}
+  steel: {surface: steelwork, color: "918e80"}
+  peg: {surface: zinc, color: "817464"}
+  handle: {surface: phenolic, color: "933e26"}
+  dark: {surface: enamel, color: "343737"}
+parts:
+  backing:
+    finish: sheet
+    shape:
+      kind: panel
+      size: [1.56, 0.76, 0.009]
+      corner: 0.022
+      edge: 0.0012
+      holes:
+        counts: [$columns, $rows]
+        pitch: [0.05, 0.05]
+        size: [0.014, 0.014]
+        corner: 0.0068
+  rail:
+    pos: [0, 0, 0.002]
+    repeat: {kind: grid, counts: [1, 2, 1], step: [0, 0.73, 0]}
+    finish: lip
+    shape: {kind: box, size: [1.56, 0.026, 0.029]}
+  pins:
+    pos: [0, 0, 0.017]
+    repeat: {kind: grid, counts: [4, 2, 1], step: [0.5, 0.73, 0]}
+    finish: steel
+    shape: {kind: cylinder, radius: 0.006, depth: 0.007, segments: 6}
+  spanners:
+    pos: [-0.475, 0.225, 0]
+    repeat: {kind: grid, counts: [4, 1, 1], step: [0.1, 0, 0]}
+  hook:
+    parent: spanners
+    finish: peg
+    shape: {kind: tube, radius: 0.005, points: [[0, 0, -0.02], [0, 0, 0.031], [0, 0.014, 0.035]], smooth: 4}
+  box_end:
+    parent: spanners
+    pos: [0, -0.01, 0.017]
+    finish: steel
+    shape: {kind: turn, stations: [[-0.007, 0.024], [0.007, 0.024]], bore: 0.015, edge: 0.0012, segments: 32}
+  handle:
+    parent: spanners
+    pos: [0, -0.145, 0.017]
+    finish: steel
+    shape: {kind: box, size: [0.024, 0.235, 0.011]}
+  recess:
+    parent: handle
+    pos: [0, 0, 0.0055]
+    finish: peg
+    shape: {kind: panel, size: [0.015, 0.196, 0.001], corner: 0.007, edge: 0.0004}
+  jaw:
+    parent: handle
+    pos: [0, -0.135, 0]
+    rot: [0, 0, 14]
+    finish: steel
+    shape:
+      kind: extrude
+      depth: 0.013
+      outline: [[-0.012, 0.026], [-0.03, 0.01], [-0.031, -0.017], [-0.016, -0.033], [-0.016, -0.003], [0, 0.006], [0.016, -0.003], [0.016, -0.033], [0.031, -0.017], [0.03, 0.01], [0.012, 0.026]]
+  shelf:
+    pos: [0.475, -0.074, 0.044]
+    finish: dark
+    shape: {kind: box, size: [0.364, 0.02, 0.079]}
+  drivers:
+    pos: [0.475, -0.06, 0.039]
+    rot: [-90, 0, 0]
+    repeat: {kind: grid, counts: [3, 1, 1], step: [0.1, 0, 0]}
+  grip:
+    parent: drivers
+    finish: handle
+    shape: {kind: turn, stations: [[0, 0.024], [0.018, 0.024], [0.028, 0.017], [0.088, 0.025], [0.125, 0.025], [0.138, 0.019]], bore: 0.004, edge: 0.004, segments: 12}
+  shaft:
+    parent: drivers
+    pos: [0, 0, -0.028]
+    finish: steel
+    shape: {kind: cylinder, radius: 0.005, depth: 0.332, segments: 12}
+anchors:
+  rack: {parent: shelf}
+  face: {pos: [0, 0, 0.005]}

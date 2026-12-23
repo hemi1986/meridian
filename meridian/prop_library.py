@@ -7,6 +7,7 @@ Installed projects refer to the normal checksum-pinned reference registry.
 
 import re
 import shutil
+import tempfile
 from pathlib import Path, PureWindowsPath
 from typing import Annotated, Literal
 
@@ -35,11 +36,11 @@ class MeshFile(Record):
         if (
             path.anchor
             or ".." in path.parts
-            or path.suffix.lower() not in (".mprop", ".glb")
+            or not self.file.lower().endswith((".mprop", ".glb", ".kit.yaml"))
             or re.search(r'[\x00-\x1f:*?"<>|]', self.file)
             or any(t.endswith((" ", ".")) for t in path.parts)
         ):
-            raise ValueError("use a relative .mprop or .glb path below the guide folder")
+            raise ValueError("use a relative .mprop, .kit.yaml or .glb path below the guide folder")
         for part in path.parts:
             safe_name(part)
         if self.rights == "project" and self.origin != "supplied":
@@ -72,7 +73,7 @@ class PropEntry(Record):
     def compatible(self):
         if self.mesh is None:
             return self
-        if self.mesh.file.lower().endswith(".mprop"):
+        if self.mesh.file.lower().endswith((".mprop", ".kit.yaml")):
             if self.scale != 1 or "pivot" in self.model_fields_set:
                 raise ValueError("a .mprop already uses metres and its authored origin")
         elif self.finish_map or self.anchor:
@@ -106,6 +107,17 @@ def inspect_prop(name, entry, folder, root=None, dimensions=None):
     ext = Path(spec.file).suffix.lower()
     if not src.is_file() or src.suffix.lower() != ext:
         raise ValueError(f"{name}: missing local {ext} file")
+    if spec.file.lower().endswith(".kit.yaml"):
+        from .kit import build_prop
+
+        # The portable reference and its optional pin describe the compiled prop.
+        with tempfile.TemporaryDirectory(prefix="meridian-kit-") as tmp:
+            dest = Path(tmp) / "compiled.mprop"
+            build_prop(src, dest)
+            mesh = spec.model_copy(update={"file": dest.name})
+            return inspect_prop(
+                name, entry.model_copy(update={"mesh": mesh}), dest.parent, root, dimensions
+            )
     if src.stat().st_size > 256 * 1024**2:
         raise ValueError(f"{name}: mesh exceeds the 256 MiB import limit")
     sha = checksum(src)
