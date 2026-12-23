@@ -271,6 +271,43 @@ class Tracking(unittest.TestCase):
                 self.assertGreater((a.ids == 0).sum(), 0)
                 self.assertFalse(any((p.cache / folder).exists() for folder in ("light", "bvh")))
 
+    def test_stationary_off_axis_surface_and_perspective_change(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fixture(root)
+            data = read(root / "test.yaml")
+            for obj in data["objects"]:
+                obj.pop("motion", None)
+                obj["rot"] = [5.0, -21.0, 3.0]
+            for shot in data["shots"]:
+                for k in shot["camera"]["keys"]:
+                    k["eye"] = [0.61, 0.29, 3.05]
+                    k["aim"] = [-0.32, 0.14, 0.06]
+            data["shots"][1]["camera"]["keys"][-1].update(
+                eye=[0.35, 0.32, 2.64], aim=[-0.17, 0.09, 0.0], fov=53.0
+            )
+            write_yaml(root / "test.yaml", data)
+            p = Project(root / "test.yaml", root / "cache")
+            with Raster(p, Profile(height=216), list(range(8)), True) as r:
+                a, b = r.frame(0), r.frame(1)
+                quiet, visible = correspondences(a, b)
+                self.assertGreater(visible.sum(), 10000)
+                np.testing.assert_array_equal(quiet[visible], 0)
+                c, d = r.frame(4), r.frame(5)
+                flow, visible = correspondences(c, d)
+                y, x = np.where(visible)
+                self.assertGreater(x.size, 10000)
+                # Reconstruct the visible point at each pixel centre in float64.
+                # Camera rotation, changed FOV and a dolly all affect its destination.
+                xy = np.stack((x, y, np.ones_like(x)))
+                cv = np.linalg.solve(c.camera["K"], xy) * c.z[y, x]
+                points = np.asarray(c.camera["camera_to_world"]) @ np.vstack((cv, xy[2]))
+                after = np.linalg.solve(d.camera["camera_to_world"], points)
+                pixels = np.asarray(d.camera["K"]) @ after[:3]
+                expected = pixels[:2] / pixels[2] - xy[:2]
+                self.assertGreater(np.ptp(expected[0]), 8)
+                np.testing.assert_allclose(flow[visible], expected.T, atol=0.00015)
+
     def test_global_mask_and_replayed_source_frames(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

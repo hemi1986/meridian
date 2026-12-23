@@ -6,8 +6,10 @@ in float opacity;
 in vec2 uv;
 flat in int kind;
 #ifdef FILM_SIGNALS
+#include "motion.glsl"
 in vec3 n;
 in vec4 futureClip;
+in vec3 clipStep;
 flat in float matte;
 uniform bool validMotion, futureOnly;
 uniform sampler2D futureInv;
@@ -41,7 +43,8 @@ float support(vec3 point,vec3 dx,vec3 dy){
 void main(){
 #ifdef FILM_SIGNALS
     float invZ=1./max(1.e-8,futureClip.w);
-    vec3 point=vec3((futureClip.xy*invZ*.5+.5)*filmSize,invZ);
+    vec2 flow=flowPixels(clipStep,invZ,filmSize);
+    vec3 point=vec3(gl_FragCoord.xy+flow,invZ);
     vec3 dx=dFdx(point),dy=dFdy(point);
 #endif
     if(hasMasks && imported(kind) && removed(kind-32,uv,opacity))discard;
@@ -52,8 +55,9 @@ void main(){
         return;
     }
     // Raw flow remains useful at an occlusion, so expose support separately.
-    bool valid=validMotion && futureClip.w>.00001 && all(lessThanEqual(abs(futureClip.xyz),vec3(futureClip.w)));
-    vec2 delta=valid?point.xy-gl_FragCoord.xy:vec2(0.);
+    bool valid=validMotion && futureClip.w>.00001 && abs(futureClip.z)<=futureClip.w
+        && all(greaterThanEqual(point.xy,vec2(0.))) && all(lessThanEqual(point.xy,filmSize));
+    vec2 delta=valid?flow:vec2(0.);
     float seen=valid?support(point,dx,dy):0.;
     geometry=vec4(1./gl_FragCoord.w,delta.x,-delta.y,float(valid)+seen);
     selection=vec4(n*inversesqrt(max(dot(n,n),1.e-20)),matte);

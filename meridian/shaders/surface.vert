@@ -48,6 +48,7 @@ uniform sampler2D pickMask;
 uniform bool staticDraw,selectedObject;
 uniform float futureTime;
 out vec4 futureClip;
+out vec3 clipStep;
 flat out float matte;
 #endif
 out float opacity;
@@ -151,6 +152,9 @@ void main(){
 #endif
     }
 #ifdef FILM_SIGNALS
+    // Interpolate the displacement with the current perspective weights.
+    // Stationary points then contribute literal zero before rasterization.
+    clipStep=futureClip.xyw-gl_Position.xyw;
     if(futureOnly)gl_Position=futureClip;
 #endif
     if(kind==6 || kind==16)gl_Position.z-=.00000031*gl_Position.w;

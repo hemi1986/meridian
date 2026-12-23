@@ -114,6 +114,7 @@ class Distribution(Sandbox):
             "meridian/generators/grove.py",
             "meridian/generators/frontage.py",
             "meridian/score.py",
+            "meridian/shaders/motion.glsl",
             "meridian/shaders/proxy.vert",
             "meridian/shaders/proxy.frag",
             "meridian/indexer.py",

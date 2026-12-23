@@ -73,6 +73,10 @@ Diese Kanäle kommen aus dem Tiefendurchgang der Filmkamera inklusive des tatsä
 
 ### Bewegte Geometrie und Verdeckung
 
+Film und Vorschau berechnen die Verschiebung schon an den Eckpunkten im homogenen Clipraum. Erst am sichtbaren Bildpunkt wandeln sie die perspektivisch interpolierte Differenz in Pixel um. Dadurch ergibt eine ruhende Wand bei identischer Kamera exakt null Bewegung. Eine echte Bewegung unterhalb eines Pixels bleibt im Rahmen der Gleitkommagenauigkeit erhalten. Es gibt keine Schwelle, die kleine Vektoren pauschal verwirft.
+
+Für eine Kontrolle wähle dieselbe Kamerapose und dieselbe Geometrie zu beiden Zeitpunkten. Prüfe nur Flächen mit gültigem Vektor. Schalte danach eine langsame Fahrt auf dieselbe Fläche ein. Ein kleiner Ausschlag kann in der farbigen Vorschau wie Stillstand aussehen. Lies dafür die numerischen Werte aus der EXR-Datei. Die Vorschau verwendet ein Lochkameramodell, während der Film pro Belichtung auch die Position auf der Linse berücksichtigt.
+
 Zu jeder Kameraprobe wird dieselbe Position auf der Blende und innerhalb des nächsten Verschlussintervalls verwendet. Das funktioniert auch bei einzeln aus einer Sequenz herausgegriffenen Bildern. Starre Körper folgen ihrer Objektbewegung, Blätter derselben Windfunktion, Glieder und Morph-Ziele den künftigen Positionen der entsprechenden Eckpunkte. Eine zweite, reine Tiefenaufnahme prüft die deckende Szene inklusive ausgeschnittener Transparenz an diesem Zeitpunkt. Diese Arbeit fällt ausschließlich bei `passes` an.
 
 Die Ansicht **Bewegung** zeigt den Vektor. **Gültigkeit** zeigt, wo man ihn überhaupt berechnen kann. **Folgebild** zeigt, wie viel der gewichteten Nachbarschaft am Ziel dazu passt. Bei einer vorbeifahrenden Tür kann sich eine stehende Wand dahinter also mit gültigem Nullvektor im nächsten Bild vollständig verdeckt finden. Für eine konservative Wiederverwendung von Bilddaten verlange ein hohes `motion.visible` und prüfe zusätzlich den tatsächlichen Farbwechsel.

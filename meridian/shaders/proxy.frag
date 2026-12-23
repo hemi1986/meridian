@@ -3,7 +3,8 @@
 // Alpha tests apply to the shadow map and motion channels as well.
 in vec2 uv;
 in vec3 world, n, tint;
-in vec4 later;
+#include "motion.glsl"
+in vec4 clipStepDepth;
 in float opacity;
 flat in int kind;
 uniform sampler2D typeMap, plate;
@@ -116,10 +117,8 @@ void main(){
     vec2 shift=gl_FragCoord.xy/size-.5;
     lit=air(lit,-v)*gain*(1.-.4*dot(shift,shift));
     beauty=vec4(develop(max(lit,vec3(0))),1);
-    // Interpolate the next homogeneous point with today's perspective weights.
-    // Dividing in the vertex shader would be incorrect on a receding surface.
-    float z=later.w;
-    vec2 delta=(later.xy/max(z,.00001)*.5+.5)*size-gl_FragCoord.xy;
+    float z=clipStepDepth.w;
+    vec2 delta=flowPixels(clipStepDepth.xyz,1./max(z,.00001),size);
     motion=vec4(1./gl_FragCoord.w,delta.x,-delta.y,tag);
     surface=vec4(N,isPlate?0.:z);
 #endif

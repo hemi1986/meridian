@@ -272,6 +272,24 @@ class FilmCapture(Sandbox):
         np.testing.assert_allclose(shot["motion.Y"][inside], 0, atol=0.00005)
         self.assertLessEqual(np.max(shot["motion.visible"] - shot["motion.valid"]), 0)
 
+    def test_camera_drift_well_below_a_pixel_is_not_rounded_away(self):
+        # A dead zone large enough to hide stationary rasterization error
+        # would erase this intentional motion on one or both axes.
+        self.story = plane(self.story)
+        for key in self.story["shots"][0]["camera"]["keys"]:
+            x, y = 9.6e-6 * key["t"], 4.8e-6 * key["t"]
+            key.update(eye=[x, y, 2.1], aim=[x, y, 0.0])
+        p = self.project()
+        point = np.array([0.0, 0.0, 0.1])
+        a, b = [np.array(p.rig.camera(i).project(point, 16 / 9)[:2]) for i in (5, 6)]
+        expected = (b - a) * [256, 144]
+        self.assertTrue(np.all((abs(expected) < 1.0e-4) & (abs(expected) > 2.0e-5)))
+        data = self.pair(p, 5, "card", shutter=0).fields
+        inside = np.s_[59:85, 114:142]
+        for k, value in zip(("motion.X", "motion.Y"), expected, strict=True):
+            np.testing.assert_allclose(data[k][inside], value, atol=1.5e-5, rtol=0.0)
+        np.testing.assert_allclose(data["motion.visible"][inside], 1.0, atol=1.0e-6)
+
     def test_skin_and_morph_follow_barycentric_point(self):
         from test_plate import make_scene
         from test_skin import actor, create_model, with_shapes
