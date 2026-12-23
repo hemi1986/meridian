@@ -82,6 +82,14 @@ Bei `BARK` (30) folgen die Furchen dem Umfang und der Länge des Astes. Die Geom
 
 Der Algorithmus zielt auf überzeugende Videobilder bei reproduzierbarer Zeit. Geometrische Näherungen für indirekte Oberflächen, die endliche Länge der Pfade und die Materialmodelle begrenzen die physikalische Genauigkeit. Für ein sich bewegendes großes Licht oder eine wechselnde Tageszeit müsste sich auch die vorberechnete Beleuchtung ändern. Bei animierten Skins verändert sich die sichtbare Oberfläche in jeder Teilzeit. Der statische Lichtcache beschreibt hier die Startpose. Nutze für starke Verformung und wechselnden Kontakt `--gi path`.
 
+## Unterbrochene Lichtberechnung
+
+Bei einem Abbruch während der indirekten Beleuchtung starte denselben Befehl mit demselben Cache erneut. Das gilt auch für `bake`, `frame`, `passes` und die Filmproduktion. Sobald für ein Modell mehr als eine Rechenladung nötig ist, sichert das Studio die bereits fertig summierten Blöcke unter `light/.parts` im Cache. Enthält ein Block mehrere langsame Durchgänge, wird nach einem abgeschlossenen Durchgang auch die Zwischensumme gesichert, sobald mindestens vier Sekunden seit der letzten Sicherung verstrichen sind. Ein einzelner aktiver Aufruf des Grafiktreibers kann länger dauern.
+
+Jeder Punkt sammelt wie bisher 64 Strahlen pro Durchgang in derselben Reihenfolge mit 32-Bit-Fließkommazahlen. Ein Zwischenstand gilt nur für dieselbe Lichtrechnung, denselben Shader, Treiber, Gerätetyp, dieselben Abmessungen, denselben Block und dieselbe Zahl von Durchgängen. Vor Verwendung prüft Meridian Größe, Fortschritt, gültige Zahlen und den an diese Daten gebundenen SHA-256-Wert. Fehlerhafte Blöcke werden neu berechnet. Nach dem vollständigen Schreiben der Lichtkarte samt Prüfsumme entfallen die zugehörigen temporären Blöcke.
+
+Für eine große Lichtkarte können kurzzeitig ungefähr zwei Kopien auf dem Datenträger liegen. Bei abgebrochenen Rechnungen bleiben die gesicherten Teile bis zur Wiederaufnahme im Cache. Der Fortschritt im Fehlerausgabestrom zählt berechnete und wiederverwendete Blöcke. Der Maschinenbericht und der Bildinhalt enthalten keine laufzeitabhängigen Zeitstempel aus der Wiederaufnahme. Die Aufnahme eines einzelnen Filmframes beginnt nach einem Abbruch weiterhin mit der ersten Kameraprobe.
+
 ## Profile
 
 | Profil | Querformat | Bildsamples | Pfade pro Vertex | maximale Kartenbreite für den Planeten |

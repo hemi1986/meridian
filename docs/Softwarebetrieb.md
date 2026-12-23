@@ -39,6 +39,10 @@ Die mitgelieferte [Lichtprobe](Lichtprobe.md) erzeugt kleine Testprojekte. Diese
 
 Die schnelle Lichtprobe zeigt, ob die Kamera, die Ebenen und der Treiber zusammen funktionieren. Für ein Urteil über feinen Glanz vergleiche mehrere aufeinanderfolgende Bilder mit höherer Abtastung. Auch bei denselben Eingaben können sich Rundung, Texturfilterung und Laufzeit zwischen Geräten unterscheiden.
 
+## Eine langsame Berechnung fortsetzen
+
+Für die [Wiederaufnahme der Beleuchtung](Renderer.md#unterbrochene-lichtberechnung) starte denselben Befehl erneut und behalte den Cache. Auch bei einer kurzen Aufnahme kann der erste Beleuchtungsblock auf einem einzelnen CPU-Kern mehrere Minuten benötigen. Die Zeit hängt vor allem von der Geometrie, der Lichtzahl und den Strahlen ab. Der Arbeitsfortschritt ist erst nach der Rückgabe eines Blocks messbar.
+
 ## Getrennte Ausgabe
 
 Gib `--llvmpipe` auch bei `status`, `review` und `resume` an, wenn du den Softwarelauf meinst. Lichtpuffer und Filmframes der expliziten CPU-Rechnung haben eigene Schlüssel. Das Set, die Geometrie und die Zeitachse bleiben gleich. Lege für Bilddateien, Schnittordner und `passes` unterschiedliche Ziele je Gerät an. Verwende bei einem Treiberwechsel oder einer Messung auf verschiedenen Rechnern zusätzlich getrennte `--cache`-Ordner.

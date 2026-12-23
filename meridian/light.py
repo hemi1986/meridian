@@ -12,6 +12,7 @@ from .generators import finishes
 from .generators import hardware as mat
 from .geo import Y, Z, unit
 from .io import PACKAGE, digest, intact, intermediate, log, revision
+from .irradiance_cache import Blocks
 from .pacing import gpu_work
 
 
@@ -421,7 +422,10 @@ class Transport:
         if rays % 64 or not 64 <= rays <= 4096:
             raise ValueError("GI rays must be a multiple of 64 between 64 and 4096")
         bands = 1 + len(self.channels)
-        program = self.ctx.compute_shader(shader("bake.comp", channels=bands - 1))
+        source = shader("bake.comp", channels=bands - 1)
+        program = self.ctx.compute_shader(source)
+        driver = tuple(self.ctx.info.get(k) for k in ("GL_VENDOR", "GL_RENDERER", "GL_VERSION"))
+        device = digest(backend(), driver, source)
         # Ships move in free space. Approximate their indirect lighting in the
         # final orientation. Per-frame visibility and gloss use exact transforms.
         m = self.project.rig.matrices(self.project.scene.length - 1)
@@ -461,18 +465,18 @@ class Transport:
             result = self.ctx.buffer(reserve=batch * 16 * bands)
             result.bind_to_storage_buffer(3)
             lightmap = np.zeros((count, 4 * bands), np.float32)
+            progress = Blocks(path, device, lightmap.shape, batch, rays // 64)
+
+            def sample(start, n, i):
+                program["pass"].value = i
+                program["start"].value = start
+                with gpu_work():
+                    program.run(n)
+                    self.ctx.memory_barrier()
+                    return np.frombuffer(result.read(n * 16 * bands), "f").reshape(n, 4 * bands)
+
             try:
-                for i in range(rays // 64):
-                    program["pass"].value = i
-                    for start in range(0, count, batch):
-                        n = min(batch, count - start)
-                        program["start"].value = start
-                        with gpu_work():
-                            program.run(n)
-                            self.ctx.memory_barrier()
-                            lightmap[start : start + n] += np.frombuffer(
-                                result.read(n * 16 * bands), "f"
-                            ).reshape(n, 4 * bands)
+                progress.accumulate(lightmap, sample, name)
             finally:
                 receivers.release()
                 result.release()
@@ -483,6 +487,7 @@ class Transport:
                 raise ValueError(f"nonfinite irradiance for {name}")
             with intermediate(path) as tmp:
                 np.save(tmp, lightmap)
+            progress.discard()
             self.lightmaps[artifact] = lightmap
             log(f"bake {name} · {count:,} vertices × {rays} paths · {time.perf_counter() - t0:.2f}s")
         program.release()

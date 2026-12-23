@@ -37,6 +37,8 @@ Verwende nur die gewünschten Ausgaben. Für Hochformat füge `--portrait` hinzu
 
 Änderungen an einer Kamera betreffen die zugehörige Einstellung im jeweiligen Bildformat. Änderungen an Objekten, Licht, globaler Zeitachse oder Rendercode können viele Einstellungen ungültig machen. Ein anderer `--cache` ändert den Speicherort. Verschiedene Qualitätsstufen oder Formate brauchen getrennte Lieferordner.
 
+Bei einer unterbrochenen Lichtrechnung wiederhole denselben Auftrag mit identischem Cache, Gerät und Strahlenzahl. Das Studio nimmt gültige Blöcke unter `light/.parts` automatisch wieder auf. Prüfe den Fortschritt im Fehlerausgabestrom. Plane kurzzeitig Platz für die Zwischensummen und die vollständige Lichtkarte ein. [Lichtberechnung](../../../docs/Renderer.md#unterbrochene-lichtberechnung) beschreibt die Grenzen.
+
 Prüfe `manifest.json`, `qa.json`, `review.jpg`, den stummen H.264-Master, optional den 10-Bit-PQ-Master und alle stummen Clips. Gib die Pfade an `studio-review` weiter. Ein Teilbereich ohne vollständige Lieferung ist ein Zwischenstand.
 
 ## Füge eine Tonspur für die Sichtung hinzu
