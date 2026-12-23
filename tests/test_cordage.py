@@ -7,7 +7,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 from test_engine import Sandbox
 
-from meridian.artdirection import mooring
+from meridian.artdirection import close_view, mooring
 from meridian.catalog import builder_sources, recipe
 from meridian.generators import cordage as c
 from meridian.generators import finishes, waterside
@@ -69,6 +69,63 @@ class Crossings(unittest.TestCase):
         self.assertTrue(np.all((n * (a[:, 3:6] + b[:, 3:6] + d[:, 3:6])).sum(axis=1) > 0))
         self.assertIn("generators/cordage.py", builder_sources(recipe("rural.pier@2").build))
 
+    def test_refined_section_keeps_every_old_centre_and_clearance(self):
+        for span, sag in ((0.77, 0.292), (1.046, 0.204), (1.72, 0.128)):
+            path = c.hitch(span, sag)
+            lines = []
+            for ply in c.three_strands(path):
+                q, basis = c.refined(ply, path)
+                past = np.r_[0, np.cumsum(np.ceil(np.diff(c.distance(ply)) / 0.00225).astype(int))]
+                np.testing.assert_array_equal(q[past], ply)
+                np.testing.assert_array_equal(basis[past], path)
+                ds = np.diff(c.distance(q))
+                self.assertGreater(ds.min(), 0.0009)
+                self.assertLess(ds.max(), 0.00235)
+                self.assertGreater(np.linalg.norm(q[:, [0, 2]], axis=1).min(), c.PILE + c.STRAND)
+                lines.append(subdivide(q))
+            for i, a in enumerate(lines):
+                tree = cKDTree(a)
+                for other in lines[i + 1 :]:
+                    self.assertGreater(tree.query(other)[0].min(), 2 * c.STRAND)
+
+    def test_macro_taper_is_stable_and_faces_outward(self):
+        args = dict(origin=np.zeros(3), span=1.046, sag=0.204, c="afa37d", wear=0.81, detail=True)
+        a, f = build(c.tie, 17, **args)
+        b, k = build(c.tie, 17, **args)
+        np.testing.assert_array_equal(a, b)
+        np.testing.assert_array_equal(f, k)
+        self.assertIn(finishes.SPUN, a[:, 11])
+        self.assertNotIn(finishes.HEMP, a[:, 11])
+        self.assertGreater((a[:, 11] == finishes.REED).sum(), 30000)
+        self.assertLess(len(f), 410000)
+        self.assertTrue(np.all(np.isfinite(a)))
+        np.testing.assert_allclose(np.linalg.norm(a[:, 3:6], axis=1), 1.0, atol=0.00001)
+        self.assertGreaterEqual(a[:, 8:11].min(), 0.0)
+        self.assertLessEqual(a[:, 8:11].max(), 1.0)
+        tri = a[f]
+        n = np.cross(tri[:, 1, :3] - tri[:, 0, :3], tri[:, 2, :3] - tri[:, 0, :3])
+        self.assertGreater((n * tri[:, :, 3:6].sum(axis=1)).sum(axis=1).min(), 0.0)
+        # A repeated vertex on the circular UV seam must not change its lighting.
+        rows = a[a[:, 11] == finishes.SPUN].reshape(-1, 23, 12)
+        np.testing.assert_allclose(rows[:, 0, :6], rows[:, -1, :6], atol=2e-6)
+        np.testing.assert_array_equal(rows[:, 0, 6], 0.0)
+        np.testing.assert_array_equal(rows[:, -1, 6], 1.0)
+        np.testing.assert_allclose(rows[:, 0, 7:], rows[:, -1, 7:], atol=2e-6)
+
+    def test_dimension_uses_explicit_and_unnegated_near_cues(self):
+        for text in ("Nah am Steg", "Makro des Seils", "close-up of a knot", "Detail am Pfosten"):
+            self.assertTrue(close_view(text), text)
+        for text in (
+            "Keine Nahaufnahme des Knotens",
+            "Closed pier",
+            "Without a close-up",
+            "Wind aus Osten",
+        ):
+            self.assertFalse(close_view(text), text)
+        with self.assertRaisesRegex(ValueError, "hitch=true"):
+            waterside.Quayside(fibre_detail=True)
+        self.assertNotIn("fibre_detail", waterside.Quayside(hitch=True).model_dump())
+
     def test_story_cues_and_explicit_choice(self):
         for s in (
             "Hanfseil und seinem Knoten",
@@ -125,7 +182,7 @@ class Design(Sandbox):
             "# Steg\n\n| Zeit | Bild |\n| --- | --- |\n| 0–1 | Am Bootssteg am Bergsee. |\n| 1–2 | Nah an einem Mastwurf. |\n",
         )
         guide = self.root / "Wahl.yaml"
-        for i, params in enumerate(({}, dict(hitch=False))):
+        for i, params in enumerate(({}, dict(hitch=False), dict(fibre_detail=False))):
             out = self.root / f"Set{i}"
             write_yaml(guide, dict(density="bare", objects=dict(pier=dict(params=params))))
             result = self.cli(0, "design", source, "--out", out, "--guide", guide, "--preview-height", "0")
@@ -133,7 +190,9 @@ class Design(Sandbox):
             spec = read(out / "venue.yaml")
             pier = next(o for o in spec["objects"] if o["id"] == "pier")
             self.assertEqual(pier["asset"], "rural.pier@2")
-            self.assertEqual(pier["params"]["hitch"], not i)
+            self.assertEqual(pier["params"]["hitch"], i != 1)
+            self.assertEqual(pier["params"].get("fibre_detail", False), i == 0)
+            self.assertEqual(read(out / "design.json")["analysis"]["fibre_detail_shots"], ["shot-002"])
             self.assertEqual(read(out / "board.yaml")["shots"][1]["target"], "pier:tie")
 
     @unittest.skipUnless(os.getenv("MERIDIAN_GPU_TESTS") == "1", "needs GL 4.3")
@@ -173,3 +232,10 @@ class Design(Sandbox):
             self.assertGreater(np.std(first), 0.002)
             self.assertGreater(np.abs(first - r.frame(6, linear=True)).mean(), 0.0001)
             np.testing.assert_array_equal(first, r.frame(2, linear=True))
+        self.story["objects"][0]["params"]["fibre_detail"] = True
+        with Renderer(self.project(), Profile(144, 3, 64, 1024)) as r:
+            close = r.frame(2, linear=True)
+            self.assertTrue(np.isfinite(close).all())
+            self.assertGreater(np.abs(close - first).mean(), 0.0001)
+            r.frame(5, linear=True)
+            np.testing.assert_array_equal(close, r.frame(2, linear=True))

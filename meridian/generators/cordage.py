@@ -4,8 +4,8 @@ from math import ceil, cos, pi, sin, tau
 
 import numpy as np
 
-from ..geo import V, X, Y, Z, grid, rgb, rr, tint, tr, tube, unit
-from .finishes import HEMP, REED
+from ..geo import V, X, Y, Z, emit, grid, rgb, rr, tint, tr, tube, unit
+from .finishes import HEMP, REED, SPUN
 
 PILE = 0.099
 LAY = 0.102
@@ -131,10 +131,86 @@ def fibres(ply, path, c, wear, rng):
         )
 
 
-def laid(ply, path, c, wear, phase, rng):
+def refined(ply, path):
+    """Sample the original curves more densely without moving any original point."""
+    from scipy.interpolate import CubicSpline
+
+    s = distance(ply)
+    # Include the original points exactly. A second seam sample must never
+    # produce a zero-area triangle at the end of one of the source intervals.
+    count = np.ceil(np.diff(s) / 0.00225).astype(int)
+    section = np.repeat(np.arange(len(count)), count)
+    j = np.arange(len(section)) - np.repeat(np.cumsum(count) - count, count)
+    x = np.r_[s[section] + np.diff(s)[section] * j / count[section], s[-1]]
+    value = CubicSpline(s, np.column_stack([ply, path]), bc_type="natural")(x)
+    value[np.r_[0, np.cumsum(count)]] = np.column_stack([ply, path])
+    return value[:, :3], value[:, 3:]
+
+
+def nap(ply, path, u, v, c, wear, rng):
+    """Tapered flyaway fibres, with embedded roots in a strand's own swept section."""
+    s = distance(ply)
+    n = round(418 + wear * 492)
+
+    def draw(a, b):
+        return rng.uniform(a, b, (n, 1))
+
+    # Resolve the turns and the hanging part more densely than the long lead.
+    phase = draw(0.0, 1.0)
+    root = (s[-1] - 0.02) - phase * np.where(draw(0.0, 1.0) < 0.60, min(s[-1] - 0.036, 1.90), s[-1] - 0.036)
+    t = np.linspace(0.0, 1.0, 7)[None, :]
+    along = draw(0.0034, 0.0173) * t
+    at = root + along
+    j = np.searchsorted(s, at) - 1
+    w = ((at - s[j]) / (s[j + 1] - s[j]))[:, :, None]
+
+    def interp(field):
+        return (1.0 - w) * field[j] + w * field[j + 1]
+
+    core = interp(ply)
+    up = unit(interp(u))
+    right = unit(interp(v))
+    outward = core[:, 0] - interp(path)[:, 0]
+    a = np.arctan2(np.sum(outward * right[:, 0], axis=1), np.sum(outward * up[:, 0], axis=1))[:, None]
+    a = (
+        a
+        + draw(-1.77, 1.77)
+        + along * (tau / 0.14 + draw(-20.0, 20.0))
+        + draw(-0.168, 0.168) * np.sin(pi * t)
+        + t * t * draw(-0.29, 0.29)
+    )
+    direction = np.cos(a)[:, :, None] * up + np.sin(a)[:, :, None] * right
+    # Some fibres bend back into the strand. Others break and lift toward the tip.
+    broken = draw(0.0, 1.0) < (0.28 + 0.56 * wear)
+    lift = draw(0.00072, 0.00166)
+    curl = np.sin(pi * t) * lift + broken * t**2 * draw(0.00079, 0.00345)
+    track = core + direction * (0.00528 + curl)[:, :, None]
+    # Build many triangular filaments in one draw. No camera-facing billboards.
+    axis = unit(np.gradient(track, axis=1))
+    side = unit(np.cross(axis, direction))
+    lead = np.cross(side, axis)
+    az = np.arange(3)[None, None, :, None] * (tau / 3)
+    normals = lead[:, :, None, :] * np.cos(az) + side[:, :, None, :] * np.sin(az)
+    radius = draw(0.000052, 0.000147) * (1.0 - 0.84 * t**2)
+    points = track[:, :, None, :] + normals * radius[:, :, None, None]
+    color = np.clip(
+        rgb(c) * draw(0.725, 1.46)[:, None, None, :] * (0.93 + 0.18 * t)[:, :, None, None], 0, 1
+    )
+    colors = np.broadcast_to(color, points.shape)
+    phase = np.broadcast_to(np.arange(3)[None, None, :] / 3, points.shape[:3])
+    uv = np.stack([phase, np.broadcast_to(at[:, :, None], phase.shape)], axis=-1)
+    base = np.arange(n * 7 * 3, dtype=np.int32).reshape(n, 7, 3)[:, :-1]
+    edge = np.roll(base, -1, axis=-1)
+    faces = np.stack([base, edge, edge + 3, base, edge + 3, base + 3], axis=-1).reshape(-1, 3)
+    emit(points, faces, normals, REED, colors, uv)
+
+
+def laid(ply, path, c, wear, phase, rng, detail=False):
+    if detail:
+        ply, path = refined(ply, path)
     u, v, _ = transported(ply)
     s = distance(ply)[:, None]
-    angle = np.linspace(0.0, tau, 13)[None, :]
+    angle = np.linspace(0.0, tau, 23 if detail else 13)[None, :]
     radial = u[:, None] * np.cos(angle)[:, :, None] + v[:, None] * np.sin(angle)[:, :, None]
     # The angle of each yarn follows its own ply, even around the crossing.
     # Slight radial modulation is cut into the cord, never added over its envelope.
@@ -152,8 +228,10 @@ def laid(ply, path, c, wear, phase, rng):
     surface = (0.72 + 0.28 * ramp((exposed + 0.83) / 1.07)) * (0.66 + 0.34 * ramp(outer / 0.006))
     stain = ramp((np.sin(s * 22 + phase) * 0.72 + np.sin(8.13 * s) * 0.56 - 0.27) / 0.84) * wear
     tones = rgb(c) * surface[:, :, None] * (1.0 - stain[:, :, None] * V(0.29, 0.21, 0.23))
-    grid(pos, HEMP, tones, uv, normal)
+    grid(pos, SPUN if detail else HEMP, tones, uv, normal)
     fibres(ply, path, c, wear, rng)
+    if detail:
+        nap(ply, path, u, v, c, wear, rng)
 
 
 def binding(path, cord):
@@ -168,10 +246,10 @@ def binding(path, cord):
     tube(spiral, 0.001067, REED, tint(cord, 0.364), 5, up=d, caps=True)
 
 
-def tie(origin, span, sag, c, wear):
+def tie(origin, span, sag, c, wear, detail=False):
     path = hitch(span, sag)
     rng = np.random.default_rng(int(rr(1, 2**30)))
     with tr(origin):
         for k, ply in enumerate(three_strands(path)):
-            laid(ply, path, tint(c, 0.835 + 0.094 * k), wear, k, rng)
+            laid(ply, path, tint(c, 0.835 + 0.094 * k), wear, k, rng, detail)
         binding(path, c)

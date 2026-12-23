@@ -178,3 +178,4 @@ class SurfacePicking(Sandbox):
         self.assertEqual(surfaces.label(hw.NEON), "neon")
         self.assertEqual(surfaces.label(ft.SEALER), "sealer")
         self.assertEqual(surfaces.label(ft.HEMP), "hemp")
+        self.assertEqual(surfaces.label(ft.SPUN), "spun_hemp")

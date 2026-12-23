@@ -373,7 +373,12 @@ class Arrangement:
         tied = (
             self.setting == "shore"
             and kind == "pier"
-            and ("hitch" in opt.params or self.analysis.get("pier_hitch") and opt.params.get("line", True))
+            and (
+                "hitch" in opt.params
+                or "fibre_detail" in opt.params
+                or self.analysis.get("pier_hitch")
+                and opt.params.get("line", True)
+            )
         )
         if opt.asset:
             stock = Stock("", opt.asset)
@@ -738,11 +743,14 @@ class Arrangement:
         if "pier" in self.reason:
             fields = self.guide.objects.get("pier", Request()).params
             hitch = self.analysis.get("pier_hitch") and fields.get("line", True)
+            defaults = {"hitch": True} if hitch else {}
+            if self.analysis.get("fibre_detail_shots") and fields.get("hitch", hitch):
+                defaults["fibre_detail"] = True
             pier = self.put(
                 "pier",
                 (x + 1.32, y, z + 7.64) if "gate" in self.reason else origin,
                 yaw=14 if "gate" in self.reason else 0,
-                defaults={"hitch": True} if hitch else {},
+                defaults=defaults,
             )
             self.shelves["pier"] = dict(
                 on="pier:top", size=(pier.width - 0.14, pier.length - 0.07), height=3, gap=0.024, items=[]

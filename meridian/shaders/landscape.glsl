@@ -2,7 +2,22 @@
 // coordinate is cumulative transit time, integrated along the actual bed.
 const int CEDAR=193, SLATE=194, LOAM=195, MOSS=196, REED=197, WASHI=198;
 const int TILE_ROOF=199, CURRENT=200, CANOPY=201, STONEWARE=202, LIME=203;
-const int LAKE=204, DISTANT=205, PIGMENT=206, HEMP=207;
+const int LAKE=204, DISTANT=205, PIGMENT=206, HEMP=207, SPUN=208;
+
+// Interpolate the colour of the same bundle along the swept surface.
+// Neighbours receive unrelated fibres. The longitudinal breakup rate and
+// circular fibre count are independent. At a seam both sides map to lane 0.
+vec2 yarnBands(float turns,float count,float along){
+    float cell=turns*count;
+    float lane=mod(floor(cell),count);
+    float segment=floor(along);
+    float small=1.-smoothstep(.31,.91,fwidth(cell));
+    float l=smoothstep(.04,.96,fract(along));
+    float grain=mix(hash2(vec2(lane,segment)),hash2(vec2(lane,segment+1.)),l);
+    float edge=2.*fract(cell)-1.;
+    float body=smoothstep(.04,.61,1.-abs(edge));
+    return small*vec2((grain-.5)*body+.43*(body-.675),edge*(1.-edge*edge));
+}
 
 void landscapeFinish(inout vec3 a,vec3 G,inout float rough,inout float metal,
                      inout vec2 bump,inout float patina,inout float cavity,inout float water){
@@ -138,6 +153,41 @@ void landscapeFinish(inout vec3 a,vec3 G,inout float rough,inout float metal,
         bump=vec2(1.,-.293)*(.131*coarse*sin(6.283185*lay)-.094*fine*sin(6.283185*fibre))
             +.146*(pores.xy-.5);
         cavity*=1.-.24*coarse*smoothstep(.37,.99,groove);
+        rough=.571+.209*lint.w+.078*grime;
+    }else if(kind==SPUN){
+        // u winds once per strand. v is arclength in metres. Only integer
+        // harmonics can cross the seam without changing colour or slope.
+        // Direction changes are in turns, not absolute offsets of each hair.
+        float lay=uv.x-uv.y/.140;
+        vec4 roving=texture(randomMap,vec2(lay+.17,uv.y*.327));
+        float turn=lay+.019*(roving.x-.5)+.011*(m.x-.5)+.0041*sin(uv.y*139.+roving.w);
+        vec4 brush=texture(randomMap,vec2(turn-.151,uv.y*.148+.121));
+        vec4 lint=texture(randomMap,vec2(2.*turn+.007*brush.a,uv.y*1.17+.291));
+        float bundle=13.*turn+.236*brush.x+.073*roving.z;
+        float fibre=83.*turn+.388*brush.a+.127*lint.g;
+        float stray=217.*turn+1.69*roving.a+.453*lint.r;
+        // A 12 mm ply has lanes about 0.65, 0.35 and 0.21 mm apart.
+        vec2 yarn=yarnBands(lay+.0071*m.y+.0056*roving.x,57.,uv.y*174.2)
+                +.86*yarnBands(lay+.0038*roving.z+.0024*m.x,107.,uv.y*261.+13.7)
+                +.79*yarnBands(lay+.0017*brush.x+.0018*pores.y,181.,uv.y*517.3);
+        float mid=1.-smoothstep(.19,.62,fwidth(bundle));
+        float fine=1.-smoothstep(.17,.61,fwidth(fibre));
+        float silk=1.-smoothstep(.19,.61,fwidth(stray));
+        float grime=smoothstep(.57,.777,.39*patchwork.w+.55*m.x+.214*pores.y);
+        vec3 angles=6.283185*vec3(bundle,fibre,stray);
+        vec3 ridge=cos(angles);
+        vec3 filament=sin(angles);
+        float crack=mid*smoothstep(.26,.997,ridge.x);
+        float groove=fine*smoothstep(.12,.997,ridge.y);
+        // Fade unavailable structure into the base tone as the footprint grows.
+        float light=.39*(brush.x-.5)+.82*(lint.w-.5)+.28*(roving.z-.5)+.993*yarn.x
+            +.64*(lint.y-.5)+.32*(pores.a-.5)+.197*(m.y-.5);
+        a*=mix(vec3(1.25,1.005,.84),vec3(.559,.536,.372),grime);
+        patina=clamp(light-.35*crack-.37*groove+.233*silk*ridge.z
+                     +.103*mid+.118*fine,-.87,1.35);
+        bump=vec2(1.,-.268)*(.127*mid*filament.x+.167*fine*filament.y+.111*silk*filament.z
+             +.337*yarn.y+.47*(lint.z-.5)+.19*(brush.y-.5))+.209*(pores.xy-.5);
+        cavity*=1.-.24*crack-.13*groove;
         rough=.571+.209*lint.w+.078*grime;
     }else if(kind==REED || kind==WASHI){
         float width=kind==REED?.0044:.00088;

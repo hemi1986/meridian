@@ -237,7 +237,7 @@ void main(){
     vec3 T=du*uvy.y-dv*uvx.y;
     if(dot(T,T)<1.e-16)T=cross(N,abs(N.x)<.8?vec3(1.,0.,0.):vec3(0.,1.,0.));
     T=normalize(T);
-    if(kind==HEMP&&uvx.x*uvy.y<uvx.y*uvy.x)T=-T;
+    if((kind==HEMP||kind==SPUN)&&uvx.x*uvy.y<uvx.y*uvy.x)T=-T;
     vec3 B=normalize(cross(N,T));
     float patina=(dust.x-.5)*.156+(wear-.5)*.235+(fine.x-.5)*.116;
     vec2 microN=(fine.yz-.5)*.029+(dust.yz-.5)*.017;
@@ -506,7 +506,7 @@ void main(){
     a=clamp(a*(1.+patina),vec3(.001),vec3(.98));
     rough=kind<32?clamp(rough+(dust.x-.5)*.128+.076*(micro-.5),.084,.928):clamp(rough,.084,1.);
     N=normalize(N+microN.x*T+microN.y*B);
-    if(kind==HEMP){
+    if(kind==HEMP||kind==SPUN){
         // Yarn tangent, one cross-section in five pitches.
         vec3 yarn=B+.2697*T;
         T=normalize(yarn-N*dot(N,yarn));

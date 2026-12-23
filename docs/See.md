@@ -113,3 +113,21 @@ Das lange Seil läuft vom Auge am zweiten Pfosten um den Endpfosten herum. Die b
 `pier:tie` zeigt auf die vordere Kreuzung. Kontrolliere ihre Sichtbarkeit in beiden Bildformaten. Mit `--cameras-from` und `--lock-mounts` lässt sich die frühere Kamerafahrt beibehalten, auch wenn der Zielpunkt durch den neuen Knoten verrückt wurde. Für den Vergleich mit einer bereits gebauten Szene muss der Ausgangsplan neben seinem Set liegen, wenn ihm die gespeicherten Aufhängungen fehlen.
 
 Die drei Stränge drehen sich entlang der Bogenlänge um eine mitgeführte Achse. Die Geometrie enthält die erhabene Wicklung, abstehende Fasern, einen kleinen Takling und das ausgefranste Ende. Im Film folgt der Glanz den einzelnen Garnen. Die feinste Zeichnung wird mit zunehmendem Abstand ausgeblendet. `tests/test_cordage.py` prüft an sechs Kombinationen aus Länge und Durchhang die Abstände der Strangachsen. Weitere Prüfungen betreffen die Ausrichtung der Dreiecke und die Wiederholbarkeit der Aufnahme.
+
+### Fasern für eine Nahaufnahme
+
+Enthält dieselbe Einstellung ein geknotetes Seil und einen Hinweis wie „Nah“, „Makro“ oder „Detail“, vermerkt `design` ihre Kennung unter `analysis.fibre_detail_shots` in `design.json`. Der erste Abschnitt der Leine zwischen Knoten und Öse erhält `fibre_detail: true`. Die Änderung gilt für das gesamte Set, einschließlich Gegenschuss und Spiegelung. Die Kamera kann zwischen zwei Winkeln schneiden, ohne dass das Seil sein Modell wechselt. Ein explizites anderes Kameraziel in der Regie hat Vorrang.
+
+Die drei Litzen folgen ihren bisherigen Mittellinien. Zusätzliche Querschnitte führen die Kurven zwischen den Stützstellen fort. Lose Fasern sind schmale, spitz auslaufende Dreiecksnetze mit im Seil eingebetteten Ansätzen. Die verbleibende Feinzeichnung verwendet drei unregelmäßige Garnlagen um die Litze. Der Shader blendet die feinsten Linien aus, sobald sie für die Aufnahme zu dicht stehen. Das Studio setzt diese Technik nur am vorderen Seilabschnitt ein. Sie simuliert weder einzelne Pflanzenzellen noch deren Bewegung im Wind.
+
+Vergleiche bei knapper Rechenzeit das gleiche Bild mit dem folgenden Eintrag in der Regiedatei.
+
+```yaml
+objects:
+  pier:
+    params:
+      hitch: true
+      fibre_detail: false
+```
+
+`fibre_detail: true` benötigt einen Knoten. Die Einstellung `hitch: false` verhindert auch die automatische Verfeinerung. Das leichtere Modell verwendet `hemp`, die verfeinerte Litze `spun_hemp`. Kontrolliere den Materialnamen in der 3D-Probe und rendere dasselbe Bild mit identischem Verschluss und identischen Proben. In einer weiten Einstellung kann der Unterschied gering ausfallen. Behalte den Vergleich mit `camera-check` und zähle die Dreiecke beider Varianten, bevor du dich entscheidest.

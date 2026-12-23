@@ -86,7 +86,7 @@ void coatRain(inout vec3 base, vec3 geoNormal, inout vec3 normal, inout float ro
         // inside the house. Retain the material texture under the wet layer.
         vec4 stain=texture(randomMap,localPoint.xz*.467+localPoint.y*.094);
         float cover=sat(rain*(.59+.69*stain.z)*(.39+.61*max(0.,geoNormal.y)));
-        float sheen=kind==MOSS?.42:kind==LOAM?.64:kind==REED?.31:kind==HEMP?.26:1.;
+        float sheen=kind==MOSS?.42:kind==LOAM?.64:kind==REED?.31:(kind==HEMP||kind==SPUN)?.26:1.;
         base*=1.-.319*cover;
         water=max(water,.78*cover*sheen);
         rough=mix(rough,.106+.134*stain.w,cover*sheen);

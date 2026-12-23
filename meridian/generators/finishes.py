@@ -57,7 +57,8 @@ START = FIRST + MAX_MATERIALS
     DISTANT,
     PIGMENT,
     HEMP,
-) = range(START, START + 48)
+    SPUN,
+) = range(START, START + 49)
 
 DIFFUSE = (
     0.74,
@@ -108,6 +109,7 @@ DIFFUSE = (
     0.71,  # far terrain and canopy
     0.61,  # painted timber, exposed to spray
     0.73,  # weathered strands and whipping
+    0.73,  # close view with resolved yarn and broken surface fibres
 )
 
 SURFACES = {

@@ -424,11 +424,14 @@ class Quayside(Pier):
     """Second construction with riven timber, fitted caps and a choice of tie."""
 
     hitch: bool = False
+    fibre_detail: bool = Field(False, exclude_if=lambda x: not x)
 
     @model_validator(mode="after")
     def check_line(self):
         if self.hitch and not self.line:
             raise ValueError("pier.hitch requires line=true")
+        if self.fibre_detail and not self.hitch:
+            raise ValueError("pier.fibre_detail requires hitch=true")
         return self
 
 
@@ -464,7 +467,7 @@ def hawser(points, cord=0.0063):
     ]
 
 
-def handline(posts, y, c, hitch=False, wear=0.68, detail=False):
+def handline(posts, y, c, hitch=False, wear=0.68, detail=False, fibre_detail=False):
     for index, (p, q) in enumerate(zip(posts, posts[1:])):
         p = p + Y * y + Z * 0.091
         q = q + Y * y - Z * 0.091
@@ -483,7 +486,7 @@ def handline(posts, y, c, hitch=False, wear=0.68, detail=False):
                 rod(point - Z * 0.004 * sign, point + Z * d * sign, r, m, "58463c", 14, caps=True)
         if hitch and index == 0:
             anchor = posts[0] + Y * y
-            cordage.tie(anchor, q[2] - anchor[2] - 0.004, sag, c, wear)
+            cordage.tie(anchor, q[2] - anchor[2] - 0.004, sag, c, wear, fibre_detail)
             if state is not None:
                 random.setstate(state)
             continue
@@ -528,11 +531,11 @@ def pier(width, length, height, timber, rope, wear, line):
     _deck(width, length, height, timber, rope, wear, line, False, False)
 
 
-def quayside(width, length, height, timber, rope, wear, line, hitch):
-    _deck(width, length, height, timber, rope, wear, line, True, hitch)
+def quayside(width, length, height, timber, rope, wear, line, hitch, fibre_detail=False):
+    _deck(width, length, height, timber, rope, wear, line, True, hitch, fibre_detail)
 
 
-def _deck(width, length, height, timber, rope, wear, line, detail, hitch):
+def _deck(width, length, height, timber, rope, wear, line, detail, hitch, fibre_detail=False):
     w = width * 0.5
     joists = max(3, 1 + ceil((width - 0.28) / 0.84))
     supports = np.linspace(-w + 0.14, w - 0.14, joists)
@@ -602,7 +605,7 @@ def _deck(width, length, height, timber, rope, wear, line, detail, hitch):
             else:
                 handline(posts, height + 0.54, rope)
     if detail and line:
-        handline(first, height + 0.54, rope, hitch, wear, True)
+        handline(first, height + 0.54, rope, hitch, wear, True, fibre_detail)
 
 
 def plain_post(p, h, timber):

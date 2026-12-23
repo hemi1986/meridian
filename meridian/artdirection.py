@@ -693,6 +693,15 @@ def shore_words(hits, hints):
                 hints.setdefault(new, []).extend(hints.pop(old))
 
 
+def close_view(text):
+    """Match actual detail shots in either language, including explicit negation."""
+    return any(
+        matches(word, "nah nahaufnahme* detail* macro* makro* close-up* closeup* close insert*")
+        for _, word, negated in clauses(text)
+        if not negated
+    )
+
+
 def mooring(text):
     """Use a local rope cue. Wind speeds, wood knots and negated cues do not request a hitch."""
     rope = "tau seil seile seils hanfseil* handlauf* seilknoten* cord rope ropes handline hemp hawser"
@@ -745,14 +754,19 @@ def describe(doc, text, guide):
             if m.object in suppress:
                 raise ValueError(f"{m.object}: measured but suppressed by the storyboard")
     rows, review = [], []
+    yarn = []
     for i, b in enumerate(doc.shots, 1):
         key = f"shot-{i:03}"
         signals, omitted, _ = mentions(b.text, lookup)
         if setting == "shore":
             shore_words(signals, {})
             shore_words(omitted, {})
-            if "pier" in found and "pier" not in suppress and mooring(b.text) and not signals:
-                signals["pier"] = "hitch"
+            if "pier" in found and "pier" not in suppress and mooring(b.text):
+                aim = guide.shots.get(key)
+                if close_view(b.text) and (not aim or not aim.target or aim.target in ("pier", "pier:tie")):
+                    yarn.append(key)
+                if not signals:
+                    signals["pier"] = "hitch"
         if not signals and key not in guide.shots:
             review.append(dict(shot=key, issue="no_subject_word", text=b.text))
         if seen(b.text, "figur* mensch* person* woman man frau mann kind character*"):
@@ -767,6 +781,7 @@ def describe(doc, text, guide):
     return dict(
         setting=setting,
         **({"pier_hitch": True} if setting == "shore" and "pier" in found and mooring(story) else {}),
+        **({"fibre_detail_shots": yarn} if yarn else {}),
         condition=condition(story, guide),
         words=found,
         negatives=negative,

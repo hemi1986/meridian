@@ -4,7 +4,7 @@ import math
 import tempfile
 from pathlib import Path
 
-from .artdirection import Guide, describe, mooring, seen
+from .artdirection import Guide, close_view, describe, mooring, seen
 from .briefing import source_file
 from .catalog import recipe
 from .generators.landscape import channel
@@ -119,7 +119,7 @@ def subject(a, beat, text):
         if all(o in (prop, a.audit[prop]["support"]) for o in order):
             return prop
     if a.setting == "shore" and order:
-        if seen(text, "nah nahaufnahme* detail* macro* close* insert"):
+        if close_view(text):
             framing = [k for k in order if k not in ("lake", "ridge")]
             if framing:
                 return framing[0]
@@ -295,7 +295,7 @@ def frame(a, beat, text, i):
         key = group
     elif a.audit[key].get("count", 1) > 1:
         who = f"{key}-001"
-    close = seen(text, "nah nahaufnahme* detail* macro* close* insert")
+    close = close_view(text)
     mode = motion(text, i)
     lens = dict(
         target=who,
