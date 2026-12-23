@@ -6,6 +6,7 @@ import subprocess
 import time
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from dataclasses import asdict
 from pathlib import Path
 
@@ -13,6 +14,7 @@ import imageio_ffmpeg as ff
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from .device import backend
 from .io import checksum, digest, log, publish, safe_name, write, write_json
 from .render import Renderer
 
@@ -206,7 +208,12 @@ class RenderJob:
         start = time.perf_counter()
         todo = ids if force else self.pending(ids)
         if todo:
-            with Renderer(self.p, self.profile) as renderer, ThreadPoolExecutor(max_workers=2) as pool:
+            # Driver work on llvmpipe can starve the Python writers for entire frames.
+            # Commit both formats and the receipt before starting another expensive frame.
+            with (
+                Renderer(self.p, self.profile) as renderer,
+                nullcontext() if backend() == "llvmpipe" else ThreadPoolExecutor(max_workers=2) as pool,
+            ):
                 log(
                     f"{renderer.gpu} · {len(todo)} missing / {len(ids)} requested · {self.profile.size} × {self.profile.samples}"
                 )
@@ -219,10 +226,13 @@ class RenderJob:
                 for j, i in enumerate(todo):
                     pic = renderer.frame(i)
                     pq = renderer.pq_readback() if self.profile.hdr else None
-                    q.append((i, pool.submit(save_frame, self.file(i), pic, pq)))
-                    if len(q) >= 4:
-                        drain()
-                    if (j + 1) % 24 == 0 or j + 1 == len(todo):
+                    if pool is None:
+                        self.receipts[i] = save_frame(self.file(i), pic, pq)
+                    else:
+                        q.append((i, pool.submit(save_frame, self.file(i), pic, pq)))
+                        if len(q) >= 4:
+                            drain()
+                    if pool is None or (j + 1) % 24 == 0 or j + 1 == len(todo):
                         log(f"{j + 1}/{len(todo)} · frame {i} · {time.perf_counter() - start:.1f}s")
                 while q:
                     drain()

@@ -3,9 +3,12 @@
 import os
 from unittest.mock import Mock, patch
 
+import numpy as np
+from PIL import Image
 from test_engine import Sandbox
 from test_film_channels import plane
 
+from meridian.delivery import RenderJob, frame_valid
 from meridian.device import backend, render_device, software_context, windows_mesa, worker_limit
 from meridian.light import context
 from meridian.render import Profile
@@ -32,6 +35,40 @@ class Backend(Sandbox):
                 raise RuntimeError
             self.assertEqual(backend(), "llvmpipe")
         self.assertEqual(hardware, profile.key(p, "slide"))
+
+    def test_software_persists_both_formats_before_the_next_render(self):
+        self.story = plane(self.story)
+        p = self.project()
+        profile = Profile(144, 1, 64, 1024, hdr=True)
+        w, h = profile.size
+        with (
+            render_device(True),
+            patch("meridian.delivery.Renderer") as mock,
+            patch("meridian.delivery.ThreadPoolExecutor", side_effect=AssertionError),
+        ):
+            job = RenderJob(p, profile)
+
+            def frame(index):
+                if index == 2:
+                    self.assertTrue(frame_valid(job.file(3), True))
+                    self.assertIn(3, job.receipts)
+                    raise RuntimeError("interrupted")
+                return Image.new("RGB", (w, h), (73, 84, 108))
+
+            render = mock.return_value.__enter__.return_value
+            render.frame.side_effect = frame
+            render.pq_readback.return_value = np.full((h, w, 4), 12500, np.uint16)
+            with self.assertRaisesRegex(RuntimeError, "interrupted"):
+                job.render([3, 2, 1])
+            resumed = RenderJob(p, profile)
+            self.assertEqual(resumed.pending([3, 2, 1]), [2, 1])
+            render.frame.side_effect = None
+            render.frame.return_value = frame(1)
+            render.frame.reset_mock()
+            report = resumed.render([3, 2, 1])
+            self.assertEqual(report["reused"], 1)
+            self.assertEqual([x.args[0] for x in render.frame.call_args_list], [2, 1])
+            self.assertFalse(resumed.pending([3, 2, 1]))
 
     def test_no_automatic_fallback_or_work_on_wrong_device(self):
         ctx = Mock(info={"GL_RENDERER": "Desktop hardware"})
