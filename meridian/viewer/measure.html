@@ -34,8 +34,9 @@
   <div class="legend"><span>Bezug</span><span>Messung</span><span>Kontrolle</span></div>
   <form id="ruler" onsubmit="return false">
     <div><h2>Frei messen</h2><button id="clear" type="button">Löschen</button></div>
+    <select id="tool" aria-label="Werkzeug"><option value="length">Strecke</option><option value="pose">Standfläche und Drehung</option></select>
     <p id="help" aria-live="polite"></p>
-    <input id="span" readonly hidden aria-label="Strecke für die Regiedatei">
+    <input id="span" readonly hidden aria-label="Markierungen für die Regiedatei">
   </form>
 </section>
 <aside>

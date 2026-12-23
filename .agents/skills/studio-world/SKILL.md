@@ -26,6 +26,8 @@ Erhalte die IDs der Anordnungen über alle Schnitte. Ziele bei Nahaufnahmen auf 
 
 ## Auf Möbeln und in Regalen
 
+Bei einer Anordnung aus Fotos nutze [Bildpositionen](../../../docs/Bildpositionen.md). Die vier Messpunkte müssen dasselbe Rechteck auf der Auflage markieren. Bei `layout.match_top: true` übernimmt der Generator die Maße der ganzen Tischplatte oder des Kommodendeckels. Markiere bei kleineren Bezugsflächen die Lage mit `origin_m` und `yaw_deg`. Nutze stabile IDs unter `pin` und `verify`. Führe `design` vollständig aus. Prüfe `objects.<ID>.placement.checks`, `placement.staged` und `stage.json`. Lasse die belegte Fläche und die Sicht aus beiden Formaten prüfen. Bei Konflikten prüfe zuerst Bildpunkte, Maßstab, lokale Achsen und Modellgröße.
+
 Verwende `surfaces` im `venue` für eine horizontale Fläche an einem Objekt oder Anker. Arbeite lokal in Metern. `origin` liegt in der Mitte der tragenden Oberseite, `size` ist Breite und Tiefe, `height` die freie Höhe bis zum nächsten Fach. Plane `gap` und `keep_clear` für Kanten, Aufsteller und Träger. Wähle `zone` und `count` je Artikelgruppe. Ein fester Seed erhält die Anordnung. `fixtures/laststop/lark.yaml` zeigt drei Regalfächer und eine Arbeitsplatte.
 
 Prüfe in `stage.json` unter `sets.<Name>.surfaces` die erzeugten IDs und tatsächlichen Grenzen. Bei fehlendem Kontakt kontrolliere zuerst die normale Richtung des Ankers und die Höhe des Bodens. Bei Platzmangel prüfe Hindernisse, Aufstellfläche und Anzahl. Die Stützproben und die Prüfung auf Überschneidungen bleiben Näherungen. Schau auch durch die Rückseite und in den Spiegel. Aufgedruckte Etiketten, seitliche Fugen und Böden sollen aus der jeweiligen Kamera räumlich stimmen.

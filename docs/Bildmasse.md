@@ -4,6 +4,8 @@
 
 ## Wahl des Verfahrens
 
+Um Objekte auf einer gemeinsamen Fläche zu platzieren, siehe [Gegenstände aus zwei Bildstudien](Bildpositionen.md). Eine zweite Aufnahme kann den Platz und die Ausrichtung überprüfen.
+
 | Vorlage | Vorgehen |
 | --- | --- |
 | Zwei parallele Strecken bei fast gleicher Entfernung | `baseline` und `baseline_m` mit `span` vergleichen. Das Verhältnis gilt nur bei vergleichbarer perspektivischer Verkürzung. |

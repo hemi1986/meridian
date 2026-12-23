@@ -576,6 +576,10 @@ def design(
             if trial["ok"]:
                 ledger = read(root / "shoot" / "stage.json")["sets"]["set"]
                 report["stage"] = {k: ledger[k] for k in ("objects", "triangles", "signature")}
+                from .photo_layout import check_staged
+
+                if marks := check_staged(report["objects"], ledger):
+                    result["placements"] = report["placements"] = marks
                 if "lightning" in ledger:
                     result["lightning"] = report["lightning"] = ledger["lightning"]
                     for change in ledger["lightning"]:

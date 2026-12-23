@@ -162,7 +162,7 @@ def palette(root, doc, roles, guide):
         key = obs.source if obs.source in records else names.get(obs.source)
         if key is None:
             raise ValueError(f"unknown study {obs.source}. Supply the exact original filename or study ID")
-        topics = list(dict.fromkeys([*obs.subjects, *(m.object for m in obs.measurements)]))
+        topics = obs.targets()
         for subject in topics:
             subjects.setdefault(subject, []).append(key)
         note = dict(id=key, subjects=topics, note=obs.note, samples=[], measurements=[])
@@ -188,6 +188,8 @@ def palette(root, doc, roles, guide):
                 if result["planes"]:
                     note["planes"] = result["planes"]
                     note["upright_size"] = list(size)
+                    if any("layout" in p for p in result["planes"].values()):
+                        note["sha256"] = records[key].sha256
         if obs.samples:
             if roles[key]["role"] not in ("material", "mood", "lighting"):
                 raise ValueError(f"{key}: colour observations require a material, mood or lighting study")

@@ -13,6 +13,7 @@ from .artdirection import MOORING, STOCK, WATERGATE, Request, Stock, clauses, ma
 from .catalog import recipe
 from .generators import landscape, rural
 from .io import digest
+from .photo_layout import Placements
 from .spec import Object
 from .venue import Venue
 
@@ -328,6 +329,8 @@ def visible_bolt(text):
 
 class Arrangement:
     def __init__(self, doc, analysis, guide, palette, subjects, observations=()):
+        self.photographs = Placements(guide, observations, analysis)
+        guide = self.photographs.guide
         self.doc, self.guide, self.analysis = doc, guide, analysis
         self.setting = analysis["setting"]
         self.seed = guide.seed
@@ -457,6 +460,7 @@ class Arrangement:
         if opt.wear is not None:
             params["wear"] = opt.wear
         # A supplied GLB is uniformly scaled when it is measured and bound.
+        self.photographs.dimensions(key, stock.asset, self.dimensions)
         measured = {} if key in self.props else self.dimensions.get(key, {})
         for name, value in measured.items():
             if name not in fields or fields[name].annotation is not float:
@@ -1195,6 +1199,7 @@ class Arrangement:
     def build(self):
         params = {"valley": self.valley, "shore": self.shore}.get(self.setting, self.interior)()
         self.dress()
+        self.photographs.attach(self.audit)
         venue = Venue(
             version=1,
             seed=self.seed,

@@ -311,6 +311,67 @@ class Control(PlaneSpan):
     tolerance_m: float = Field(gt=0, le=500, strict=True)
 
 
+class ContactMark(Record):
+    """Footprint centre and optional directed line parallel to the model's positive X axis."""
+
+    center: UV
+    axis: Span | None = None
+    max_shift_m: float | None = Field(None, gt=0, le=500, strict=True)
+    max_turn_deg: float | None = Field(None, gt=0, le=180, strict=True)
+
+    @model_validator(mode="after")
+    def directed(self):
+        if self.axis is None and self.max_turn_deg is not None:
+            raise ValueError("max_turn_deg needs a directed axis")
+        return self
+
+
+class ContactCheck(ContactMark):
+    """Held out of the fit and compared in the local coordinates of a support."""
+
+    tolerance_m: float = Field(gt=0, le=500, strict=True)
+    tolerance_deg: float | None = Field(None, gt=0, le=180, strict=True)
+
+    @model_validator(mode="after")
+    def angular_limit(self):
+        if (self.axis is None) != (self.tolerance_deg is None):
+            raise ValueError("supply both axis and tolerance_deg to check a direction")
+        return self
+
+
+class SurfaceLayout(Record):
+    """Register a measured rectangle in metres relative to the centre of one support."""
+
+    on: Name
+    origin_m: Pair = (0, 0)
+    yaw_deg: float = Field(0, ge=-360, le=360, strict=True)
+    match_top: bool = Field(False, strict=True)
+    pin: dict[Name, ContactMark] = Field(default_factory=dict, max_length=128)
+    verify: dict[Name, ContactCheck] = Field(default_factory=dict, max_length=128)
+
+    @model_validator(mode="after")
+    def anchored(self):
+        if not (self.pin or self.verify):
+            raise ValueError("supply at least one footprint in pin or verify")
+        if self.on in self.pin or self.on in self.verify:
+            raise ValueError("a support cannot be placed on itself")
+        if self.pin.keys() & self.verify.keys():
+            raise ValueError("verify a pinned footprint in another image")
+        if self.match_top and (not self.pin or self.origin_m != (0, 0) or self.yaw_deg != 0):
+            raise ValueError("match_top needs a pin and the whole aligned top centred on its support")
+        if any(abs(x) > 500 for x in self.origin_m):
+            raise ValueError("use a local support origin within 500 metres")
+        return self
+
+    def targets(self):
+        if self.on == "room":
+            yield "house"
+        elif self.on != "floor":
+            yield self.on
+        yield from self.pin
+        yield from self.verify
+
+
 class ReferencePlane(Record):
     """Clockwise in the upright image. The first side is the real width."""
 
@@ -320,6 +381,7 @@ class ReferencePlane(Record):
     basis: Literal["measured", "assumed"]
     assumption: str = Field(min_length=8, max_length=400)
     checks: list[Control] = Field(default_factory=list, max_length=12)
+    layout: SurfaceLayout | None = Field(None, exclude_if=lambda x: x is None)
 
     @model_validator(mode="after")
     def independent(self):
@@ -347,6 +409,16 @@ class Observation(Record):
     )
     sha256: str | None = Field(None, pattern=r"^[a-f0-9]{64}$", exclude_if=lambda h: h is None)
     note: str | None = Field(None, min_length=3, max_length=800)
+
+    def measured_objects(self):
+        for m in self.measurements:
+            yield m.object
+        for plane in self.planes.values():
+            if plane.layout:
+                yield from plane.layout.targets()
+
+    def targets(self):
+        return list(dict.fromkeys([*self.subjects, *self.measured_objects()]))
 
     @model_validator(mode="after")
     def plane_names(self):
@@ -431,9 +503,9 @@ class Guide(Record):
         if any(k not in STOCK and k not in self.props for k in self.exclude):
             raise ValueError("exclude accepts stock names or guide props. Inspect design-library")
         for observation in self.observations:
-            for m in observation.measurements:
-                if m.object in self.exclude:
-                    raise ValueError(f"{m.object}: measured and excluded")
+            for key in observation.measured_objects():
+                if key in self.exclude:
+                    raise ValueError(f"{key}: measured and excluded")
         for key, entry in self.objects.items():
             if key in self.props and (
                 entry.asset or entry.kind or entry.params or entry.color or entry.wear is not None
@@ -791,7 +863,7 @@ def describe(doc, text, guide):
     camera_props = prop_targets(guide)
     subjects = {}
     for obs in guide.observations:
-        for subject in dict.fromkeys([*obs.subjects, *(m.object for m in obs.measurements)]):
+        for subject in obs.targets():
             if subject not in STOCK and subject not in guide.objects and subject not in guide.props:
                 raise ValueError(f"{subject}: unknown observed subject. Define it in objects")
             subjects.setdefault(subject, []).append(obs.source)
@@ -809,9 +881,9 @@ def describe(doc, text, guide):
         negative.keys() - found.keys() - guide.objects.keys() - camera_props.keys()
     )
     for obs in guide.observations:
-        for m in obs.measurements:
-            if m.object in suppress:
-                raise ValueError(f"{m.object}: measured but suppressed by the storyboard")
+        for key in obs.measured_objects():
+            if key in suppress:
+                raise ValueError(f"{key}: measured but suppressed by the storyboard")
     rows, review = [], []
     yarn = []
     interior = []

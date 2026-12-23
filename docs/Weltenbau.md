@@ -28,6 +28,8 @@ Gib mit `props` in der Regie die Namen der Gegenstände, lokale Dateien, zuläss
 
 ## Was ein Agent aus den Fotos übernehmen kann
 
+Mit [Bildpositionen](Bildpositionen.md) überträgt `design` die Standflächen und Richtungen benannter Gegenstände auf eine Auflage. Eine Aufnahme unter `pin` bestimmt die Position. Eine andere unter `verify` misst die Abweichung. Prüfe in `Design.html` auch den Blick auf das fertig eingerichtete Set.
+
 ```powershell
 .\studio.cmd schema design --json
 .\studio.cmd design Auftrag/brief.json --guide Regie.yaml --out .work/fassung-b --json

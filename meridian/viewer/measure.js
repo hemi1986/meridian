@@ -100,6 +100,40 @@ function line(pair,stroke,width=2,dashed=false,points=false){
         }
     }
 }
+function locationOnSurface(point){
+    const [u,v]=project(desk.image_to_unit,point),layout=desk.layout;
+    const a=(layout?.yaw_deg||0)*Math.PI/180, [x,z]=layout?.origin_m||[0,0];
+    const dx=(u-.5)*desk.width_m,dz=(v-.5)*desk.height_m;
+    return [x+dx*Math.cos(a)+dz*Math.sin(a),z-dx*Math.sin(a)+dz*Math.cos(a)];
+}
+function contact(center,axis,ink,primary,label){
+    const [u,v]=flat?rectified(center):center;
+    // The overlay stretches to the photo. Keep point radii and arrowheads in
+    // screen pixels so the direction is legible on a phone and after zooming.
+    const w=surface.clientWidth||1,h=surface.clientHeight||1;
+    const group=document.createElementNS("http://www.w3.org/2000/svg","g");
+    group.setAttribute("transform","scale("+(1000/w)+" "+(1000/h)+")");
+    const glyph=(kind,attrs,fill)=>{
+        const node=document.createElementNS("http://www.w3.org/2000/svg",kind);
+        for(const [k,value] of Object.entries(attrs))node.setAttribute(k,value);
+        node.style.fill=fill;group.append(node);
+        return node;
+    };
+    glyph("circle",{cx:u*w,cy:v*h,r:primary?6:3,stroke:ink,"stroke-width":primary?2.5:1.75},"#06181ac7");
+    if(axis){
+        line(axis,ink,primary?2.6:1.6,!primary,false);
+        const [[x,y],[a,b]]=flat?axis.map(rectified):axis;
+        const angle=Math.atan2((b-y)*h,(a-x)*w)*180/Math.PI;
+        glyph("path",{d:"M4,0 L-7,5 L-5,0 L-7,-5 Z",transform:"translate("+a*w+" "+b*h+") rotate("+angle+")",stroke:"#0b171a","stroke-width":.9},ink);
+    }
+    if(label){
+        const x=Math.max(24,Math.min(w-24,u*w));
+        const tag=glyph("text",{x,y:v*h<35?v*h+29:v*h-18,"text-anchor":x<w*.2?"start":x>w*.8?"end":"middle",
+            "font-size":13,"font-weight":600,stroke:"#06181a","stroke-width":3,"paint-order":"stroke"},ink);
+        tag.textContent=label;
+    }
+    marks.append(group);
+}
 function overlay(){
     marks.replaceChildren();
     if(layers){
@@ -108,16 +142,37 @@ function overlay(){
             const c=desk.corners;
             c.forEach((v,i)=>line([v,c[(i+1)%4]],colours.edge,2,false,true));
             for(const check of desk.checks)line(check.span,colours.test,2,true,true);
+            if(desk.layout){
+                for(const key of ["pin","verify"])for(const mark of Object.values(desk.layout[key])){
+                    if(mark!==active.contact)contact(mark.center,mark.axis,key==="pin"?colours.line:colours.test,false);
+                }
+                if(active.contact)contact(active.contact.center,active.contact.axis,active.pin?colours.line:colours.test,true,active.key);
+            }
         }else if(active.m)line(active.m.baseline,colours.edge,2,false,true);
         if(active.m)line(active.m.span,colours.line,3,false,true);
     }
-    if(probes.length)line([probes[0],probes.at(-1)],colours.extra,2,true,true);
+    if(probes.length){
+        if($("tool").value==="pose"){
+            contact(probes[0],probes.length===3?probes.slice(1):null,colours.extra,true);
+            if(probes.length===2)contact(probes[1],null,colours.extra,false);
+        }else line([probes[0],probes.at(-1)],colours.extra,2,true,true);
+    }
 }
 
 
 function result(){
     for(const id of ["readout","basis","checks"])$(id).replaceChildren();
-    const m=active.m;
+    const m=active.m,mark=active.contact;
+    if(mark){
+        const [x,z]=mark.at_m;
+        text("readout",active.key,"","h3");
+        text("readout","X "+metres(x)+"  ·  Z "+metres(z),"stat");
+        text("readout",mark.axis?fmt(mark.yaw_deg,2)+"°":"Mittelpunkt",mark.axis?"value":"hint");
+        text("readout","1 px Versatz  ·  bis "+mm(mark.shift_m)+(mark.axis?" und "+fmt(mark.turn_deg,2)+"°":""),"hint");
+        if(active.pin)text("readout",mark.axis?"Position für den Setbau. Der Pfeil zeigt entlang der positiven X-Achse des Modells.":"Position für den Setbau. Die Regie legt die Drehung fest.","hint");
+        else text("readout","Gegenprobe beim Setbau · Toleranz "+mm(mark.tolerance_m)+(mark.axis?" und "+fmt(mark.tolerance_deg,2)+"°":""),"stat");
+        if(!mark.ok)for(const error of mark.errors)text("readout",error,"alert");
+    }
     if(m){
         text("readout",metres(m.value_m),"value");
         text("readout",fmt(m.span_px,2)+" px im Original","hint");
@@ -129,7 +184,8 @@ function result(){
         }
     }
     if(desk){
-        text("basis",active.plane,"","h3");
+        text("basis",active.plane+(desk.layout?" · "+desk.layout.on:""),"","h3");
+        if(desk.layout?.match_top)text("basis","Die Regie übernimmt Breite und Tiefe der Platte.");
         text("basis",metres(desk.width_m)+" × "+metres(desk.height_m),"stat");
         text("basis",(desk.basis==="assumed"?"Angenommen":"Gemessen")+" · "+desk.assumption);
         text("checks","Kontrollmaße","","h3");
@@ -153,14 +209,44 @@ function ruler(){
     $("clear").disabled=!probes.length;
     $("span").hidden=true;
     let message="Wähle zwei Punkte auf der markierten Fläche. Der Prüfbericht bleibt unverändert.";
-    if(probes.length===1)message="Wähle das Ende der Strecke.";
-    if(probes.length===2){
-        const [a,b]=probes.map(p=>project(desk.image_to_unit,p));
-        const length=Math.hypot((b[0]-a[0])*desk.width_m,(b[1]-a[1])*desk.height_m);
-        const outer=outside(a)||outside(b);
-        message="Hilfslinie · "+metres(length)+(outer?" · außerhalb des Rechtecks":"")+" · Neue Strecke mit einem Klick beginnen.";
-        $("span").value='"span": '+JSON.stringify(probes.map(p=>p.map(x=>+x.toFixed(8))));
-        $("span").hidden=false;
+    const placing=$("tool").value==="pose";
+    const clean=p=>p.map(x=>+x.toFixed(8));
+    if(placing){
+        message="Markiere die Mitte der Standfläche. Für die Drehung folgen zwei Punkte entlang der positiven X-Achse des Objekts.";
+        if(probes.length){
+            const pose={center:clean(probes[0])};
+            const [x,z]=locationOnSurface(probes[0]);
+            message=(desk.layout?desk.layout.on:"Ab Rechteckmitte")+" · X "+metres(x)+" · Z "+metres(z);
+            if(probes.length===1)message+=" · Optional Anfang der Achse wählen.";
+            if(probes.length===2)message+=" · Ende in Richtung +X wählen.";
+            if(probes.length===3){
+                const axis=probes.slice(1),[[ax,az],[bx,bz]]=axis.map(locationOnSurface);
+                const [w,h]=report.upright_size;
+                if(Math.hypot((axis[0][0]-axis[1][0])*w,(axis[0][1]-axis[1][1])*h)<3){
+                    message+=" · Achse zu kurz. Wähle den Endpunkt neu.";
+                    probes.pop();
+                }else{
+                    pose.axis=axis.map(clean);
+                    message+=" · "+fmt(Math.atan2(az-bz,bx-ax)*180/Math.PI,2)+"°";
+                }
+            }
+            if(probes.some(p=>outside(project(desk.image_to_unit,p)))){
+                message+=" · Außerhalb des Rechtecks. Markierung wiederholen.";
+            }else if(probes.length!==2){
+                $("span").value=JSON.stringify(pose);
+                $("span").hidden=false;
+            }
+        }
+    }else{
+        if(probes.length===1)message="Wähle das Ende der Strecke.";
+        if(probes.length===2){
+            const [a,b]=probes.map(p=>project(desk.image_to_unit,p));
+            const length=Math.hypot((b[0]-a[0])*desk.width_m,(b[1]-a[1])*desk.height_m);
+            const outer=outside(a)||outside(b);
+            message="Hilfslinie · "+metres(length)+(outer?" · außerhalb des Rechtecks":"")+" · Neue Strecke mit einem Klick beginnen.";
+            $("span").value='"span": '+JSON.stringify(probes.map(clean));
+            $("span").hidden=false;
+        }
     }
     $("help").textContent=message;
     overlay();
@@ -194,7 +280,8 @@ function setup(){
         }
         text("source","Sichtkopie in Meridian · mit Messlinien, optionaler Entzerrung und bis zu 2.560 Pixeln Kantenlänge.");
     }
-    $("status").textContent=report.ok?"Vorgaben erfüllt":"Prüfung offen";
+    const placement=report.observations.some(o=>Object.values(o.planes).some(p=>p.layout));
+    $("status").textContent=report.ok?(placement?"Bild geprüft":"Vorgaben erfüllt"):"Prüfung offen";
     if(!report.ok)$("status").classList.add("alert");
     for(const o of report.observations){
         for(const m of o.measurements){
@@ -202,7 +289,13 @@ function setup(){
             if(p)measured.add(p);
             actions.push({m,p,plane:m.plane,label:m.object+"."+m.field});
         }
-        for(const [plane,p] of Object.entries(o.planes))if(!measured.has(p))actions.push({p,plane,label:plane+" · Kontrolle"});
+        for(const [plane,p] of Object.entries(o.planes)){
+            if(p.layout){
+                for(const op of ["pin","verify"])for(const [key,mark] of Object.entries(p.layout[op])){
+                    actions.push({p,plane,key,contact:mark,pin:op==="pin",label:key+" · "+(op==="pin"?"Platzierung":"Gegenprobe")});
+                }
+            }else if(!measured.has(p))actions.push({p,plane,label:plane+" · Kontrolle"});
+        }
     }
     actions.forEach(({label,m,p},idx)=>{
         const option=text("targets",(idx+1)+"  /  "+label+((m?.ok===false||p?.ok===false)?" · prüfen":""),"","option");
@@ -220,7 +313,7 @@ function setup(){
         fit(true);
     };
     $("show").onclick=()=>{layers=!layers;pressed("show",layers);overlay()};
-    $("clear").onclick=()=>{probes=[];ruler()};
+    $("tool").onchange=$("clear").onclick=()=>{probes=[];ruler()};
     $("span").onclick=()=>{$("span").select()};
     surface.onclick=e=>{
         if(!desk)return;
@@ -232,7 +325,7 @@ function setup(){
         }
         const uv=flat?original(...point):point;
         if(outside(uv))return;
-        if(probes.length===2)probes=[];
+        if(probes.length===($("tool").value==="pose"?3:2))probes=[];
         probes.push(uv);
         ruler();
     };

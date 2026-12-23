@@ -127,6 +127,10 @@ class Distribution(Sandbox):
             "meridian/viewer/compare.measure.js",
             "meridian/measure.py",
             "tests/test_measure.py",
+            "tests/test_photo_layout.py",
+            "tests/measure.mjs",
+            "meridian/photo_layout.py",
+            "docs/Bildpositionen.md",
         ):
             self.assertIn(name, files)
         self.assertFalse(any(name.endswith((".mp4", ".mplate")) for name in files))

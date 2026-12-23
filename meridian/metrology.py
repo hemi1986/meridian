@@ -94,19 +94,23 @@ class Rectifier:
         self.name = name
         self.plane = plane
 
+    def variations(self, uv, name):
+        """One pixel in either direction at each corner and then at each feature."""
+        points = np.asarray(uv, dtype=np.float64)
+        moved = np.repeat(points[None], 4 * len(points), axis=0)
+        for i in range(len(points)):
+            moved[4 * i : 4 * i + 4, i] += DIRECTIONS / self.size
+        unchanged = transform(self.back, points, name)
+        outside = bool(np.any((unchanged[0] < -1e-8) | (unchanged[0] > 1 + 1e-8)))
+        return np.concatenate((unchanged, transform(self.back[0], moved, name))) * self.dim, outside
+
     def segment(self, line, label):
         name = f"{self.name}/{label}"
         pixels = length_px(self.size, line.span, name)
-        uv = np.asarray(line.span)
-        endpoints = transform(self.back, uv, name)
-        moved = np.repeat(uv[None, :, :], 8, axis=0)
-        moved[:4, 0] += DIRECTIONS / self.size
-        moved[4:, 1] += DIRECTIONS / self.size
-        trials = np.concatenate((endpoints, transform(self.back[0], moved, name)), axis=0) * self.dim
+        trials, outside = self.variations(line.span, name)
         distances = np.linalg.norm(trials[:, 1] - trials[:, 0], axis=1)
         value = float(distances[0])
         shift = float(np.max(np.abs(distances - value)))
-        outside = bool(np.any((endpoints[0] < -1e-8) | (endpoints[0] > 1 + 1e-8)))
         errors = []
         if outside and not line.allow_extrapolation:
             errors.append(
@@ -138,18 +142,63 @@ class Rectifier:
             errors=errors,
         )
 
+    def contact(self, mark, layout, key):
+        """Recover the contact in its support frame, separately from any validation image."""
+        name = f"{self.name}/{key}"
+        uv = [mark.center, *(mark.axis or ())]
+        trials, outside = self.variations(uv, name)
+        angle = np.radians(layout.yaw_deg)
+        c, s = np.cos(angle), np.sin(angle)
+        # Row vectors, projected XZ block of the engine's positive Y rotation.
+        coords = (trials - self.dim * 0.5) @ [[c, -s], [s, c]] + layout.origin_m
+        delta = np.linalg.norm(coords[:, 0] - coords[0, 0], axis=1)
+        shift = float(delta.max())
+        errors = []
+        if outside:
+            errors.append(f"{name}: mark outside the measured support rectangle")
+        if mark.max_shift_m is not None and shift > mark.max_shift_m + 1e-10:
+            errors.append(f"{name}: one-pixel shift {shift:.6g} m exceeds {mark.max_shift_m:g} m")
+        result = dict(
+            **mark.model_dump(exclude_none=True),
+            at_m=np.round(coords[0, 0], 8).tolist(),
+            shift_m=round(shift, 8),
+            perturbations=len(trials) - 1,
+        )
+        if mark.axis is not None:
+            length_px(self.size, mark.axis, name)
+            along = coords[:, 2] - coords[:, 1]
+            yaw = np.degrees(np.arctan2(-along[:, 1], along[:, 0]))
+            swing = float(np.max(np.abs((yaw - yaw[0] + 180) % 360 - 180)))
+            if mark.max_turn_deg is not None and swing > mark.max_turn_deg + 1e-10:
+                errors.append(f"{name}: one-pixel turn {swing:.6g} degrees exceeds {mark.max_turn_deg:g}")
+            result.update(
+                yaw_deg=round(float((yaw[0] + 180) % 360 - 180), 7),
+                turn_deg=round(swing, 7),
+                axis_m=np.round(coords[0, 1:], 8).tolist(),
+            )
+        return dict(**result, errors=errors, ok=not errors)
+
+    def layout(self, layout):
+        spec = layout.model_dump(exclude={"pin", "verify"})
+        for mode, marks in (("pin", layout.pin), ("verify", layout.verify)):
+            spec[mode] = {key: self.contact(m, layout, key) for key, m in marks.items()}
+        return spec
+
     def report(self):
         a, b = np.meshgrid(np.linspace(0, 1, 5), np.linspace(0, 1, 5))
         grid = transform(self.forward, np.stack((a, b), axis=-1), self.name)
         lines = [list(pair) for u in (grid, grid.transpose(1, 0, 2)) for pair in zip(u[:, 0], u[:, -1])]
         checks = [self.segment(c, c.id) for c in self.plane.checks]
+        layout = self.layout(self.plane.layout) if self.plane.layout else None
+        contacts = [r for mode in ("pin", "verify") for r in layout[mode].values()] if layout else []
         return dict(
-            **self.plane.model_dump(exclude={"checks"}),
+            **self.plane.model_dump(exclude={"checks", "layout"}),
+            **({"layout": layout} if layout else {}),
             checks=checks,
             unit_to_image=np.round(self.forward, 14).tolist(),
             image_to_unit=np.round(self.back[0], 14).tolist(),
             grid=np.round(lines, 9).tolist(),
-            ok=all(c["ok"] for c in checks),
+            ok=all(c["ok"] for c in checks + contacts),
         )
 
 
@@ -164,6 +213,14 @@ def observe(size, obs):
         for m in obs.measurements
     ]
     failed = [e for p in notes.values() for c in p["checks"] for e in c["errors"]]
+    failed.extend(
+        e
+        for p in notes.values()
+        if "layout" in p
+        for mode in ("pin", "verify")
+        for mark in p["layout"][mode].values()
+        for e in mark["errors"]
+    )
     failed.extend(e for m in gauges for e in m.get("errors", []))
     return dict(planes=notes, measurements=gauges, errors=failed, ok=not failed)
 

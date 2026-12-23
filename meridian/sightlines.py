@@ -144,7 +144,12 @@ class Adviser:
             if Gate.model_validate(item["params"]).rope:
                 return "gate", key, np.zeros(3)
             return None
-        if key in self.subjects or item.get("count") != 1 or (opt and (opt.at or opt.pos)):
+        if (
+            item.get("placement")
+            or key in self.subjects
+            or item.get("count") != 1
+            or (opt and (opt.at or opt.pos))
+        ):
             return None
         for shelf, layout in self.layouts.items():
             if key in layout["items"]:

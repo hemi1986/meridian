@@ -5,7 +5,7 @@ const settings={shore:"Am See",valley:"Bergtal",glasshouse:"Gewächshaus",interi
 const slots={wood:"Holz",plaster:"Putz",paper:"Papier",roof:"Dach",moss:"Moos",leaf:"Blatt",soil:"Erde",stone:"Stein",water:"Wasser",frame:"Rahmen",paint:"Lack",clay:"Ton",metal:"Metall",leather:"Leder",sky:"Himmel"};
 const methods={region:"Ausschnitt",nearest:"Farbannäherung",guide:"Regievorgabe",default:"Grundton"};
 const modes={orbit:"Bogen",hold:"Stativ",approach:"Annäherung",depart:"Rückfahrt",cross:"Querfahrt",crane:"Hub"};
-const issues={measurement:"Maß prüfen.",lightning:"Blitzkanal prüfen.",no_subject_word:"Kein bekanntes Motiv erkannt. Ziel kontrollieren.",confirm_action:"Ablauf und Zeitpunkt der Bewegung prüfen.",performance_requires_asset:"Für eine Figur wird eine eigene Aufnahme oder ein Modell benötigt.",outside_setting:"Das Motiv passt nicht zum gewählten Ort.",unsupported_count:"Menge außerhalb des unterstützten Bereichs.",implicit_fallback:"Vorgeschlagenes Ziel prüfen."};
+const issues={layout:"Standfläche prüfen.",measurement:"Maß prüfen.",lightning:"Blitzkanal prüfen.",no_subject_word:"Kein bekanntes Motiv erkannt. Ziel kontrollieren.",confirm_action:"Ablauf und Zeitpunkt der Bewegung prüfen.",performance_requires_asset:"Für eine Figur wird eine eigene Aufnahme oder ein Modell benötigt.",outside_setting:"Das Motiv passt nicht zum gewählten Ort.",unsupported_count:"Menge außerhalb des unterstützten Bereichs.",implicit_fallback:"Vorgeschlagenes Ziel prüfen."};
 const sourceLabels={storyboard:"Storyboard",context:"Ausstattung",guide:"Regie",setting:"Ort",observation:"Bildstudie",support:"Unterbau",camera:"Kameraziel"};
 function add(tag, box, text, cls){
     const node=document.createElement(tag);
@@ -146,6 +146,26 @@ function inspect(i){
             add("p",$("samples"),key+" · "+fmt(p.width_m,4)+" × "+fmt(p.height_m,4)+" m · "+(p.basis==="assumed"?"angenommen":"gemessen"),"mono");
             add("p",$("samples"),p.assumption);
             if(!p.checks.length)add("p",$("samples"),"Ohne unabhängiges Kontrollmaß.");
+            if(p.layout){
+                for(const op of ["pin","verify"])for(const [id,m] of Object.entries(p.layout[op])){
+                    const [cx,cy]=m.center, pin=op==="pin",tone=pin?"#ffab69":"#eeb6fa";
+                    mark("circle",{cx,cy,r:.009,stroke:tone});
+                    if(m.axis){
+                        line(m.axis,tone);
+                        mark("circle",{cx:m.axis[1][0],cy:m.axis[1][1],r:.004,stroke:tone});
+                    }
+                    const [x,z]=m.at_m;
+                    add("p",$("samples"),id+" · "+(pin?"Mitte":"Gegenprobe")+" auf "+p.layout.on+
+                        " · X "+fmt(x,4)+" m  · Z "+fmt(z,4)+" m"+(m.axis?" · "+fmt(m.yaw_deg,2)+"°":""),"mono");
+                    const check=plan.objects[id]?.placement?.checks.find(c=>c.source===im.id&&c.plane===key);
+                    if(!pin&&check){
+                        const [u,v]=check.reprojected;
+                        mark("circle",{cx:u,cy:v,r:.0035,stroke:"#ffc88c"});
+                        add("p",$("samples"),"Abstand "+fmt(1000*check.delta_m,2)+" mm · "+fmt(check.error_px,2)+" px"+
+                            (m.axis?" · Drehung weicht um "+fmt(check.delta_deg,2)+"° ab":""));
+                    }
+                }
+            }
             for(const check of p.checks){
                 line(check.span,"#eeb6fa");
                 add("p",$("samples"),"Kontrolle "+check.id+" · "+fmt(check.value_m,4)+" m · Abweichung "+fmt(check.delta_m*1000,2)+" mm"+(check.extrapolated?" · außerhalb":""));
@@ -225,6 +245,13 @@ for(const [name,rec] of Object.entries(plan.objects)){
         const link=add("a",detail,"Lokales Modell · "+rec.mesh+" ↗");
         link.href=item.file;
         link.download=item.file.split("/").pop();
+    }
+    if(rec.placement){
+        const p=rec.placement,[x,z]=p.at_m;
+        add("p",detail,(p.staged?"Auflage geprüft":"Vorgesehene Position")+" · "+p.on+" · X "+fmt(x,4)+" m · Z "+fmt(z,4)+" m"+
+            (p.yaw_deg!=null?" · "+fmt(p.yaw_deg,2)+"°":"")+" · 1 px bis "+fmt(1000*p.shift_m,2)+" mm");
+        for(const row of p.checks)add("p",detail,"Gegenprobe "+row.source+" · "+fmt(row.delta_m*1000,2)+" mm von "+fmt(row.tolerance_m*1000,2)+" mm"+
+            (row.delta_deg!=null?" · "+fmt(row.delta_deg,2)+"° von "+fmt(row.tolerance_deg,2)+"°":""));
     }
     if(rec.foundation){
         const {contacts,extended,deepest}=rec.foundation;
