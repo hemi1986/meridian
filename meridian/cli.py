@@ -340,6 +340,12 @@ def parser():
                 metavar="PERCENT",
                 help="target 1–100 percent duty for GPU work, including GI baking. 100 disables pacing.",
             )
+            c.add_argument(
+                "--min-free-mib",
+                type=int,
+                metavar="MIB",
+                help="pause before a unit when available system RAM falls below MIB (Windows and Linux, exit 75)",
+            )
         if k in ("bake", "frame", "run", "produce", "render", "resume", "preview", "anchors"):
             c.add_argument(
                 "--work-limit",
@@ -1076,7 +1082,11 @@ def main(argv=None):
         with (
             render_device(options.llvmpipe),
             limit_gpu(getattr(options, "gpu_duty", 100)),
-            window(getattr(options, "work_limit", None), getattr(options, "pause_file", None)) as work,
+            window(
+                getattr(options, "work_limit", None),
+                getattr(options, "pause_file", None),
+                min_free_mib=getattr(options, "min_free_mib", None),
+            ) as work,
             sampling(
                 getattr(options, "checkpoint_samples", None),
                 on_pause=work is not None and options.command != "bake",

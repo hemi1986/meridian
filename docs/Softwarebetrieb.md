@@ -54,3 +54,5 @@ Im Softwarebetrieb schreibt das Studio jede berechnete Filmaufnahme samt Prüfsu
 Mit `--checkpoint-samples 4` kann zusätzlich die [Belichtung innerhalb eines Bildes](Renderer.md#unterbrochene-belichtung) fortgesetzt werden. Der Schalter muss bei beiden Aufrufen gesetzt sein. Für lang laufende Proben lässt sich das Intervall bis auf eine Probe reduzieren.
 
 Auch im Softwarebetrieb kann ein anderer Prozess eine [Pause](Renderer.md#auf-anforderung-pausieren) mit `--pause-file .work/halten` anfordern. Bei `--work-limit 8` beginnt Meridian je Aufruf höchstens acht weitere Lichtdurchgänge oder Kameraproben. Für die Wiederaufnahme nach Exitcode 75 dieselben Bildoptionen und dasselbe Grafikgerät verwenden.
+
+Bei parallel laufendem Schnitt oder Bildgenerator nutze `--min-free-mib 6144`, wenn 6 GiB verfügbar bleiben sollen. Prüfe nach Exitcode 75 `reason` und `work.memory` in der Antwort. Die [RAM-Prüfung](Renderer.md#arbeitsspeicher-für-ein-anderes-projekt-freihalten) arbeitet an den Sicherungspunkten. Große Szenen können zwischen zwei Prüfungen mehr Speicher benötigen.

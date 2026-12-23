@@ -124,13 +124,33 @@ Eine externe Regie kann Renderzeit in kleinen Abschnitten vergeben. Dieses Beisp
 - Eine Einheit ist ein Durchgang mit 64 GI-Pfaden für bis zu 8192 Vertices oder eine Kameraprobe eines Bildes. Bereits gespeicherte Ergebnisse zählen nicht. Die Kosten einer Einheit hängen von Szene und Auflösung ab. `--gpu-duty` kann zusätzlich die Rechenzeit verteilen.
 - `--work-limit N` gilt für den gesamten Aufruf über alle Sets und Formate. N muss eine positive ganze Zahl sein. Ist die letzte Einheit genau die letzte benötigte, schließt das Studio den Auftrag ab.
 - `--pause-file PFAD` kann auch allein stehen. Der Aufrufer legt das Signal an und entfernt es bei Freigabe. Bereits beim Start prüft Meridian, ob es existiert. Dann folgen Prüfungen vor dem Öffnen des Grafikgeräts und vor jeder Einheit. Das Studio liest weder den Inhalt noch verändert es die Datei. Relative Pfade beginnen im Aufrufordner.
+- `--min-free-mib N` prüft den verfügbaren physischen Arbeitsspeicher. Unterhalb von N MiB startet keine weitere Einheit. Der Wert muss eine positive ganze Zahl sein.
 - Die laufende Einheit darf fertig werden. Das Studio schreibt bei einer angeforderten Pause die bisherige Summe auf die Platte und gibt den Grafik-Kontext frei. Vorbereitungen auf der CPU und die Endkodierung können länger dauern. Für harte Prozessabbrüche ist zusätzlich `--checkpoint-samples` sinnvoll.
 
-Bei Exitcode 75 zeigt `reason` den Auslöser `pause_file` oder `work_limit`. `phase` ist `startup`, `context`, `irradiance` oder `exposure`. `next` nennt bei der Lichtberechnung `mesh`, den ersten Vertex `start`, `batch_pass` und `passes`. Bei der Belichtung nennt es `shot`, `frame`, `sample` und `samples`. Die Zählung der Proben und Durchgänge beginnt bei eins. Frames und Vertices beginnen bei null. `work` enthält `limit`, `used`, `irradiance` und `exposure`. `sample_cache.every` ist ohne regelmäßige Sicherung `null`.
+Bei Exitcode 75 zeigt `reason` den Auslöser `pause_file`, `work_limit`, `low_memory` oder `memory_unavailable`. `phase` ist `startup`, `context`, `irradiance` oder `exposure`. `next` nennt bei der Lichtberechnung `mesh`, den ersten Vertex `start`, `batch_pass` und `passes`. Bei der Belichtung nennt es `shot`, `frame`, `sample` und `samples`. Die Zählung der Proben und Durchgänge beginnt bei eins. Frames und Vertices beginnen bei null. `work` enthält `limit`, `used`, `irradiance` und `exposure`. `sample_cache.every` ist ohne regelmäßige Sicherung `null`.
 
-Warte auf die nächste Freigabe. Wiederhole dann den Aufruf mit unverändertem Projekt, Grafikgerät, Cache und Bildprofil. Behalte mindestens eine der Optionen `--work-limit`, `--pause-file` oder `--checkpoint-samples` bei, damit eine angefangene Belichtung geladen wird. Das Budget darf sich ändern. `--force` verwirft den bisherigen Fortschritt der gewählten Bilder bei jedem Aufruf. Vermeide diesen Schalter bei einer Folge kurzer Zeitfenster. Für eine vollständige Neuberechnung über mehrere Fenster eignet sich ein neuer `--cache`-Ordner.
+Warte auf die nächste Freigabe. Wiederhole dann den Aufruf mit unverändertem Projekt, Grafikgerät, Cache und Bildprofil. Behalte mindestens eine der Optionen `--work-limit`, `--pause-file`, `--min-free-mib` oder `--checkpoint-samples` bei, damit eine angefangene Belichtung geladen wird. Das Budget darf sich ändern. `--force` verwirft den bisherigen Fortschritt der gewählten Bilder bei jedem Aufruf. Vermeide diesen Schalter bei einer Folge kurzer Zeitfenster. Für eine vollständige Neuberechnung über mehrere Fenster eignet sich ein neuer `--cache`-Ordner.
 
-Beide Optionen gelten für `bake`, `frame`, `preview`, `anchors`, `render`, `resume`, `run` und `produce`. Bei aktivierter Pausensteuerung wird der Schreibvorgang pro Bild abgewartet. So ist vor der Rückgabe einer Pause auch eine fehlgeschlagene Speicherung bekannt.
+Die drei Pausenoptionen gelten für `bake`, `frame`, `preview`, `anchors`, `render`, `resume`, `run` und `produce`. Bei aktivierter Pausensteuerung wird der Schreibvorgang pro Bild abgewartet. So ist vor der Rückgabe einer Pause auch eine fehlgeschlagene Speicherung bekannt.
+
+### Arbeitsspeicher für ein anderes Projekt freihalten
+
+Bei einem parallelen Videoschnitt kann das Studio zum Beispiel bei weniger als 6 GiB verfügbarem RAM pausieren.
+
+```powershell
+.\studio.cmd render fixtures/gauge.yaml --frames 3,4 --height 144 --samples 5 --rays 128 --atlas 1024 --hdr --min-free-mib 6144 --json
+.\studio.cmd resume fixtures/gauge.yaml --frames 3,4 --height 144 --samples 5 --rays 128 --atlas 1024 --hdr --min-free-mib 6144 --json
+```
+
+Der zweite Aufruf ist für den Fall gedacht, dass der erste mit Exitcode 75 aufhört und später wieder ausreichend RAM verfügbar ist. Wähle den Schwellwert so, dass noch Platz für die laufende Einheit und für das Sichern des Zwischenstands bleibt. Die Kontrolle bindet keinen Speicher und begrenzt weder den VRAM noch die Auslastung der Grafikkarte. Für eine ausdrückliche Unterbrechung durch eine andere Anwendung verwende zusätzlich `--pause-file`.
+
+- `work.memory.min_free_mib` ist der gewünschte Schwellwert. Bei genau diesem Wert darf die Arbeit weitergehen.
+- `available_mib` ist der letzte Messwert, `lowest_mib` der kleinste gültige Wert seit Aufrufbeginn und `checks` die Zahl der Leseversuche. Die Werte werden auf ganze MiB abgerundet. Ohne den Schalter entfällt diese Messung.
+- Das Studio prüft beim Start, vor dem Öffnen des Grafikgeräts, vor der nächsten Einheit und gegebenenfalls in den Wartezeiten von `--gpu-duty`. Auch ein kurzer Engpass während einer Wartezeit löst vor der nächsten Einheit `low_memory` aus. Ist der Auftrag schon fertig, wird er regulär abgeschlossen.
+- Bei `memory_unavailable` enthält `work.memory.error` die Ursache. Prüfe erst das Betriebssystem und die Datenquelle. Ein unlesbarer Messwert gibt keinen weiteren Arbeitsabschnitt frei.
+- Windows liefert [ullAvailPhys](https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/ns-sysinfoapi-memorystatusex). Unter Linux liest das Studio [MemAvailable](https://docs.kernel.org/filesystems/proc.html) aus `/proc/meminfo`. Linux schätzt den ohne Auslagerung nutzbaren Speicher. Beide Werte können sich zwischen den Messzeitpunkten ändern. In Containern kann das Limit für den einzelnen Prozess niedriger sein.
+
+Ein anderer Agent kann den Schwellwert je Aufruf verändern. Er gehört wie das Arbeitslimit zur Ausführung und beeinflusst den Inhalt der Bilder und die Gültigkeit gespeicherter Proben nicht. Meridian startet nach einer Pause keinen eigenen Hintergrundprozess.
 
 ## Profile
 

@@ -6,6 +6,8 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 
+from .memory import Reserve
+
 _budget = ContextVar("meridian_gpu_percent", default=100)
 _work = ContextVar("meridian_render_window", default=None)
 
@@ -26,6 +28,7 @@ class Work:
     marker: Path | None
     irradiance: int = 0
     exposure: int = 0
+    reserve: Reserve | None = None
 
     def signalled(self):
         if self.marker is None:
@@ -36,29 +39,39 @@ class Work:
             return False
         return True
 
+    def inhibition(self):
+        if self.signalled():
+            return "pause_file"
+        return self.reserve.reason() if self.reserve else None
+
     def report(self):
         return dict(
             limit=self.limit,
             irradiance=self.irradiance,
             exposure=self.exposure,
             used=self.irradiance + self.exposure,
+            **({"memory": self.reserve.report()} if self.reserve else {}),
         )
 
     def poll(self, phase, **where):
-        if self.signalled():
-            raise Paused("pause_file", phase, **where)
+        if reason := self.inhibition():
+            raise Paused(reason, phase, **where)
         if self.limit is not None and self.irradiance + self.exposure >= self.limit:
             raise Paused("work_limit", phase, **where)
 
 
 @contextmanager
-def window(limit=None, marker=None):
+def window(limit=None, marker=None, *, min_free_mib=None):
     """Scope a cooperative workload to this call only. The caller owns the flag."""
     if limit is not None and (type(limit) is not int or limit < 1):
         raise ValueError("--work-limit expects a positive integer")
     work = None
-    if limit is not None or marker is not None:
-        work = Work(limit, Path(marker).expanduser().absolute() if marker is not None else None)
+    if limit is not None or marker is not None or min_free_mib is not None:
+        work = Work(
+            limit,
+            Path(marker).expanduser().absolute() if marker is not None else None,
+            reserve=Reserve(min_free_mib) if min_free_mib is not None else None,
+        )
     token = _work.set(work)
     try:
         yield work
@@ -71,10 +84,10 @@ def controlled():
 
 
 def before_context():
-    """A marker may have appeared while the CPU was preparing a large set."""
+    """Memory or the pause marker may change while the CPU prepares a set."""
     work = _work.get()
-    if work is not None and work.signalled():
-        raise Paused("pause_file", "context")
+    if work is not None and (reason := work.inhibition()):
+        raise Paused(reason, "context")
 
 
 def acquire(phase, **where):
@@ -122,11 +135,11 @@ def gpu_work(ctx=None):
     cost = min(0.5, max(0.0, time.perf_counter() - start))
     delay = cost * (100 - budget) / budget
     work = _work.get()
-    if work is None or work.marker is None:
+    if work is None or (work.marker is None and work.reserve is None):
         time.sleep(delay)
         return
     # Finish persisting this unit first. Do not stay asleep on a fresh stop signal.
     end = time.perf_counter() + delay
-    while delay > 0 and not work.signalled():
+    while delay > 0 and not work.inhibition():
         time.sleep(min(0.08, delay))
         delay = end - time.perf_counter()
