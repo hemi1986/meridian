@@ -17,7 +17,7 @@ from pydantic import Field, model_validator
 from .inscriptions import FOLDERS, read_marks
 from .layout import Pair, Relative, Zone, depths
 from .prop_library import PropEntry
-from .spec import Anchor, Color, Name, Point, Record, Weather
+from .spec import Anchor, Color, ImagePoint, Name, Point, Portrait, Record, ScreenPath, Weather
 
 Unit = Annotated[float, Field(ge=0, le=1)]
 Setting = Literal["valley", "shore", "glasshouse", "workshop", "archive", "pump-room", "interior"]
@@ -407,9 +407,20 @@ class PlaneMeasure(PlaneSpan):
     plane: Name
 
 
+class ScreenMark(Record):
+    """A point on the upright study image, assigned to an existing shot and anchor."""
+
+    shot: Name
+    target: Anchor
+    point: ImagePoint
+    format: Literal["landscape", "portrait"] = "landscape"
+    edge: Literal["start", "end", "both"] = "both"
+
+
 class Observation(Record):
     source: str = Field(min_length=1, max_length=400)
     subjects: list[Name] = Field(default_factory=list, max_length=32)
+    screens: list[ScreenMark] = Field(default_factory=list, max_length=64, exclude_if=lambda p: not p)
     samples: list[Sample] = Field(default_factory=list, max_length=32)
     measurements: list[Measure | PlaneMeasure] = Field(default_factory=list, max_length=24)
     planes: dict[Name, ReferencePlane] = Field(
@@ -479,6 +490,20 @@ class Framing(Record):
     pitch_arc: float | None = Field(None, ge=0, le=86)
     fov: float | None = Field(None, ge=8, le=91)
     must_see: list[Anchor] | None = Field(None, max_length=16)
+    screen: ScreenPath | None = Field(None, exclude_if=lambda x: x is None)
+    portrait: Portrait | None = Field(None, exclude_if=lambda x: x is None)
+    safe_margin: float | None = Field(None, ge=0, lt=0.5, exclude_if=lambda x: x is None)
+    min_transmission: Unit | None = Field(None, exclude_if=lambda x: x is None)
+    left_of: tuple[Anchor, Anchor] | None = Field(None, exclude_if=lambda x: x is None)
+    front_deg: float | None = Field(None, gt=0, le=90, exclude_if=lambda x: x is None)
+
+    def anchors(self):
+        if self.target:
+            yield self.target
+        yield from self.must_see or ()
+        yield from self.left_of or ()
+        if self.portrait:
+            yield from self.portrait.must_see
 
 
 class Guide(Record):
@@ -493,6 +518,7 @@ class Guide(Record):
     density: Literal["bare", "sparse", "normal", "rich"] = "normal"
     auto_closeups: bool = Field(True, strict=True, exclude_if=lambda enabled: enabled)
     auto_relations: bool = Field(True, strict=True, exclude_if=lambda enabled: enabled)
+    auto_composition: bool = Field(True, strict=True, exclude_if=lambda enabled: enabled)
     sample_emitters: bool = Field(False, strict=True, exclude_if=lambda enabled: not enabled)
     palette: dict[Slot, Color] = Field(default_factory=dict)
     observations: list[Observation] = Field(default_factory=list, max_length=128)
@@ -754,9 +780,7 @@ def mentions(text, lookup=None):
 def prop_targets(guide):
     requested = {}
     for shot in guide.shots.values():
-        for anchor in (shot.target, *(shot.must_see or [])):
-            if not anchor:
-                continue
+        for anchor in shot.anchors():
             key = anchor.partition(":")[0]
             group, _, idx = key.rpartition("-")
             if key not in guide.props and idx.isdigit():
@@ -1167,6 +1191,10 @@ def describe(doc, text, guide):
     names = {f"shot-{i:03}" for i in range(1, len(doc.shots) + 1)}
     if extra := guide.shots.keys() - names:
         raise ValueError(f"unknown shots in guide {sorted(extra)}")
+    for obs in guide.observations:
+        for mark in obs.screens:
+            if mark.shot not in names:
+                raise ValueError(f"{obs.source}: unknown composition shot {mark.shot}")
     suppress = set(guide.exclude) | (
         negative.keys() - found.keys() - guide.objects.keys() - camera_props.keys()
     )
@@ -1216,6 +1244,11 @@ def describe(doc, text, guide):
         if seen(shot_text, "tropfen* droplet* trifft* loest bewegt* zerbricht* faehrt* opens* oeffnet*"):
             review.append(dict(shot=key, issue="confirm_action", text=b.text))
         row = dict(shot=key, words=signals, absent=list(omitted))
+        if guide.auto_composition and not (aim and (aim.screen or aim.target)):
+            from .composition import subject
+
+            if named := subject(shot_text, lookup, signals):
+                row["composition_target"] = named
         if target:
             row["architecture"] = target
         rows.append(row)

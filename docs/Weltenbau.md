@@ -52,6 +52,10 @@ Die Koordinaten beziehen sich auf das aufrecht angezeigte Bild. Links oben ist `
 
 Für eine Messung markierst du eine Strecke bekannter Länge (`baseline`, `baseline_m`) und eine zweite Strecke (`span`) möglichst in derselben Bildebene. Beschreibe in `assumption`, wie du den Maßstab bestimmt hast. Bei schrägem Blick auf eine Ebene nutze die [Vierpunktmessung mit Gegenprobe](Bildmasse.md). `measure` prüft die Beobachtung vor dem Setbau. Für eine genauere Rekonstruktion gibt es [camera-fit](Kameraprobe.md) und [blockout](Rohbau.md).
 
+## Das Motiv im Bild platzieren
+
+Wenn ein Storyboard Motiv und Bilddrittel in derselben Anweisung nennt, bevorzugt Meridian dieses Motiv als Kameraziel. Für Vorgaben in Prozent oder Punkte auf aufrecht ausgerichteten Fotos nutze [Bildaufteilung](Bildaufteilung.md). Für ein Bild aus mehreren Blickwinkeln braucht jeder Blick eine eigene Vorgabe. Prüfe das Szenenbuch für beide Formate. Der Raumplan zeichnet den Zielpunkt bei einem Schwenk mit.
+
 ## Einen Lesesaal einrichten
 
 Der [Lesesaal](Lesesaal.md) bringt mit `setting: archive` eine Regalwand, Sprossenfenster, einen Holzboden und zwei Außenhöfe mit. Beschreibe Ansichten des Raums in eigenen Einstellungen. Stelle die wichtigen Gegenstände in kurzen Sätzen zueinander und sieh in `Design.html#surface` nach, wo der Sitz steht. Prüfe `room_checks` getrennt nach Bildformat. Für frühere Aufträge mit der Werkhalle gib zusätzlich `architecture: works` an.

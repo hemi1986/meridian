@@ -4,6 +4,7 @@ import math
 import tempfile
 from pathlib import Path
 
+from . import composition
 from .artdirection import Guide, close_view, describe, mooring, seen
 from .briefing import source_file
 from .catalog import recipe
@@ -115,6 +116,8 @@ def crossing(text):
 
 
 def subject(a, beat, text):
+    if beat.get("composition_target") in a.items:
+        return beat["composition_target"]
     order = [k for k in beat["words"] if k in a.items]
     for prop in (k for k in order if k in a.props):
         if all(o in (prop, a.audit[prop]["support"]) for o in order):
@@ -328,6 +331,8 @@ def room_lens(a, beat, text, i, override, target):
         lens.update(radius=0.32 if close else 0.957, pitch=-5, yaw=22, fov=54)
     if override:
         edits = override.model_dump(exclude_none=True, exclude={"target"})
+        if "portrait" in edits and "portrait" in lens:
+            edits["portrait"] = {**lens["portrait"], **edits["portrait"]}
         lens.update(edits)
     return lens
 
@@ -494,20 +499,36 @@ def frame(a, beat, text, i):
     return lens
 
 
-def storyboard(a):
+def storyboard(a, observations=()):
+    marked, lookup = composition.collect(a.guide, observations)
     rows = []
     seen_refs = {s for entry in a.items.values() for s in entry["refs"]}
+    seen_refs.update(note["id"] for note in observations if note.get("screens"))
     unused = [im.id for im in a.doc.studies if im.id not in seen_refs]
     for i, (beat, shot) in enumerate(zip(a.analysis["beats"], a.doc.shots, strict=True)):
         setup = frame(a, beat, direction(shot.text), i)
+        refs = composition.resolve(
+            a.guide,
+            a.analysis,
+            beat["shot"],
+            direction(shot.text),
+            setup,
+            marked.get(beat["shot"], {}),
+            lookup,
+        )
         ids = {setup["target"].partition(":")[0], *beat["words"]}
-        for name in [*ids, *(v.partition(":")[0] for v in setup.get("must_see", []))]:
+        names = [
+            *setup.get("must_see", []),
+            *setup.get("left_of", ()),
+            *setup.get("portrait", {}).get("must_see", []),
+        ]
+        for name in [*ids, *(v.partition(":")[0] for v in names)]:
             group, _, index = name.rpartition("-")
             if name in a.props:
                 ids.add(name)
             elif group in a.props and index.isdigit():
                 ids.add(group)
-        refs = {r for k in ids if k in a.items for r in a.items[k]["refs"]}
+        refs.update(r for k in ids if k in a.items for r in a.items[k]["refs"])
         if not i:
             refs.update(unused)
         rows.append(
@@ -539,7 +560,7 @@ def compile_set(root, doc, roles, guide, folder=None):
         guide, arrangement.reason, analysis, folder, root, roles, arrangement.dimensions
     )
     venue = arrangement.build()
-    board = storyboard(arrangement)
+    board = storyboard(arrangement, observations)
     write_yaml(root / "venue.yaml", venue.model_dump(exclude_none=True, exclude_unset=True))
     write_yaml(root / "board.yaml", board.model_dump(exclude_none=True, exclude_unset=True))
     write_yaml(
@@ -668,7 +689,10 @@ def design(
                 result["sightlines"] = report["sightlines"]
                 result["review"] = report["analysis"]["review"]
             if trial["ok"]:
-                ledger = read(root / "shoot" / "stage.json")["sets"]["set"]
+                staged = read(root / "shoot" / "stage.json")
+                ledger = staged["sets"]["set"]
+                if checks := composition.checks(staged["shots"]):
+                    result["composition_checks"] = report["composition_checks"] = checks
                 report["stage"] = {k: ledger[k] for k in ("objects", "triangles", "signature")}
                 from .dressing import check_neighbours
                 from .lamp_placement import summarize
@@ -730,7 +754,9 @@ def design(
                 if preview_height:
                     from .studyview import previews
 
-                    report["views"] = previews(root, work, preview_height, view=view)
+                    report["views"] = previews(
+                        root, work, preview_height, view=view, composed=report.get("composition_checks", ())
+                    )
                     report["skipped_views"] = len(doc.shots) - len(report["views"])
             else:
                 report["failure"] = trial

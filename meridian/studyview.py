@@ -262,7 +262,7 @@ class View:
         return im.resize((w // scale, h // scale), Image.Resampling.LANCZOS) if scale > 1 else im
 
 
-def previews(root, cache, height, limit=20, *, view=None):
+def previews(root, cache, height, limit=20, *, view=None, composed=()):
     scene = view or View(Project(root / "shoot/sets/set", cache))
     p = scene.p
     folder = root / "views"
@@ -277,4 +277,14 @@ def previews(root, cache, height, limit=20, *, view=None):
         scale = 2 if height <= (360 if detailed else 240) else 1
         scene.picture(f, height, scale=scale).save(path, quality=94, subsampling=0)
         captured.append(dict(shot=shot.id, frame=f, file=f"views/{path.name}", sha256=checksum(path)))
+        if shot.id in composed or any(p.rig.lenses[shot.id, tall].data.screen for tall in (False, True)):
+            # An independent camera, not a crop of the landscape film.
+            vertical = folder / f"{shot.id}-portrait.jpg"
+            scene.picture(f, height, tall=True, scale=scale).save(vertical, quality=94, subsampling=0)
+            captured[-1]["fov"] = float(p.rig.camera(f).fov)
+            captured[-1]["portrait"] = dict(
+                file=f"views/{vertical.name}",
+                sha256=checksum(vertical),
+                fov=float(p.rig.camera(f, True).fov),
+            )
     return captured

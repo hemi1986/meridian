@@ -18,6 +18,7 @@ from .spec import (
     RefId,
     RigidMount,
     Scene,
+    ScreenPath,
     Shot,
     Travel,
 )
@@ -39,6 +40,7 @@ class Move(Record):
     bias: tuple[float, float, float] = (0.0, 0.0, 0.0)
     iris_mm: float = Field(0.0, ge=0, le=170)
     focus: Focus | None = Field(None, exclude_if=lambda x: x is None)
+    screen: ScreenPath | None = Field(None, exclude_if=lambda x: x is None)
     lock_eye_at: float | None = Field(
         None,
         ge=0,
@@ -79,10 +81,12 @@ def compose(move, portrait=False):
             + (right[j] * (move.mode == "cross") + up[j] * (move.mode == "crane")) * shift
             for j in range(3)
         )
-        keys.append(CameraKey(t=t, eye=eye, aim=move.bias, fov=fov, roll=move.roll))
+        aim = (0, 0, 0) if move.screen and move.screen.basis == "anchor" else move.bias
+        keys.append(CameraKey(t=t, eye=eye, aim=aim, fov=fov, roll=move.roll))
     return Camera(
         eye_on=move.target,
         aim_on=move.target,
+        screen=move.screen,
         keys=keys,
         iris_mm=move.iris_mm,
         window=move.window,

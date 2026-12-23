@@ -253,7 +253,7 @@ class Scout:
 
     def probe(self, move, portrait):
         """Separate the target's unoccluded silhouette from its visible sensor coverage."""
-        lens = Lens(compose(move, portrait), self.p.rig, self.shot)
+        lens = Lens(compose(move, portrait), self.p.rig, self.shot, portrait=portrait)
         aspect = 9 / 16 if portrait else 16 / 9
         nx, ny = (17, 31) if portrait else (31, 17)
         views, lighting = [], []
@@ -348,7 +348,7 @@ class Scout:
                 options.append((result, move))
         ranked = []
         for result, move in sorted(options, key=lambda pair: -pair[0]["score"]):
-            lens = Lens(compose(move, portrait), self.p.rig, self.shot)
+            lens = Lens(compose(move, portrait), self.p.rig, self.shot, portrait=portrait)
             try:
                 if accepts is not None and not accepts(lens):
                     rejected["framing_or_screen_order"] += 1

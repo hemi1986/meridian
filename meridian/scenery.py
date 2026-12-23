@@ -179,7 +179,7 @@ def furnishings(analysis):
 
 def cabinet_targets(guide):
     for shot in guide.shots.values():
-        for anchor in (shot.target, *(shot.must_see or [])):
+        for anchor in shot.anchors():
             name = (anchor or "").partition(":")[0]
             if name == "drawers" or name.startswith("drawers-") and name[8:].isdigit():
                 yield name

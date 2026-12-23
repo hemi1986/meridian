@@ -513,7 +513,9 @@ def build_world(
     if fixed is not None:
         compare_tracks(name, checks, fixed)
     diagram = dict(objects=floorplan.outlines(p), paths={}, geometry={}) if dest else {}
-    for row, take, decision in zip(rows, selection["takes"], selection["report"], strict=True):
+    for row, take, decision, requested in zip(
+        rows, selection["takes"], selection["report"], brief.takes, strict=True
+    ):
         row["lenses"] = {}
         matrices = p.rig.matrices(row["local"][0])
         paths = {}
@@ -531,6 +533,16 @@ def build_world(
                 screen_mean=quality["screen_mean"],
                 mount=mount_record(p.rig, matrices, Move.model_validate(take[field])),
             )
+            tall = aspect == "9x16"
+            # With --cameras-from the selected lens may be older than the request.
+            framing = requested.framing(tall)
+            if tall and framing.must_see != row["must_see"]:
+                row["portrait_must_see"] = framing.must_see
+            if tall and framing.safe_margin != row["safe_margin"]:
+                row["portrait_safe_margin"] = framing.safe_margin
+            screen = framing.screen or p.rig.lenses[row["shot"], tall].data.screen
+            if screen:
+                row["lenses"][aspect]["composition"] = floorplan.composition(p, row, tall, screen)
             if dest:
                 paths[aspect] = floorplan.view(p, row, aspect == "9x16")
         floorplan.landmarks(p, row)

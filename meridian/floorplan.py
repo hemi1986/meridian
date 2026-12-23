@@ -43,28 +43,85 @@ def view(project, row, tall):
     path = []
     for frame in steps:
         sample = project.rig.camera(frame, tall)
+        axis = sample.aim
+        mark = []
+        if info := row["lenses"]["9x16" if tall else "16x9"].get("composition"):
+            point = (
+                project.rig.matrices(frame)[row["target"]][:3, 3]
+                if info["basis"] == "anchor"
+                else sample.aim
+            )
+            mark = np.round(point, 7).tolist()
+        if project.rig.lenses[row["shot"], tall].data.screen:
+            # The plot reconstructs the centre ray from this endpoint.
+            axis = sample.eye + sample.ahead * float((sample.aim - sample.eye) @ sample.ahead)
         path.append(
             [
                 frame - start,
-                *np.round([*sample.eye, *sample.aim, sample.fov, *sample.right, *sample.up], 7).tolist(),
+                *np.round([*sample.eye, *axis, sample.fov, *sample.right, *sample.up], 7).tolist(),
+                *mark,
             ]
         )
     return path
 
 
+def composition(project, row, tall, screen):
+    """Project the final camera back to its sensor, after selection and locking."""
+    rig = project.rig
+    lens = rig.lenses[row["shot"], tall]
+    start, stop = row["local"]
+    span = stop - start - 1
+    worst = 0.0
+    samples = []
+    for frame in range(start, stop):
+        poses = rig.matrices(frame)
+        cam = rig.camera(frame, tall, matrices=poses)
+        point = poses[row["target"]][:3, 3] if screen.basis == "anchor" else cam.aim
+        wanted = lens.screen_position((frame - start) / span, screen)
+        u, v, depth = cam.project(point, 9 / 16 if tall else 16 / 9)
+        error = max(abs(u - wanted[0]), abs(v - wanted[1]))
+        if depth <= 0 or not error <= 1e-8:
+            raise ValueError(f"{row['shot']} at {frame}: selected lens missed {screen.basis} composition")
+        worst = max(worst, float(error))
+        if frame in (start, start + span // 2, stop - 1):
+            uv = cam.project(poses[row["target"]][:3, 3], lens.aspect)
+            samples.append(
+                dict(
+                    frame=frame,
+                    expected=list(wanted),
+                    uv=[float(u), float(v)],
+                    anchor=[float(x) for x in uv[:2]],
+                    fov=float(cam.fov),
+                    depth_m=float(depth),
+                    focus_m=float(cam.focus),
+                )
+            )
+    return dict(
+        basis=screen.basis,
+        screen=screen.model_dump(exclude_none=True),
+        frames=stop - start,
+        max_error_uv=worst,
+        samples=samples,
+    )
+
+
 def landmarks(project, row):
     """Audit the final two selected lenses, including troughs between action endpoints."""
-    ids = row["must_see"]
-    if not ids:
+    groups = {"16x9": row["must_see"], "9x16": row.get("portrait_must_see", row["must_see"])}
+    if not any(groups.values()):
         return
     rig = project.rig
-    for lens in row["lenses"].values():
-        lens["landmarks"] = {k: dict(margin=1.0, transmission=1.0) for k in ids}
+    for key, ids in groups.items():
+        if ids:
+            row["lenses"][key]["landmarks"] = {k: dict(margin=1.0, transmission=1.0) for k in ids}
     for i in range(*row["local"]):
         poses = rig.matrices(i)
-        points = np.array([poses[k][:3, 3] for k in ids])
         cloud = rig.fx.all(i) if rig.fx else None
         for key, tall in (("16x9", False), ("9x16", True)):
+            ids = groups[key]
+            if not ids:
+                continue
+            points = np.array([poses[k][:3, 3] for k in ids])
             camera = rig.camera(i, tall, matrices=poses)
             tx = transmittance(cloud, camera.eye, points, project.scene.environment.haze)
             for name, pt, t in zip(ids, points, tx, strict=True):
@@ -161,7 +218,7 @@ def diagram(project, row, paths, geometry):
             [
                 row["target"].partition(":")[0],
                 *row["include"],
-                *(k.partition(":")[0] for k in row["must_see"]),
+                *(k.partition(":")[0] for k in row.get("portrait_must_see", row["must_see"])),
             ]
         )
     )
@@ -183,7 +240,7 @@ def diagram(project, row, paths, geometry):
         t = row["local"][0] + local
         poses = rig.matrices(t)
         matrices = [poses[k][:3].ravel() for k in members]
-        anchors = [poses[k][:3, 3] for k in row["must_see"]]
+        anchors = [poses[k][:3, 3] for k in row.get("portrait_must_see", row["must_see"])]
         paths["motion"].append([local, *np.concatenate(matrices + anchors).round(7).tolist()])
         media = []
         for source in sources:

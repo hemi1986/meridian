@@ -17,21 +17,7 @@ from .io import checksum, digest, local, log, read, write_json, write_yaml
 from .motion import Lens, Rig
 from .project import Project
 from .scout import Scout, trace
-from .spec import Anchor, Name, Point, Record, Scene
-
-
-class Portrait(Record):
-    """Optional narrow-format framing. The subject, action and cue clock stay shared."""
-
-    radius: float | None = Field(None, gt=0.001, le=280)
-    bias: Point | None = None
-    fill: float | None = Field(None, ge=0.1, le=0.98)
-    fov: float | None = Field(None, ge=8, le=91)
-    yaw: float | None = None
-    pitch: float | None = Field(None, ge=-86, le=86)
-    iris_mm: float | None = Field(None, ge=0, le=170)
-    must_see: list[Anchor] = Field(default_factory=list, max_length=16)
-    safe_margin: float | None = Field(None, ge=0, lt=0.5)
+from .spec import Anchor, Name, Point, Portrait, Record, Scene
 
 
 class Intent(Move):
@@ -55,6 +41,8 @@ class Intent(Move):
         if not tall or self.portrait is None:
             return self
         overrides = self.portrait.model_dump(exclude_none=True)
+        if self.portrait.screen:
+            overrides["screen"] = self.portrait.screen
         overrides["must_see"] = list(dict.fromkeys([*self.must_see, *self.portrait.must_see]))
         overrides["safe_margin"] = max(self.safe_margin, self.portrait.safe_margin or 0)
         return self.model_copy(update={**overrides, "portrait": None})
@@ -186,6 +174,15 @@ def survey(search, intent, portrait, bounds=None, *, fixed=None, adviser=None):
             if bounds is not None and (np.any(c.eye < bounds[0]) or np.any(c.eye > bounds[1])):
                 return reject(frame, "bounds")
             poses = search.pose[frame]
+            if fixed is not None and intent.screen:
+                # A locked lens must not silently contradict a newly requested framing.
+                expected = lens.screen_position(
+                    (frame - search.start) / (search.stop - search.start - 1), intent.screen
+                )
+                point = poses[intent.target][:3, 3] if intent.screen.basis == "anchor" else c.aim
+                actual = c.project(point, aspect)[:2]
+                if max(abs(x - y) for x, y in zip(actual, expected, strict=True)) > 1e-8:
+                    return reject(frame, "screen_position", expected=expected, actual=actual)
             if limit is not None:
                 target = poses[intent.target]
                 offset = c.eye - target[:3, 3]
@@ -249,7 +246,12 @@ def survey(search, intent, portrait, bounds=None, *, fixed=None, adviser=None):
         adviser.record(search, lens, intent, portrait, note)
     items = []
     for quality in result["ranked"]:
-        lens = Lens(compose(Move.model_validate(quality["auto"]), portrait), search.p.rig, search.shot)
+        lens = Lens(
+            compose(Move.model_validate(quality["auto"]), portrait),
+            search.p.rig,
+            search.shot,
+            portrait=portrait,
+        )
         items.append(
             Choice(
                 quality, search.camera(lens, search.start).ahead, search.camera(lens, search.stop - 1).ahead
@@ -315,7 +317,7 @@ def solve(p, brief, *, bounds=None, fixed=None, adviser=None):
         if adviser is not None and bool(a) != bool(b):
             portrait = bool(b)
             best = (b or a)[0].quality["auto"]
-            lens = Lens(compose(Move.model_validate(best), portrait), p.rig, search.shot)
+            lens = Lens(compose(Move.model_validate(best), portrait), p.rig, search.shot, portrait=portrait)
             adviser.reserve(search, lens, t.framing(portrait))
         groups.append(list(product(a, b)))
         subjects.append(set(search.targets))

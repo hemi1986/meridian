@@ -178,11 +178,15 @@ def exposure_times(first, stop, frame, profile, grid):
 
 def optics(cam, w, h, jitter, lens, clearance=0.0):
     d = math.tan(math.radians(cam.fov) * 0.5)
-    u = cam.right * d * w / h
+    # A rounded delivery such as 302 x 170 still represents the exact sensor.
+    # Jitter lives in physical pixels, but the lens shift lives on the sensor.
+    sensor = getattr(cam, "sensor_aspect", None)
+    width = w if sensor is None or w / h == sensor else h * sensor
+    u = cam.right * d * width / h
     v = cam.up * d
     offset = (cam.right * lens[0] + cam.up * lens[1]) * cam.aperture
     eye = cam.eye + offset
-    shift = 2 * np.asarray(jitter) / [w, h] - np.array([lens[0] * h / w, lens[1]]) * cam.aperture / (
+    shift = 2 * np.asarray(jitter) / [w, h] - np.array([lens[0] * h / width, lens[1]]) * cam.aperture / (
         cam.focus * d
     )
     view = np.eye(4)
@@ -190,11 +194,11 @@ def optics(cam, w, h, jitter, lens, clearance=0.0):
     view[:3, 3] = -view[:3, :3] @ eye
     # Fit all near-plane corners and lens jitter into a conservative empty
     # sphere. The precision gain keeps distant decals from punching through.
-    span = math.sqrt(1.0 + d * d * (1.0 + (w / h) ** 2))
+    span = math.sqrt(1.0 + d * d * (1.0 + (width / h) ** 2))
     near = max(0.008, 0.66 * (clearance - cam.aperture - 0.025) / span)
     far = 1600.0
     proj = np.zeros((4, 4))
-    proj[0, 0] = h / (w * d)
+    proj[0, 0] = h / (width * d)
     proj[1, 1] = 1 / d
     proj[0, 2] = shift[0]
     proj[1, 2] = shift[1]

@@ -16,10 +16,18 @@
     <div id="intro"><div><p class="label" id="context"></p><h1 id="title"></h1></div><div id="stats"></div></div>
     <section id="shots">
       <div id="stage">
-        <div id="screen"><a id="zoom"><img id="image" alt=""></a><p id="missing" hidden></p></div>
+        <div id="screen">
+          <a id="zoom"><img id="image" alt=""><svg id="reticle" aria-hidden="true" hidden></svg></a>
+          <p id="missing" hidden></p>
+        </div>
         <div class="info" aria-live="polite">
-          <div class="between"><b id="take" class="label"></b><span id="time" class="mono"></span></div>
+          <div class="between"><a id="shotLink" title="Link zu Einstellung und Format"><b id="take" class="label"></b> <span aria-hidden="true">⌁</span></a><span id="time" class="mono"></span></div>
           <p id="text"></p>
+          <div id="formats" role="group" aria-label="Kamerabild wählen" hidden>
+            <button id="wide" title="Querformat" aria-pressed="true">16:9</button>
+            <button id="tall" title="Hochformat" aria-pressed="false">9:16</button>
+            <button id="thirds" aria-pressed="true">Bildraster</button>
+          </div>
           <dl id="detail"></dl>
           <div id="pager"><button id="prev" title="Vorige Einstellung" aria-label="Vorige Einstellung">←</button><button id="next" title="Nächste Einstellung" aria-label="Nächste Einstellung">→</button><a id="map" href="shoot/Plan.html">Raumplan ↗</a></div>
         </div>

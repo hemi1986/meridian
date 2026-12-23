@@ -46,10 +46,12 @@ class Sample:
     ev: float
     aperture: float
     focus: float
+    sensor_aspect: float | None = None
 
     def project(self, pt, aspect):
         offset = pt - self.eye
         z = self.ahead @ offset
+        aspect = self.sensor_aspect or aspect
         spread = tan(radians(self.fov) * 0.5) * max(z, 0.001)
         return (
             0.5 + 0.5 * (offset @ self.right) / (spread * aspect),
@@ -85,9 +87,25 @@ def focus_distance(focus, t, frames, eye, ahead, distance, points=None):
     return 1.0 / ((1.0 - blend) / depth(focus.source) + blend / depth(focus.target))
 
 
+def compose_axes(rows, point, aspect, fov):
+    """Rotate the central ray to the assigned sensor position by the shortest arc.
+
+    The third column of Q must be the negative of the requested unit ray.
+    Q has no additional twist about the subject. Its denominator is at
+    least one because the target lies in front of this pinhole camera.
+    """
+    u, v = point
+    extent = tan(radians(fov) * 0.5)
+    x, y, z = unit(np.array([(2 * u - 1) * extent * aspect, (1 - 2 * v) * extent, 1.0]))
+    d = 1 + z
+    q = np.array([[1 - x * x / d, -x * y / d, -x], [-x * y / d, 1 - y * y / d, -y], [x, y, z]])
+    return q @ rows
+
+
 class Lens:
-    def __init__(self, camera, rig=None, shot=None):
+    def __init__(self, camera, rig=None, shot=None, *, portrait=False):
         self.data = camera
+        self.aspect = 9 / 16 if portrait else 16 / 9
         self.mount = self.look = None
         self.focus_points = {}
         if camera.fixed_mount is not None:
@@ -107,6 +125,11 @@ class Lens:
             [[*k.eye, *k.aim, k.fov, k.roll, k.ev, k.focus_m or 0] for k in camera.keys],
             bc_type="natural",
         )
+
+    def screen_position(self, t, screen):
+        if w := self.data.window:
+            t = (t - w.start) / (w.end - w.start)
+        return screen.position(ramp(t))
 
     def sample(self, t, shot, frame, frames):
         phase = t
@@ -131,6 +154,15 @@ class Lens:
         up = np.cross(right, ahead)
         rows = RZ(-radians(p[7])) @ np.array([right, up, -ahead])
         sharp = float(p[9]) if p[9] > 0.01 else float(np.linalg.norm(d))
+        if self.data.screen:
+            point = self.screen_position(phase, self.data.screen)
+            if point != (0.5, 0.5):
+                rows = compose_axes(rows, point, self.aspect, p[6])
+                ahead = -rows[2]
+                if p[9] <= 0.01:
+                    sharp = float(d @ ahead)
+                    if sharp <= 0.01:
+                        raise BehindLens(f"{shot} off-axis subject too close at {frame}")
         if self.data.focus:
             sharp = focus_distance(self.data.focus, phase, frames, eye, ahead, sharp, self.focus_points)
         return Sample(
@@ -145,6 +177,7 @@ class Lens:
             float(p[8]),
             self.data.iris_mm * 0.0005,
             sharp,
+            self.aspect if self.data.screen else None,
         )
 
 
@@ -384,7 +417,7 @@ class Rig:
                 for a in references:
                     if a and a not in anchors:
                         raise ValueError(f"{s.id} unknown camera reference {a}")
-                self.lenses[s.id, portrait] = Lens(cam, self, s.id)
+                self.lenses[s.id, portrait] = Lens(cam, self, s.id, portrait=portrait)
             start += s.frames
         self.fx = None
         if scene.effects:
@@ -441,7 +474,7 @@ class Rig:
         mats = self.matrices(frame)
         cam = self.camera(frame, portrait, matrices=mats)
         result = dict(
-            camera=vars(cam),
+            camera={k: v for k, v in vars(cam).items() if v is not None},
             objects={k: v for k, v in mats.items() if "#" not in k},
             docking={k: d.state(frame) for k, d in self.berths.items()},
             actors={k: p.state(frame) for k, p in self.actors.items()},

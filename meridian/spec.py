@@ -636,6 +636,40 @@ class Object(Pose):
     refs: list[RefId] = Field(default_factory=list)
 
 
+ImageAxis = Annotated[float, Field(ge=0, le=1, strict=True)]
+ImagePoint = tuple[ImageAxis, ImageAxis]
+
+
+class ScreenPath(Record):
+    """Where to place the look-at point in the full frame. Origin is upper left."""
+
+    at: ImagePoint
+    basis: Literal["aim", "anchor"] = Field("aim", exclude_if=lambda x: x == "aim")
+    to: ImagePoint | None = Field(None, exclude_if=lambda x: x is None)
+
+    def position(self, blend):
+        if self.to is None or blend <= 0:
+            return self.at
+        if blend >= 1:
+            return self.to
+        return tuple(start + blend * (end - start) for start, end in zip(self.at, self.to, strict=True))
+
+
+class Portrait(Record):
+    """Optional narrow-format framing. The subject, action and cue clock stay shared."""
+
+    screen: ScreenPath | None = Field(None, exclude_if=lambda x: x is None)
+    radius: float | None = Field(None, gt=0.001, le=280)
+    bias: Point | None = None
+    fill: float | None = Field(None, ge=0.1, le=0.98)
+    fov: float | None = Field(None, ge=8, le=91)
+    yaw: float | None = None
+    pitch: float | None = Field(None, ge=-86, le=86)
+    iris_mm: float | None = Field(None, ge=0, le=170)
+    must_see: list[Anchor] = Field(default_factory=list, max_length=16)
+    safe_margin: float | None = Field(None, ge=0, lt=0.5)
+
+
 class CameraKey(Record):
     t: float = Field(ge=0, le=1)
     eye: Point
@@ -705,6 +739,7 @@ class RigidMount(Record):
 
 
 class Camera(Record):
+    screen: ScreenPath | None = Field(None, exclude_if=lambda x: x is None)
     fixed_mount: RigidMount | None = Field(None, exclude_if=lambda x: x is None)
     focus: Focus | None = Field(None, exclude_if=lambda x: x is None)
     eye_on: Anchor | None = None
@@ -716,6 +751,12 @@ class Camera(Record):
 
     @model_validator(mode="after")
     def curve(self):
+        if (
+            self.screen
+            and self.screen.basis == "anchor"
+            and (not self.aim_on or any(any(key.aim) for key in self.keys))
+        ):
+            raise ValueError("anchor framing requires aim_on and zero local aim")
         if self.fixed_mount is not None:
             if not self.eye_on or self.aim_on != self.eye_on:
                 raise ValueError("a fixed mount requires the same eye and aim anchor")

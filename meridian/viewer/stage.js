@@ -53,10 +53,11 @@ function field(shot,geo,info,lens,local,w,h){
     el('line',{x1:left+W*t,x2:left+W*t,y1:top,y2:top+H,stroke:'#24343d'},undefined,stage);
     el('line',{y1:top+H*t,y2:top+H*t,x1:left,x2:left+W,stroke:'#24343d'},undefined,stage);
   }
-  const margin=shot.safe_margin;
-  if(shot.must_see.length)el('rect',{x:left+margin*W,y:top+margin*H,width:W*(1-2*margin),height:H*(1-2*margin),fill:'none',stroke:'#39564e','stroke-dasharray':'4 5'},undefined,stage);
+  const portrait=format==='9x16',goals=portrait&&shot.portrait_must_see||shot.must_see;
+  const margin=portrait&&shot.portrait_safe_margin||shot.safe_margin;
+  if(goals.length)el('rect',{x:left+margin*W,y:top+margin*H,width:W*(1-2*margin),height:H*(1-2*margin),fill:'none',stroke:'#39564e','stroke-dasharray':'4 5'},undefined,stage);
   const state=sample(info.motion,local);
-  const track=new Set(shot.must_see.map(k=>k.split(':')[0]));
+  const track=new Set(goals.map(k=>k.split(':')[0]));
   const moving=new Set(shot.actions.map(k=>k.object));
   for(const [k,name] of info.members.entries()){
     const shape=geo.geometry[name], positions=[], a=shape.points, ids=shape.lines, m=1+12*k;
@@ -99,7 +100,7 @@ function field(shot,geo,info,lens,local,w,h){
       if(origin)el('circle',{cx:origin[0],cy:origin[1],r:3,fill:color},undefined,stage);
     }
   }
-  for(const [i,id] of shot.must_see.entries()){
+  for(const [i,id] of goals.entries()){
     const o=1+12*info.members.length+3*i;
     const pt=project(...state.slice(o,o+3));
     if(!pt)continue;
@@ -112,6 +113,14 @@ function field(shot,geo,info,lens,local,w,h){
     if(word.length>15)word=word.slice(0,14)+'…';
     const dx=u<w/2?11:-11,ty=v<top+32?v+18:v-14;
     if(word.length*8+23<W*.5)el('text',{x:u+dx,y:ty,class:'cyan','text-anchor':dx<0?'end':'start',stroke:'#0b141a','stroke-width':4,'paint-order':'stroke'},word,stage);
+  }
+  if(lens.length>=17){
+    const pin=project(...lens.slice(14,17));
+    if(pin){
+      const [cx,cy]=pin;
+      el('circle',{cx,cy,r:8,stroke:'#ffca8a','stroke-width':1.7,fill:'none',class:'aim'},undefined,stage);
+      el('circle',{cx,cy,r:2.4,fill:'#ffca8a',stroke:'#342511'},undefined,stage);
+    }
   }
   const a=Object.values(shot.lenses[format].landmarks||{});
   $('#scale').textContent=(live?live+' Partikel · ':'')+(a.length?'Rand ≥ '+Math.floor(Math.min(...a.map(v=>v.margin))*100)+' %':format);
@@ -332,6 +341,9 @@ function select(i){
     b.onclick=()=>{jump(midpoint);setView(true)};
   }
   $('#proof').textContent='Kameraweg in beiden Formaten geprüft.'+(shot.must_see.length?' Sichtprüfung für '+shot.must_see.join(', ')+'.':'');
+  const more=shot.portrait_must_see?.slice(shot.must_see.length);
+  if(more?.length)$('#proof').textContent+=' Zusätzlich im Hochformat geprüft · '+more.join(', ')+'.';
+  if(Object.values(shot.lenses).some(lens=>lens.composition))$('#proof').textContent+=' Der orange Ring zeigt die Bildposition des gewählten Punkts.';
 }
 function setView(active){
   framing=active;
@@ -420,5 +432,14 @@ document.addEventListener('keydown',e=>{
   if(e.code==='Space'){e.preventDefault();if(!e.repeat)play()}
   if(/^[1-9]$/.test(e.key)&&shots[+e.key-1])jump(shots[+e.key-1].film[0]);
 });
-jump(0);
+function openFrame(){
+  const view=/^#view-(\d{1,8})-(16x9|9x16)$/.exec(location.hash);
+  if(!view||+view[1]>=frames)return false;
+  jump(+view[1]);
+  aspect(view[2]==='16x9');
+  setView(true);
+  return true;
+}
+addEventListener('hashchange',openFrame);
+if(!openFrame())jump(0);
 new ResizeObserver(draw).observe(map);

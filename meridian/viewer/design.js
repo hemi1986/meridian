@@ -7,6 +7,8 @@ const methods={region:"Ausschnitt",nearest:"Farbannäherung",guide:"Regievorgabe
 const modes={orbit:"Bogen",hold:"Stativ",approach:"Annäherung",depart:"Rückfahrt",cross:"Querfahrt",crane:"Hub"};
 const issues={prop_lighting:"Treffer der Lichtachse prüfen.",prop_neighbour:"Abstand und Anordnung prüfen.",conflicting_placement:"Widersprüchliche Positionen im Storyboard.",cyclic_placement:"Widersprüchliche Reihenfolge der Gegenstände.",layout:"Standfläche prüfen.",measurement:"Maß prüfen.",lightning:"Blitzkanal prüfen.",no_subject_word:"Kein bekanntes Motiv erkannt. Ziel kontrollieren.",confirm_action:"Ablauf und Zeitpunkt der Bewegung prüfen.",performance_requires_asset:"Für eine Figur wird eine eigene Aufnahme oder ein Modell benötigt.",outside_setting:"Das Motiv passt nicht zum gewählten Ort.",unsupported_count:"Menge außerhalb des unterstützten Bereichs.",implicit_fallback:"Vorgeschlagenes Ziel prüfen."};
 Object.assign(issues,{
+    conflicting_composition:"Mehrere Bildpositionen im Text. Bitte den gewünschten Bildpunkt festlegen.",
+    composition_subject:"Das erwähnte Motiv und das gewählte Kameraziel weichen voneinander ab.",
     room_visibility:"Anteil des Raumdetails oder Ausblick durch das Fenster prüfen.",
     unsupported_inscription:"Die Aufschrift passt nicht in den verfügbaren Zeichensatz oder auf das Etikett.",
     conflicting_inscriptions:"Verschiedene Aufschriften für dieselbe Mappe. Bitte eine Fassung angeben.",
@@ -51,7 +53,7 @@ if(plan.failure||plan.analysis.review.length||plan.sightlines?.applied){
     }
     if(plan.failure){
         add("p",$("review"),plan.failure.message);
-        const explanations={bounds:"Kamera außerhalb des Sets",safe_margin:"Randabstand zu klein",front_deg:"Blickwinkel zu steil",min_transmission:"Sicht durch Dunst oder Partikel zu gering",outside:"Ziel außerhalb des Bildes",left_of:"Falsche Reihenfolge im Bild",obscured_or_small:"Ziel zu klein oder verdeckt",travel_or_clearance:"Weg oder Abstand problematisch",focus_behind_camera:"Schärfepunkt hinter der Kamera"};
+        const explanations={screen_position:"Festgelegte Fahrt verfehlt die gewünschte Bildposition",bounds:"Kamera außerhalb des Sets",safe_margin:"Randabstand zu klein",front_deg:"Blickwinkel zu steil",min_transmission:"Sicht durch Dunst oder Partikel zu gering",outside:"Ziel außerhalb des Bildes",left_of:"Falsche Reihenfolge im Bild",obscured_or_small:"Ziel zu klein oder verdeckt",travel_or_clearance:"Weg oder Abstand problematisch",focus_behind_camera:"Schärfepunkt hinter der Kamera"};
         for(const entry of plan.failure.report||[]){
             for(const [field,format] of [["landscape","Querformat"],["portrait","Hochformat"]]){
                 const f=entry[field]?.failure;
@@ -64,12 +66,70 @@ if(plan.failure||plan.analysis.review.length||plan.sightlines?.applied){
         }
     }
     for(const entry of plan.analysis.review){
-        add("p",$("review"),[entry.shot,entry.subject||entry.object||entry.objects?.join(', '),issues[entry.issue]||entry.issue,reasons[entry.reason],entry.text].filter(Boolean).join(" · "));
+        add("p",$("review"),[entry.shot,entry.subject||entry.object||entry.objects?.join(', '),issues[entry.issue]||entry.issue,reasons[entry.reason],entry.text,entry.cues?.join(" / ")].filter(Boolean).join(" · "));
     }
 }
 const views=new Map(plan.views.map(v=>[v.shot,v]));
 const shots=doc.shots.map((s,i)=>({...s,id:plan.analysis.beats[i].shot}));
 let current=0;
+let vertical=false, gridVisible=true;
+const positionText=uv=>uv.map(x=>fmt(x*100,1)+" %").join(" · ");
+function positionOverlay(sample,track,tall){
+    const grid=$("reticle");
+    grid.replaceChildren();
+    grid.toggleAttribute("hidden",!sample||!gridVisible);
+    if(!sample||!gridVisible)return;
+    const w=tall?900:1600,h=tall?1600:900;
+    grid.setAttribute("viewBox","0 0 "+w+" "+h);
+    grid.setAttribute("preserveAspectRatio","none");
+    const shape=(tag,attrs)=>{
+        const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+        for(const [name,value] of Object.entries(attrs))el.setAttribute(name,value);
+        grid.append(el);
+    };
+    for(const t of [1/3,2/3]){
+        shape("line",{x1:w*t,y1:0,x2:w*t,y2:h});
+        shape("line",{x1:0,y1:h*t,x2:w,y2:h*t});
+    }
+    const [x,y]=sample.uv;
+    if(track.to){
+        const [a,b]=track.at,[c,d]=track.to;
+        shape("line",{class:"trail",x1:a*w,y1:b*h,x2:c*w,y2:d*h});
+        shape("circle",{cx:a*w,cy:b*h,r:7});
+        shape("circle",{class:"pin",cx:c*w,cy:d*h,r:7});
+    }
+    shape("circle",{cx:x*w,cy:y*h,r:23});
+    shape("circle",{class:"pin",cx:x*w,cy:y*h,r:5});
+}
+function screenReadout(shot,key,proof,sample){
+    const record=plan.analysis.composition_cues?.[shot]?.[key],screen=proof?.screen||record?.screen;
+    if(!screen)return;
+    const row=(title,value)=>{
+        add("dt",$("detail"),title);
+        return add("dd",$("detail"),value);
+    };
+    const source=record?.source;
+    const cell=row("Bildposition",sourceLabels[source]||(source==="center"?"Bildmitte":"Kameraplan"));
+    if(record?.marks){
+        cell.replaceChildren();
+        const seen=new Set();
+        for(const m of record.marks){
+            const i=doc.studies.findIndex(im=>im.id===m.id);
+            if(i<0||seen.has(i))continue;
+            seen.add(i);
+            if(seen.size>1)cell.append(" · ");
+            const link=add("a",cell,"Studie "+(i+1)+" ↘");
+            link.href="#studies";
+            link.onclick=()=>inspect(i);
+        }
+    }
+    if(screen.to){
+        row("Start",positionText(screen.at));
+        row("Ende",positionText(screen.to));
+    }
+    row(screen.basis==="anchor"?"Anker X / Y":"Ziel X / Y",positionText(sample?.uv||screen.at));
+    if(proof)row("Geprüft",proof.frames+" Bildpositionen");
+}
 function select(buttons,idx){
     for(let i=0;i<buttons.length;i++)buttons[i].setAttribute("aria-pressed",i===idx?"true":"false");
     const {parentElement:p,offsetWidth:w}=buttons[idx];
@@ -79,23 +139,37 @@ function select(buttons,idx){
 function show(index){
     current=Math.min(shots.length-1,Math.max(0,index));
     const s=shots[current],v=views.get(s.id),lens=plan.lenses[s.id];
+    const tall=vertical&&!!v?.portrait,key=tall?"portrait":"landscape",picture=tall?v.portrait:v;
+    const proof=plan.composition_checks?.[s.id]?.[key];
+    const sample=proof?.samples.find(point=>point.frame===v?.frame);
+    $("formats").hidden=!v?.portrait;
+    $("wide").setAttribute("aria-pressed",String(!tall));
+    $("tall").setAttribute("aria-pressed",String(tall));
+    $("thirds").disabled=!sample;
+    $("thirds").setAttribute("aria-pressed",String(!!sample&&gridVisible));
+    $("screen").classList.toggle("vertical",tall);
+    positionOverlay(sample,proof?.screen,tall);
     $("zoom").hidden=!v;
     $("missing").hidden=!!v;
     if(v){
-        $("image").src=$("zoom").href=v.file;
-        $("image").alt="Kamerabild "+v.frame+" · "+lens.target;
+        $("image").src=$("zoom").href=picture.file;
+        $("image").alt="Kamerabild "+v.frame+" · "+lens.target+" · "+(tall?"Hochformat":"Querformat");
     }else{
         $("missing").textContent="Für diese Einstellung gibt es kein Vorschaubild.";
     }
     $("take").textContent="Einstellung "+pad(current+1);
+    const format=tall?"9x16":"16x9";
+    if(plan.staged)$("map").href="shoot/Plan.html#view-"+(v?.frame??s.frames[0])+"-"+format;
+    $("shotLink").href="#"+s.id+"-"+format;
     $("time").textContent=s.frames.map(t=>fmt(t/doc.fps,3)).join(" – ")+" s";
     $("text").textContent=s.text;
     $("detail").replaceChildren();
-    for(const [k,value] of [["Kameraziel",lens.target],["Bewegung",modes[lens.mode||"orbit"]],["Bildwinkel",fmt(lens.fov??39)+"°"],["Bildbereich",s.frames[0]+" – "+(s.frames[1]-1)],["Stichprobe",v?.frame]]){
+    for(const [k,value] of [["Kameraziel",lens.target],["Bewegung",modes[lens.mode||"orbit"]],["Bildwinkel",fmt(sample?.fov??picture?.fov??lens.fov??39)+"°"],["Bildbereich",s.frames[0]+" – "+(s.frames[1]-1)],["Stichprobe",v?.frame]]){
         if(value==null)continue;
         add("dt",$("detail"),k);
         add("dd",$("detail"),value);
     }
+    screenReadout(s.id,key,proof,sample);
     const room=plan.room_checks?.[s.id];
     if(room){
         const names={shelves:"Regalwand",index:"Katalogfach",left_window:"Linkes Fenster",right_window:"Rechtes Fenster",entrance:"Eingangstür"};
@@ -136,6 +210,9 @@ shots.forEach((s,i)=>{
     add("span",btn,pad(i+1)+"  ·  "+plan.targets[s.id]);
     btn.onclick=()=>show(i);
 });
+$("wide").onclick=()=>{vertical=false;show(current)};
+$("tall").onclick=()=>{vertical=true;show(current)};
+$("thirds").onclick=()=>{gridVisible=!gridVisible;show(current)};
 $("prev").onclick=()=>show(current-1);
 $("next").onclick=()=>show(current+1);
 document.addEventListener("keydown",e=>{
@@ -145,7 +222,18 @@ document.addEventListener("keydown",e=>{
         show(current+(e.key==="ArrowRight"?1:-1));
     }
 });
-show(0);
+function openShot(){
+    const match=/^#(shot-\d{3})-(16x9|9x16)$/.exec(location.hash);
+    if(!match)return false;
+    const i=shots.findIndex(s=>s.id===match[1]);
+    if(i<0)return false;
+    vertical=match[2]==="9x16";
+    show(i);
+    $("stage").scrollIntoView({block:"start"});
+    return true;
+}
+addEventListener("hashchange",openShot);
+if(!openShot())show(0);
 
 
 function mark(tag,attrs){
@@ -167,6 +255,21 @@ function inspect(i){
     for(const o of plan.observations.filter(o=>o.id===im.id)){
         if(o.note)add("p",$("samples"),o.note);
         if(o.subjects.length)add("p",$("samples"),o.subjects.join("  ·  "),"mono");
+        for(const m of o.screens||[]){
+            const [cx,cy]=m.point;
+            mark("circle",{cx,cy,r:.014,stroke:"#ffc88c"});
+            mark("circle",{cx,cy,r:.003,stroke:"#ffc88c"});
+            const edge={start:"Start",end:"Ende",both:"Durchgehend"}[m.edge];
+            const index=shots.findIndex(t=>t.id===m.shot);
+            const name=pad(index+1)+" · "+(m.format==="portrait"?"9:16":"16:9")+" · "+edge;
+            const btn=add("button",$("samples"),name+" · "+m.target+" ↗","positionSource");
+            add("p",$("samples"),"Ab links oben · "+positionText(m.point),"mono");
+            btn.onclick=()=>{
+                vertical=m.format==="portrait";
+                show(index);
+                $("stage").scrollIntoView({block:"start"});
+            };
+        }
         for(const m of o.samples){
             const [x,y,a,b]=m.rect;
             mark("rect",{x,y,width:a-x,height:b-y,stroke:"#ffc88c"});

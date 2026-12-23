@@ -168,6 +168,21 @@ def palette(root, doc, roles, guide):
         note = dict(id=key, subjects=topics, note=obs.note, samples=[], measurements=[])
         if obs.sha256 and records[key].sha256 != obs.sha256:
             raise ValueError(f"{key}: observation pins another image")
+        if obs.screens:
+            if roles[key]["role"] not in ("camera", "mood", "geometry", "continuity", "motion"):
+                raise ValueError(
+                    f"{key}: screen marks need a camera, mood, geometry, motion or continuity study"
+                )
+            with Image.open(local(root, records[key].file)) as src:
+                size = upright_size(src)
+            note.update(
+                sha256=records[key].sha256,
+                upright_size=list(size),
+                screens=[
+                    dict(mark.model_dump(), xy_px=[p * s for p, s in zip(mark.point, size, strict=True)])
+                    for mark in obs.screens
+                ],
+            )
         if obs.measurements or obs.planes:
             if roles[key]["role"] not in ("geometry", "scale", "mood"):
                 raise ValueError(f"{key}: length observations require geometry, scale or mood studies")
@@ -212,6 +227,9 @@ def palette(root, doc, roles, guide):
                     overrides[sample.slot] = mark
                     note["samples"].append(dict(slot=sample.slot, **mark))
         notes.append(note)
+    # A framing reference may intentionally have very different lighting.
+    # Only explicit sample rectangles from such a reference transfer colour.
+    camera_studies = {note["id"] for note in notes if note.get("screens")}
     result = {}
     for slot, base in BASE.items():
         ref = srgb(base)
@@ -223,6 +241,8 @@ def palette(root, doc, roles, guide):
         else:
             pool = []
             for key, im in records.items():
+                if key in camera_studies:
+                    continue
                 if roles[key]["role"] not in (
                     ("lighting", "mood") if slot == "sky" else ("material", "mood")
                 ):
