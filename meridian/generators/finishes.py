@@ -58,7 +58,12 @@ START = FIRST + MAX_MATERIALS
     PIGMENT,
     HEMP,
     SPUN,
-) = range(START, START + 49)
+    IGUSA,
+    HERI,
+    SHIKKUI,
+    EARTH,
+    LINING,
+) = range(START, START + 54)
 
 DIFFUSE = (
     0.74,
@@ -110,6 +115,11 @@ DIFFUSE = (
     0.61,  # painted timber, exposed to spray
     0.73,  # weathered strands and whipping
     0.73,  # close view with resolved yarn and broken surface fibres
+    0.76,  # woven rush
+    0.72,  # cloth edging
+    0.81,  # interior lime finish
+    0.66,  # broken earth and straw
+    0.74,  # interior sawn boards
 )
 
 SURFACES = {

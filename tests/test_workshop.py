@@ -43,9 +43,18 @@ class Fabrication(Sandbox):
         self.assertEqual(finishes.HEMP, 207)
         self.assertEqual(finishes.SPUN, 208)
         self.assertEqual(finishes.SPUN, finishes.HEMP + 1)
-        self.assertEqual(finishes.SPUN + 1, finishes.START + len(finishes.DIFFUSE))
+        self.assertEqual(
+            (finishes.IGUSA, finishes.HERI, finishes.SHIKKUI, finishes.EARTH), (209, 210, 211, 212)
+        )
+        self.assertEqual(finishes.LINING, 213)
+        self.assertEqual(finishes.LINING + 1, finishes.START + len(finishes.DIFFUSE))
         shader = (HOME / "meridian/shaders/landscape.glsl").read_text("utf8")
+        self.assertIn(f"LINING={finishes.LINING};", shader)
         self.assertIn(f"HEMP={finishes.HEMP}, SPUN={finishes.SPUN};", shader)
+        self.assertIn(
+            f"IGUSA={finishes.IGUSA}, HERI={finishes.HERI}, SHIKKUI={finishes.SHIKKUI}, EARTH={finishes.EARTH};",
+            shader,
+        )
         for tool in ("kit.solid@1", "kit.panel@1"):
             for name, kind in finishes.SURFACES.items():
                 with self.subTest(tool=tool, surface=name):

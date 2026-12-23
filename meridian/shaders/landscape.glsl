@@ -3,6 +3,8 @@
 const int CEDAR=193, SLATE=194, LOAM=195, MOSS=196, REED=197, WASHI=198;
 const int TILE_ROOF=199, CURRENT=200, CANOPY=201, STONEWARE=202, LIME=203;
 const int LAKE=204, DISTANT=205, PIGMENT=206, HEMP=207, SPUN=208;
+const int IGUSA=209, HERI=210, SHIKKUI=211, EARTH=212;
+const int LINING=213;
 
 // Interpolate the colour of the same bundle along the swept surface.
 // Neighbours receive unrelated fibres. The longitudinal breakup rate and
@@ -23,6 +25,10 @@ void landscapeFinish(inout vec3 a,vec3 G,inout float rough,inout float metal,
                      inout vec2 bump,inout float patina,inout float cavity,inout float water){
     metal=0.;
     vec2 p2=vec2(dot(localPoint,vec3(.54,.42,-.713)),dot(localPoint,vec3(.408,.61,.741)));
+    // Preserve planar texture scale on the front of a timber frame. The
+    // old oblique projection foreshortens one axis on a vertical wall.
+    if(kind==SHIKKUI||kind==EARTH)p2=mat2(.91,.414,-.414,.91)*localPoint.xy+vec2(.197,.391)*localPoint.z;
+    if(kind==LINING)p2=mat2(.922,.388,-.388,.922)*uv;
     vec4 patchwork=texture(randomMap,.1137*p2+.02);
     vec4 m=texture(randomMap,.643*p2+patchwork.zw*.1);
     vec4 pores=texture(randomMap,p2*6.72);
@@ -107,6 +113,67 @@ void landscapeFinish(inout vec3 a,vec3 G,inout float rough,inout float metal,
         rough=.189+.149*iron.z+.23*grains;
         patina+=.21*(iron.y-.5)+.063*grooves+.226*(pores.a-.5);
         bump+=vec2(.041*(iron.w-.5),.016*grooves)+.027*(speck.xy-.5);
+    }else if(kind==IGUSA || kind==HERI){
+        // u runs the length of one mat. The stems pass across it while
+        // the threads binding them together run the other way.
+        vec4 warpStain=texture(randomMap,uv*vec2(.31,1.37)+.023);
+        vec4 faded=texture(randomMap,uv*vec2(2.46,.133)+warpStain.yx*.067);
+        float moisture=smoothstep(.57,.823,.47*m.x+.47*patchwork.y+.197*pores.z);
+        vec2 st=uv+vec2(.00049,.00086)*(warpStain.xy-.5);
+        if(kind==IGUSA){
+            vec2 phase=st/vec2(.00227,.0146);
+            vec2 bound=1.-smoothstep(vec2(.19),vec2(.57),fwidth(phase));
+            vec2 wave=6.283185*phase;
+            float pair=sin(.5*wave.x)*sin(.5*wave.y)*bound.x*bound.y;
+            float core=cos(wave.x)*bound.x;
+            float valley=cos(wave.y)*bound.y;
+            float lash=smoothstep(.69,.999,valley);
+            vec4 grass=texture(randomMap,uv*vec2(15.97,.071)+.016*warpStain.zw);
+            float bleach=.52*warpStain.z+.33*grass.z+.26*faded.z;
+            float stroke=dot(grass.rg-.5,vec2(.24,.21));
+            a*=mix(vec3(.85,.89,.764),vec3(1.091,1.02,.99),bleach);
+            a*=mix(vec3(1.),vec3(.497,.534,.319),moisture*.61);
+            patina=.19*(m.g-.5)+.28*(faded.w-.5)+stroke+.096*core-.113*lash-.071*pair;
+            bump=vec2(.207*sin(wave.x),.079*sin(wave.y))*bound+.079*(grass.wy-.5);
+            cavity*=1.-.138*lash-.058*max(-core,0.);
+            rough=.619+.141*warpStain.y+.113*moisture;
+        }else{
+            // Worn indigo binding. Filter both the small chevrons and
+            // the two crossed families of cotton threads in screen space.
+            vec2 thread=vec2(st.x+st.y,st.x-st.y)*vec2(1210.,1150.);
+            vec2 rib=vec2(st.x+.7*st.y,st.x-.7*st.y)*88.;
+            vec2 warp=sin(thread*6.283185)*(1.-smoothstep(vec2(.18),vec2(.52),fwidth(thread)));
+            vec2 twill=cos(rib*6.283185)*(1.-smoothstep(vec2(.19),vec2(.61),fwidth(rib)));
+            float fadedCotton=smoothstep(.485,.834,.53*m.r+.33*warpStain.b+.17*faded.a);
+            a=mix(a*vec3(.68,.969,1.215),vec3(.164,.138,.093),fadedCotton*.411);
+            patina=.14*twill.x*twill.y+.061*(warp.x+warp.y)+.33*(pores.a-.5)-.31*moisture;
+            rough=.817+.08*warpStain.w;
+            bump=.11*warp+.047*twill+.071*(pores.zw-.5);
+        }
+    }else if(kind==SHIKKUI || kind==EARTH){
+        vec4 bleed=texture(randomMap,uv*vec2(.431,.092)+.055*m.rg);
+        vec4 flow=texture(randomMap,uv*vec2(2.86,.295)+.033*bleed.xy);
+        vec4 sand=texture(randomMap,uv*vec2(10.98,9.78)+.002*pores.xy);
+        float drip=smoothstep(.47,.871,.25*m.z+.396*bleed.z+.34*flow.r+.108*pores.g);
+        float clump=smoothstep(.553,.813,.525*m.w+.414*pores.r+.184*sand.z);
+        if(kind==SHIKKUI){
+            // The broad contact stains come from the bay, per vertex. A
+            // finer, vertically stretched layer breaks up their boundary.
+            a*=mix(vec3(1.),vec3(.562,.491,.41),drip*.572);
+            a=mix(a,vec3(.084,.073,.051),clump*.263);
+            patina=.22*(pores.r-.5)+.19*(m.z-.5)+.303*(sand.a-.5)-.157*clump;
+            rough=.739+.135*flow.w+.083*clump;
+            bump=.117*(pores.xw-.5)+.22*(sand.gb-.5)+.069*(m.ag-.5);
+            cavity*=1.-.282*clump;
+        }else{
+            vec4 straw=texture(randomMap,uv*vec2(.816,15.46)+.039*flow.ga);
+            float chip=smoothstep(.683,.86,.625*straw.r+.462*sand.w);
+            a=mix(a,vec3(.533,.374,.193),.647*chip);
+            patina=.437*(pores.z-.5)+.51*(sand.x-.5)-.232*drip-.21*clump;
+            rough=.842+.143*bleed.w;
+            bump=.26*(pores.rb-.5)+.34*(sand.zw-.5)+.19*(straw.yw-.5);
+            cavity*=1.-.317*clump;
+        }
     }else if(kind==LIME){
         vec2 wall=vec2(localPoint.x+.791*localPoint.z,localPoint.y);
         vec4 waterline=texture(randomMap,wall*vec2(.51,.21)+.165*m.zx);
@@ -120,10 +187,28 @@ void landscapeFinish(inout vec3 a,vec3 G,inout float rough,inout float metal,
         rough=.762+.196*bloom.y;
         bump+=.17*(pores.rg-.5)+.14*(m.xy-.5);
         cavity*=1.-.25*edge;
-    }else if(kind==CEDAR){
+    }else if(kind==CEDAR || kind==LINING){
         // Fibres follow each board's long axis, even across a sloping eave.
         vec4 warp=texture(randomMap,uv*vec2(.36,.163)+.12);
         vec2 timber=uv+vec2(.011*(warp.z-.5)+.018*(m.x-.5),0.);
+        float heart=0.,ring=0.;
+        if(kind==LINING){
+            // Distort the grain around occasional branch sockets. Fall off
+            // inside each tile so that the cut faces have no tiled edges.
+            vec2 spacing=vec2(.121,.341);
+            vec2 key=floor(uv/spacing);
+            vec2 center=vec2(.5)+vec2(.218,.422)*(vec2(hash2(key+7.),hash2(key+59.))-.5);
+            vec2 dp=(fract(uv/spacing)-center)*spacing;
+            float radius=.007+.012*hash2(key+13.);
+            float scale=step(.73,hash2(key));
+            float r=length(dp*vec2(1.,.592))/radius;
+            float cell=scale*(1.-smoothstep(1.05,2.38,r));
+            timber.x+=.016*cell*dp.x*inversesqrt(dp.x*dp.x+.000017);
+            float line=r*3.1+.169*m.b;
+            float read=1.-smoothstep(.261,.714,fwidth(line));
+            heart=cell*(1.-smoothstep(.43,1.3,r));
+            ring=cos(6.283185*line)*cell*read;
+        }
         vec4 bands=texture(randomMap,timber*vec2(3.21,.059)+.713);
         vec4 fibres=texture(randomMap,timber*vec2(14.03,.39)+.03);
         float grain=smoothstep(.45,.751,.52*bands.r+.54*fibres.y);
@@ -134,6 +219,12 @@ void landscapeFinish(inout vec3 a,vec3 G,inout float rough,inout float metal,
         bump=vec2(.141*(bands.y-.5)+.143*(fibres.z-.5),.05*(pores.a-.5));
         cavity*=1.-.51*checks;
         rough=.49+.24*bands.w;
+        if(kind==LINING){
+            a*=vec3(1.,.976,.921)*(1.-.514*heart+.123*ring);
+            rough=clamp(rough+.153*heart,.39,.87);
+            bump+=.034*ring;
+            cavity*=1.-.23*heart;
+        }
     }else if(kind==HEMP){
         // u wraps one ply. v measures arclength along its helical centreline.
         // Integer turns and local dirt carry across the seam. Fade both

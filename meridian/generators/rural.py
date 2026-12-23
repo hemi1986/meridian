@@ -11,7 +11,7 @@ from pydantic import Field, model_validator
 from ..geo import *
 from ..spec import Color, Pose, Record
 from .atelier import Level, scar
-from .finishes import BRASS, CANOPY, CEDAR, LIME, REED, SLATE, STEELWORK, TILE_ROOF, WASHI, ZINC
+from .finishes import BRASS, CANOPY, CEDAR, LIME, LINING, REED, SLATE, STEELWORK, TILE_ROOF, WASHI, ZINC
 from .landscape import Ground, rock, surface_height
 
 BAY = 1.82
@@ -33,11 +33,14 @@ class House(Record):
     finish: Literal["tile", "boards"] = "tile"
     detailed: bool = True
     dressed: bool = True
+    washitsu: bool = Field(False, exclude_if=lambda value: not value)
     shutters: Literal["paper", "patched", "closed"] = "paper"
     footings: list[Annotated[float, Field(ge=0, le=18)]] = Field(default_factory=list, max_length=25)
 
     @model_validator(mode="after")
     def check_footings(self):
+        if self.washitsu and not self.detailed:
+            raise ValueError("washitsu requires detailed=true")
         if self.footings and len(self.footings) != 3 * (self.bays + 1) + 1:
             raise ValueError("supply three footing drops per post line and one for the door stone")
         return self
@@ -131,15 +134,16 @@ def house_marks(p):
     }
 
 
-def board(p, size, c, axis=1):
+def board(p, size, c, axis=1, *, lining=False):
     """Align the longitudinal fibre in the +v direction on every long face.
 
     Long spars, posts and veranda boards need lighting probes clear of
     their joints. An octagonal profile removes the razor-sharp arrises.
     """
     s = np.asarray(size)
-    if s[axis] < 1.16 or min(s) < 0.053 or s[axis] < 3 * max(np.delete(s, axis)):
-        box(p, size, CEDAR, c, axis=axis, step=100)
+    material = LINING if lining else CEDAR
+    if s[axis] < 1.16 or min(s) < (0.036 if lining else 0.053) or s[axis] < 3 * max(np.delete(s, axis)):
+        box(p, size, material, c, axis=axis, step=100)
         return
     a, b = (axis + 1) % 3, (axis + 2) % 3
     x, y, r = 0.5 * s[a], 0.5 * s[b], min(0.0042, min(s) * 0.065)
@@ -166,7 +170,7 @@ def board(p, size, c, axis=1):
     slope = unit(dirs @ E[[a, b]])
     m = np.arange(8)
     normals = unit(0.84 * slope[:, None] + 0.16 * slope[np.stack([(m - 1) % 8, (m + 1) % 8], axis=1)])
-    n = min(15, 2 + ceil(length / 0.588))
+    n = min(31, 2 + ceil(length / 0.081)) if lining else min(15, 2 + ceil(length / 0.588))
     z = np.linspace(-length / 2, length / 2, n)
     # Keep one shared grain origin per board, exactly like the uncut stock.
     origin = np.array([rr(0, 1), rr(0, 1)])
@@ -174,11 +178,11 @@ def board(p, size, c, axis=1):
     uv = np.stack(np.meshgrid(u, z + length / 2), axis=-1) + origin
     verts = np.array(p) + ring[None] + tangent * z[:, None, None]
     faces = np.array([[0, 1, 17], [0, 17, 16]])[None] + 2 * np.arange(8 * (n - 1))[:, None, None]
-    emit(verts, faces, np.broadcast_to(normals.reshape(16, 3), verts.shape), CEDAR, c, uv)
+    emit(verts, faces, np.broadcast_to(normals.reshape(16, 3), verts.shape), material, c, uv)
     for sign in (-1, 1):
         cap = p + w + sign * tangent * (length / 2)
         f = np.column_stack([np.zeros(6), np.arange(1, 7), np.arange(2, 8)])
-        emit(cap, f[:, ::sign], tangent * sign, CEDAR, tint(c, 0.798), curve + origin)
+        emit(cap, f[:, ::sign], tangent * sign, material, tint(c, 0.798), curve + origin)
 
 
 def mulberry(p, dx, h, c, hem=None):
@@ -537,20 +541,29 @@ def scroll(wood, paper, wear):
         )
 
 
-def wall_age(mid, wear, plaster, wood):
+def wall_age(mid, wear, plaster, wood, coat=None):
     """Flaking lime at timber junctions, a missing patch exposing narrow battens."""
     for side in (-1, 1):
         for j in range(round(56 * wear)):
             edge = rr(0.0, 1.0) ** 2
             p = mid + X * side * (0.786 - 0.389 * edge) + Y * rr(0.791, 2.139) + Z * 0.0238
-            scar(p, X * rr(0.004, 0.045), Y * rr(0.009, 0.128), LIME, tint(plaster, rr(0.38, 0.855)))
+            a, b = X * rr(0.004, 0.045), Y * rr(0.009, 0.128)
+            c = tint(plaster, rr(0.38, 0.855))
+            if coat is None:
+                scar(p, a, b, LIME, c)
+            else:
+                coat.stain(p, a, b, c)
         y = rr(1.34, 2.14)
         x = side * 0.838
         for j in range(round(16 * wear)):
             a = mid + V(x, y, 0.0244)
             x -= side * rr(0.002, 0.048)
             y -= rr(0.002, 0.047)
-            rod(a, mid + V(x, y, 0.0244), 0.0025, CEDAR, tint(wood, 0.55), 4)
+            b = mid + V(x, y, 0.0244)
+            if coat is None:
+                rod(a, b, 0.0025, CEDAR, tint(wood, 0.55), 4)
+            else:
+                coat.split(a, b)
     if wear > 0.46 and rr(0, 1) < wear * 0.73:
         center = mid + V(pick((-1, 1)) * 0.619, rr(1.07, 1.87), 0.024)
         radius = rr(0.119, 0.25) * wear
@@ -559,10 +572,17 @@ def wall_age(mid, wear, plaster, wood):
             for a in np.linspace(0, tau, 22)[:-1]
         ]
         with tr(center):
-            poly(rim, 0.001, 0.0005, LIME, "4c3f31")
+            if coat is None:
+                poly(rim, 0.001, 0.0005, LIME, "4c3f31")
+            else:
+                coat.broken(center, rim)
             for y in np.arange(-radius * 0.75, radius * 0.76, 0.043):
                 length = 2 * sqrt(max(0.001, (radius * 0.906) ** 2 - y * y))
-                board((0, y, 0.003), (length, 0.022, 0.0031), colorvar(wood), 0)
+                c = colorvar(wood)
+                if coat is None:
+                    board((0, y, 0.003), (length, 0.022, 0.0031), c, 0)
+                else:
+                    coat.batten(c)
 
 
 def room_details(w, d, wood, paper, plaster, wear):
@@ -624,6 +644,7 @@ def house(
     dressed,
     shutters,
     footings=(),
+    washitsu=False,
 ):
     w, d = bays * BAY / 2, depth * BAY
     eave = 2.37
@@ -686,24 +707,29 @@ def house(
                         board((0, 1.188, 0), (0.17, 2.366, 0.072), colorvar(wood, 0.149))
     # Room and porch deck. The woven surface is flush for supported props.
     box((0, -0.11, -d / 2), (2 * w, 0.13, d), CEDAR, tint(wood, 0.43))
-    for i in range(bays):
-        for j in range(depth * 2):
-            x, z = (i - (bays - 1) / 2) * BAY, (-0.5 - j) * BAY / 2
-            box(
-                (x, -0.023, z),
-                (BAY - 0.002, 0.046, BAY / 2 - 0.002),
-                REED,
-                colorvar("b3a072", 0.109),
-                step=0.186 if detailed else 10,
-                axis=0,
-            )
-            for s in (-1, 1):
+    if washitsu:
+        from . import washitsu as room
+
+        room.floor(bays, depth, BAY)
+    else:
+        for i in range(bays):
+            for j in range(depth * 2):
+                x, z = (i - (bays - 1) / 2) * BAY, (-0.5 - j) * BAY / 2
                 box(
-                    (x, 0.00026, z + s * (BAY / 4 - 0.016)),
-                    (BAY - 0.002, 0.00049, 0.030),
+                    (x, -0.023, z),
+                    (BAY - 0.002, 0.046, BAY / 2 - 0.002),
                     REED,
-                    colorvar("43463d"),
+                    colorvar("b3a072", 0.109),
+                    step=0.186 if detailed else 10,
+                    axis=0,
                 )
+                for s in (-1, 1):
+                    box(
+                        (x, 0.00026, z + s * (BAY / 4 - 0.016)),
+                        (BAY - 0.002, 0.00049, 0.030),
+                        REED,
+                        colorvar("43463d"),
+                    )
     for i in range(bays * 2):
         x = (i - bays + 0.5) * BAY / 2
         board((x, -0.14, 0.643), (0.094, 0.16, 1.351), wood, 2)
@@ -744,17 +770,32 @@ def house(
         board((0, 2.329, z), (2 * w + 0.29, 0.212, 0.188), wood, 0)
     for i in range(bays):
         x = (i - (bays - 1) / 2) * BAY
-        box(
-            (x, 1.164, -d - 0.023),
-            (BAY - 0.082, 2.339, 0.092),
-            LIME,
-            colorvar(plaster),
-            step=0.119 if detailed else 10,
-        )
-        if detailed:
-            wall_age(V(x, 0, -d), wear, plaster, wood)
+        if washitsu:
+            mid = V(x, 0, -d)
+            colour = colorvar(plaster)
+            backing = (room.BACK - 0.069) * 0.5
+            box((x, 1.164, -d + backing), (BAY - 0.082, 2.339, room.BACK + 0.069), LIME, colour, step=0.119)
+            coat = room.Wall(mid, colour, wear)
+            wall_age(mid, wear, plaster, wood, coat)
+            coat.draw()
+        else:
+            box(
+                (x, 1.164, -d - 0.023),
+                (BAY - 0.082, 2.339, 0.092),
+                LIME,
+                colorvar(plaster),
+                step=0.119 if detailed else 10,
+            )
+            if detailed:
+                wall_age(V(x, 0, -d), wear, plaster, wood)
         for j in range(4):
-            board((x, 0.091 + j * 0.197, -d + 0.038), (BAY - 0.119, 0.19, 0.04), colorvar(wood), 0)
+            board(
+                (x, 0.091 + j * 0.197, -d + 0.038),
+                (BAY - 0.119, 0.19, 0.04),
+                colorvar(wood),
+                0,
+                lining=washitsu,
+            )
         if detailed:
             for j in range(11):
                 board((x + (j - 5) * 0.161, 1.138, -d - 0.104), (0.158, 2.368, 0.043), colorvar(wood))

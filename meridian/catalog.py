@@ -951,6 +951,8 @@ def builder_sources(draw):
     if source in ("generators/rural.py", "generators/landscape.py"):
         files.extend(("generators/finishes.py", "generators/grove.py"))
     if source == "generators/rural.py":
+        if draw is rural.house:
+            files.append("generators/washitsu.py")
         files.extend(("generators/landscape.py", "generators/atelier.py"))
     if source == "generators/waterside.py":
         files.append("generators/cordage.py")

@@ -506,6 +506,10 @@ void main(){
     a=clamp(a*(1.+patina),vec3(.001),vec3(.98));
     rough=kind<32?clamp(rough+(dust.x-.5)*.128+.076*(micro-.5),.084,.928):clamp(rough,.084,1.);
     N=normalize(N+microN.x*T+microN.y*B);
+    if(kind==IGUSA){
+        T=normalize(B-N*dot(N,B));
+        optics.y=.23;
+    }
     if(kind==HEMP||kind==SPUN){
         // Yarn tangent, one cross-section in five pitches.
         vec3 yarn=B+.2697*T;

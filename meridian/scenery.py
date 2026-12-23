@@ -447,6 +447,7 @@ class Arrangement:
         if source == "house":
             # Room dimensions and front door apply only to the lead building.
             params.update(defaults)
+            params.pop("washitsu", None)
         validated = q.schema.model_validate(params)
         self.specs[key] = validated
         self.items[key] = dict(id=key, asset=stock.asset, params=params, refs=sorted(refs))
@@ -526,7 +527,9 @@ class Arrangement:
         else:
             valley["course"] = None
         if "house" in self.reason:
-            main = self.put("house")
+            selected = self.guide.objects.get("house", Request()).params
+            finish = self.analysis.get("washitsu") and selected.get("detailed", True)
+            main = self.put("house", defaults={"washitsu": True} if finish else None)
             if not isinstance(main, rural.House):
                 raise ValueError("the primary house must retain the rural.house geometry and sockets")
             x, y, z = self.audit["house"]["pos"]

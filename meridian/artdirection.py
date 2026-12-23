@@ -101,7 +101,7 @@ STOCK = {
         "kissen* sitzkissen* bodenkissen* cushion* zabuton*", "rural.cushion@1", ("color:frame",)
     ),
     "house": Stock(
-        "haus haeuser* holzhaus* holzhaeus* bauernhaus* veranda* terrasse* schiebetuer* schiebewand* tatami* tuer* schwelle* dach daecher* ziegelda* minka house* porch doorway door* shoji* cottage* dwelling* roof*",
+        "haus haeuser* holzhaus* holzhaeus* bauernhaus* veranda* terrasse* schiebetuer* schiebewand* tatami* washitsu* komai igusa tuer* schwelle* dach daecher* ziegelda* minka house* porch doorway door* shoji* cottage* dwelling* roof*",
         "rural.house@1",
         ("wood", "plaster", "roof", "paper", "moss"),
         "site",
@@ -702,6 +702,13 @@ def close_view(text):
     )
 
 
+def japanese_room(text):
+    """Only positive, room-specific cues should change the timber interior."""
+    return any(
+        matches(word, "tatami* washitsu* komai igusa") for _, word, negated in clauses(text) if not negated
+    )
+
+
 def mooring(text):
     """Use a local rope cue. Wind speeds, wood knots and negated cues do not request a hitch."""
     rope = "tau seil seile seils hanfseil* handlauf* seilknoten* cord rope ropes handline hemp hawser"
@@ -755,9 +762,13 @@ def describe(doc, text, guide):
                 raise ValueError(f"{m.object}: measured but suppressed by the storyboard")
     rows, review = [], []
     yarn = []
+    interior = []
+    room = setting == "valley" and "house" in cues and "house" not in suppress
     for i, b in enumerate(doc.shots, 1):
         key = f"shot-{i:03}"
         signals, omitted, _ = mentions(b.text, lookup)
+        if room and japanese_room(b.text):
+            interior.append(key)
         if setting == "shore":
             shore_words(signals, {})
             shore_words(omitted, {})
@@ -782,6 +793,11 @@ def describe(doc, text, guide):
         setting=setting,
         **({"pier_hitch": True} if setting == "shore" and "pier" in found and mooring(story) else {}),
         **({"fibre_detail_shots": yarn} if yarn else {}),
+        **(
+            {"washitsu": dict(shots=interior, brief=japanese_room(prose))}
+            if room and (interior or japanese_room(prose))
+            else {}
+        ),
         condition=condition(story, guide),
         words=found,
         negatives=negative,

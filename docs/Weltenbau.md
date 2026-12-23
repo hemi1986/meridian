@@ -50,6 +50,29 @@ Die Koordinaten beziehen sich auf das aufrecht angezeigte Bild. Links oben ist `
 
 Für eine Messung markierst du eine Strecke bekannter Länge (`baseline`, `baseline_m`) und eine zweite Strecke (`span`) möglichst in derselben Bildebene. Beschreibe in `assumption`, wie du den Maßstab bestimmt hast. Starke Perspektive verfälscht das Verhältnis. Für eine genauere Rekonstruktion gibt es [camera-fit](Kameraprobe.md) und [blockout](Rohbau.md).
 
+## Die Kamera im Haus
+
+Enthält ein Auftrag im Bergtal die Wörter `Tatami`, `Washitsu`, `Komai` oder `Igusa`, verfeinert `design` den Innenraum des Haupthauses. `design.json` führt unter `analysis.washitsu` die auslösenden Einstellungen auf. `brief` zeigt, ob die Beschreibung vor der Tabelle bereits einen Hinweis enthält. Bei verneinten Begriffen bleibt diese Automatik aus. Das Motiv bleibt für sämtliche Einstellungen erhalten, auch beim Blick durch die Tür. Die entfernten Häuser behalten ihre einfache Bauweise.
+
+Im folgenden Ausschnitt legt die Regie die Entscheidung selbst fest. Die übrigen Teile der Regiedatei bleiben unverändert.
+
+```yaml
+objects:
+  house:
+    params:
+      washitsu: true
+      wear: 0.81
+```
+
+`washitsu: false` erhält die frühere Fassung. `detailed: false` nimmt das Haus aus der automatischen Auswahl. Der ausdrückliche Auftrag `washitsu: true` setzt `detailed: true` voraus. Ein vorhandenes `rural.house@1` mit unveränderten Parametern behält seine Bauweise.
+
+- Das Studio unterteilt ein Feld von 1,82 m in zwei Einheiten zu je 91 cm. Es belegt jede Einheit genau einmal und vermeidet Kreuzfugen. In einem Haus mit sieben Feldern Breite und fünf Feldern Tiefe sind zwei quadratische Matten nötig. Das sind Maße dieses Rezepts.
+- Der Stoff an den beiden langen Kanten schließt bündig mit dem gewebten Belag ab. Die Matten liegen 2 mm auseinander. Die Oberkante des Bodens liegt wie bisher bei `y = 0` im Haus. Für einen schmalen Fuß direkt an einer Fuge lohnt sich eine Sichtprüfung in der Nahaufnahme.
+- Balken und Ausstattung behalten ihre Lage. Die Bretter unterhalb des Putzes erhalten abgerundete Kanten und vereinzelte Astlöcher. An den Schnittstellen zwischen Putz und Holz verdichten sich die Verfärbungen. Bei starker Abnutzung können Kanten ausbrechen. Dahinter liegen eine Schicht Lehm mit freiliegenden Strohenden und ein schräg verschnürtes Geflecht aus zwei Lagen gespaltener Bambusstreifen. Kleine Stücke des Belags bleiben am Wandfuß außerhalb der Stellfläche liegen. Die Schäden entstehen beim Aufbau. Während der Aufnahme fallen keine weiteren Stücke herunter.
+- `inspect --pixel` kann zwischen `woven_rush`, `mat_binding`, `lime_finish`, `earth_plaster` und `wood_lining` unterscheiden. Eine flache Kamerafahrt über den Boden und ein seitlicher Blick in eine Bruchkante machen Abstände und Schichtstärke sichtbar.
+
+Als Bauvorbilder dienen die [Beschreibung des Tatamihandwerks bei Cultural Heritage Online](https://online.bunka.go.jp/index.php/heritages/detail/171215) und die [Dokumentation des japanischen Building Research Institute zu Bambus und Lehm](https://www.kenken.go.jp/japanese/information/information/event/shaeic/pps/ab17#page=4). Die Details sind modellierte Näherungen.
+
 ## Gelände und Auflager
 
 Für `valley` setzt das Studio die Häuser auf Terrassen. Automatisch ergänzte Häuser können seitlich ausweichen, wenn eine andere Terrasse ihren Platz benötigt. Das erste Haus und von dir angegebene Standorte bleiben stehen. Bei eigenen `ground.params.pads` bestimmst du die Terrassen selbst. Kontrolliere die Ränder besonders bei schräg stehenden Gebäuden. Zu kleine Grundstücke und ein durch den Fußboden ragender Hang können den Entwurf sperren.

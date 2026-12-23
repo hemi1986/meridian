@@ -47,6 +47,10 @@ Eine [3D-Probe](../../../docs/Setbesuch.md) lässt dich den Gegenblick frei unte
 
 Gib an die Kamera die Objekt-IDs, Zielanker, ungefähren Motivradien, freie Richtungen und Aktionsfenster weiter.
 
+## Tatami und Lehmwände
+
+Bei einer Fahrt in ein verlassenes Bergdorf prüfe, ob die Vorlage im Haus Tatami, Einfassungen aus Stoff oder ein freiliegendes Bambusgeflecht zeigt. Liefere dem Studio eine Ansicht vom Eingang und nach Möglichkeit eine schräge Aufnahme der Schadstelle. Dokumentiere angenommene Maße getrennt von beobachteten Verhältnissen. In `valley` setzt `design` für passende Raumbegriffe `house.params.washitsu`. [Die Kamera im Haus](../../../docs/Weltenbau.md#die-kamera-im-haus) beschreibt die Einstellung. Prüfe Bodenfugen, Möbelkontakt und Verdeckungen über die ganze Fahrt. Behalte dafür die ursprüngliche Kamera auch im Hochformat bei.
+
 ## Seeufer
 
 Für ein offenes Gewässer mit Steg und Wald verwende `setting: shore`. Lies [See und Ufer](../../../docs/See.md). Liefere `lake` und `ridge` mit demselben Ursprung, `pier` und `gate` auf der Ruhehöhe. Die Länge des Anlegers verläuft vom seeseitigen Ende in lokaler +Z-Richtung. Stelle Gegenstände mit `on: pier` auf die Bohlen. Prüfe mindestens eine Totale und einen Blick knapp über der Wasserlinie. Bei einem stehenden Gewässer gehört der Wellengang zu `objects.lake.params.chop`. Verwende für einen abwärts fließenden Bach das Bergtal.

@@ -47,6 +47,11 @@ PROTECTED = {
     ft.PIGMENT: "painted_timber",
     ft.HEMP: "hemp",
     ft.SPUN: "spun_hemp",
+    ft.IGUSA: "woven_rush",
+    ft.HERI: "mat_binding",
+    ft.SHIKKUI: "lime_finish",
+    ft.EARTH: "earth_plaster",
+    ft.LINING: "wood_lining",
 }
 SLOTS = {number: name for name, number in ft.slots(range(ft.START + len(ft.DIFFUSE))).items()}
 
