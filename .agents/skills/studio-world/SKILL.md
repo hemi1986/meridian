@@ -49,7 +49,7 @@ Gib an die Kamera die Objekt-IDs, Zielanker, ungefähren Motivradien, freie Rich
 
 ## Tatami und Lehmwände
 
-Bei einer Fahrt in ein verlassenes Bergdorf prüfe, ob die Vorlage im Haus Tatami, Einfassungen aus Stoff oder ein freiliegendes Bambusgeflecht zeigt. Liefere dem Studio eine Ansicht vom Eingang und nach Möglichkeit eine schräge Aufnahme der Schadstelle. Dokumentiere angenommene Maße getrennt von beobachteten Verhältnissen. In `valley` setzt `design` für passende Raumbegriffe `house.params.washitsu`. [Die Kamera im Haus](../../../docs/Weltenbau.md#die-kamera-im-haus) beschreibt die Einstellung. Prüfe Bodenfugen, Möbelkontakt und Verdeckungen über die ganze Fahrt. Behalte dafür die ursprüngliche Kamera auch im Hochformat bei.
+Bei einer Fahrt in ein verlassenes Bergdorf prüfe, ob die Vorlage im Haus Tatami, Einfassungen aus Stoff oder ein freiliegendes Bambusgeflecht zeigt. Liefere dem Studio eine Ansicht vom Eingang und nach Möglichkeit eine schräge Aufnahme der Schadstelle. Dokumentiere angenommene Maße getrennt von beobachteten Verhältnissen. In `valley` setzt `design` für passende Raumbegriffe `house.params.washitsu`. [Die Kamera im Haus](../../../docs/Weltenbau.md#die-kamera-im-haus) beschreibt die Einstellung. Prüfe Bodenfugen, Möbelkontakt und Verdeckungen über die ganze Fahrt. Behalte dafür die ursprüngliche Kamera auch im Hochformat bei. Prüfe bei Möbeln auf Matten die `joints` in `stage.json`. Eine Auflage über einer Fuge erfordert beidseitige Unterstützung. Kontrolliere schmale Füße im Detail.
 
 ## Seeufer
 

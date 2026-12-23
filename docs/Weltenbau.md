@@ -48,7 +48,7 @@ observations:
 
 Die Koordinaten beziehen sich auf das aufrecht angezeigte Bild. Links oben ist `(0, 0)`, rechts unten `(1, 1)`. Ein Rechteck enthält die linke, obere, rechte und untere Kante. Meide Glanzlichter und tiefe Schatten. Prüfe die markierte Fläche in `Design.html`.
 
-Für eine Messung markierst du eine Strecke bekannter Länge (`baseline`, `baseline_m`) und eine zweite Strecke (`span`) möglichst in derselben Bildebene. Beschreibe in `assumption`, wie du den Maßstab bestimmt hast. Starke Perspektive verfälscht das Verhältnis. Für eine genauere Rekonstruktion gibt es [camera-fit](Kameraprobe.md) und [blockout](Rohbau.md).
+Für eine Messung markierst du eine Strecke bekannter Länge (`baseline`, `baseline_m`) und eine zweite Strecke (`span`) möglichst in derselben Bildebene. Beschreibe in `assumption`, wie du den Maßstab bestimmt hast. Bei schrägem Blick auf eine Ebene nutze die [Vierpunktmessung mit Gegenprobe](Bildmasse.md). `measure` prüft die Beobachtung vor dem Setbau. Für eine genauere Rekonstruktion gibt es [camera-fit](Kameraprobe.md) und [blockout](Rohbau.md).
 
 ## Die Kamera im Haus
 
@@ -68,6 +68,7 @@ objects:
 
 - Das Studio unterteilt ein Feld von 1,82 m in zwei Einheiten zu je 91 cm. Es belegt jede Einheit genau einmal und vermeidet Kreuzfugen. In einem Haus mit sieben Feldern Breite und fünf Feldern Tiefe sind zwei quadratische Matten nötig. Das sind Maße dieses Rezepts.
 - Der Stoff an den beiden langen Kanten schließt bündig mit dem gewebten Belag ab. Die Matten liegen 2 mm auseinander. Die Oberkante des Bodens liegt wie bisher bei `y = 0` im Haus. Für einen schmalen Fuß direkt an einer Fuge lohnt sich eine Sichtprüfung in der Nahaufnahme.
+- Für die Stellfläche der Tatami setzt `design` die zulässige Fuge `joint_width_m` auf 0,0075 m. Ein Prüfpunkt in einer Fuge braucht auf beiden Seiten nachgewiesene Dreiecke unter dem Objekt. Die Suche verläuft längs, quer und auf beiden Diagonalen. Die Kanten der ebenen Auflage liegen wegen der Rundungen bis zu 5,2 mm auseinander, diagonal an einer T-Fuge bis zu 7,36 mm. `stage.json` hält solche Überbrückungen als `joints` am platzierten Objekt fest. Andere Stellflächen prüfen standardmäßig ohne Fugentoleranz. Der zulässige Höchstwert ist 8 mm. Die fünf Prüfpunkte beurteilen die Grundfläche. Prüfe für einzelne schmale Füße den Kontakt gesondert.
 - Balken und Ausstattung behalten ihre Lage. Die Bretter unterhalb des Putzes erhalten abgerundete Kanten und vereinzelte Astlöcher. An den Schnittstellen zwischen Putz und Holz verdichten sich die Verfärbungen. Bei starker Abnutzung können Kanten ausbrechen. Dahinter liegen eine Schicht Lehm mit freiliegenden Strohenden und ein schräg verschnürtes Geflecht aus zwei Lagen gespaltener Bambusstreifen. Kleine Stücke des Belags bleiben am Wandfuß außerhalb der Stellfläche liegen. Die Schäden entstehen beim Aufbau. Während der Aufnahme fallen keine weiteren Stücke herunter.
 - `inspect --pixel` kann zwischen `woven_rush`, `mat_binding`, `lime_finish`, `earth_plaster` und `wood_lining` unterscheiden. Eine flache Kamerafahrt über den Boden und ein seitlicher Blick in eine Bruchkante machen Abstände und Schichtstärke sichtbar.
 

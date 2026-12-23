@@ -50,12 +50,59 @@ class Support:
             )
         self.base = a[ok]
         self.inv = np.linalg.inv(np.stack([u[ok], v[ok]], axis=2))
+        self.joint_width_m = surface.joint_width_m
+        if self.joint_width_m:
+            self.top_min = top[ok].min(axis=1)
+            self.top_max = top[ok].max(axis=1)
         # Conservative envelopes deliberately leave room around fittings.
         obstruct = relevant & (hi[:, 1] > TOLERANCE) & (lo[:, 1] < surface.height)
         self.low = lo[obstruct]
         self.high = hi[obstruct]
 
-    def accepts(self, item, x, z, height):
+    def joint(self, point, margin):
+        """Intersect four lines through a missing probe with the support triangles.
+
+        Both edges of a permitted joint must be under the actual footprint.
+        Taking the nearest interval on each side prevents a one-sided shelf
+        edge or a missing board from ever becoming a supporting plane.
+        """
+        radius = min(self.joint_width_m, float(margin))
+        if radius <= 0:
+            return None
+        near = ((self.top_min <= point + radius) & (self.top_max >= point - radius)).all(axis=1)
+        if not near.any():
+            return None
+        inv = self.inv[near]
+        q = np.einsum("fij,fj->fi", inv, point - self.base[near])
+        weights = np.column_stack((q, 1 - q.sum(axis=1)))
+        best = None
+        for direction in (
+            (1.0, 0.0),
+            (0.0, 1.0),
+            (0.7071067811865476, 0.7071067811865476),
+            (0.7071067811865476, -0.7071067811865476),
+        ):
+            # On the line p+t*d, each barycentric weight is affine in t.
+            grad = inv @ direction
+            g = np.column_stack((grad, -grad.sum(axis=1)))
+            zero = abs(g) < 1e-12
+            intercept = np.divide(-weights, g, where=~zero, out=np.zeros_like(g))
+            enter = np.where(g > 1e-12, intercept, -np.inf).max(axis=1)
+            leave = np.where(g < -1e-12, intercept, np.inf).min(axis=1)
+            valid = (enter < leave) & ~(zero & (weights < -1e-10)).any(axis=1)
+            left = -leave[valid & (leave <= 0)].max(initial=-np.inf)
+            right = enter[valid & (enter >= 0)].min(initial=np.inf)
+            span = float(left + right)
+            if span <= radius + EPS and (best is None or span < best["width_m"]):
+                best = dict(
+                    probe_m=point.tolist(),
+                    direction=direction,
+                    width_m=span,
+                    sides_m=[float(left), float(right)],
+                )
+        return best
+
+    def accepts(self, item, x, z, height, evidence=None):
         x0, z0, x1, z1 = item.box(x, z)
         if (
             (self.low[:, 0] < x1 - EPS)
@@ -69,8 +116,13 @@ class Support:
         probes = np.array([[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]]) * inset + [x, z]
         q = np.einsum("fij,pfj->pfi", self.inv, probes[:, None, :] - self.base)
         on = (q[:, :, 0] >= -EPS) & (q[:, :, 1] >= -EPS) & (q.sum(axis=2) <= 1 + EPS)
-        if not on.any(axis=1).all():
-            return "unsupported footprint"
+        for point in probes[~on.any(axis=1)]:
+            distance = min(point[0] - x0, x1 - point[0], point[1] - z0, z1 - point[1])
+            seam = self.joint(point, distance)
+            if seam is None:
+                return "unsupported footprint"
+            if evidence is not None:
+                evidence.append(seam)
         return None
 
 
@@ -145,6 +197,12 @@ def dress(venue, project, objects, groups, carried, *, locked=None):
                 yaw=g.instruction.yaw,
                 center_m=[x, z],
             )
+            if shelf.joint_width_m:
+                evidence = []
+                if failure := support.accepts(item, x, z, sizes[item.name], evidence):
+                    raise ValueError(f"{name}/{item.name}: {failure}")
+                if evidence:
+                    rows[g.name]["joints"] = evidence
         report[name] = dict(
             on=shelf.on, origin_m=support.origin.tolist(), items=rows, pixel_to_surface=survey
         )

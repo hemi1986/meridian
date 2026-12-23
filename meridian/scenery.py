@@ -343,6 +343,25 @@ class Arrangement:
                 if m["object"] not in self.reason:
                     raise ValueError(f"{m['object']}: measured object outside setting or suppressed")
                 self.dimensions.setdefault(m["object"], {})[m["field"]] = m["value_m"]
+                if "plane" in m:
+                    shape = record["planes"][m["plane"]]
+                    concerns = []
+                    if shape["basis"] == "assumed":
+                        concerns.append("Bezugsmaß angenommen")
+                    if not shape["checks"]:
+                        concerns.append("kein unabhängiges Kontrollmaß")
+                    if m["extrapolated"]:
+                        concerns.append("Strecke außerhalb des Rechtecks")
+                    if concerns:
+                        analysis["review"].append(
+                            dict(
+                                issue="measurement",
+                                subject=m["object"] + "." + m["field"],
+                                source=record["id"],
+                                plane=m["plane"],
+                                text=", ".join(concerns),
+                            )
+                        )
         self.items, self.audit, self.fixed, self.placements = {}, {}, [], []
         self.shelves = {}
         self.specs = {}
@@ -543,6 +562,10 @@ class Arrangement:
             self.shelves["room"] = dict(
                 on="house:room", size=(2 * w - 0.54, d - 0.54), height=2.12, gap=0.11, items=[]
             )
+            if main.washitsu:
+                # A 2 mm gap plus two 1.6 mm bevels, including diagonal
+                # crossings of the tee between three mats.
+                self.shelves["room"]["joint_width_m"] = 0.0075
             # Keep the entire walk from the porch to the front of the table free.
             self.shelves["room"]["keep_clear"] = [(-0.61, 0.25, 0.61, d / 2 - 0.31)]
             count = self.observed_count("house", (1, 2, 4, 6)[n])

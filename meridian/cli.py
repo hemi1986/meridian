@@ -146,6 +146,16 @@ def parser():
     c.add_argument(
         "--guide", type=Path, help="Inspect every declared local prop on CPU, without copying files"
     )
+    c = cmd("measure", "Check annotated lengths in one local study on the CPU, before building a set.")
+    c.add_argument("image", type=Path, help="Local photograph used in design")
+    c.add_argument(
+        "--guide", type=Path, required=True, help="Regie.yaml or JSON with observations, see schema design"
+    )
+    c.add_argument("--source", help="Observation source ID when it differs from the original filename")
+    c.add_argument(
+        "--credits", type=Path, help="Attach attribution and source URL from the design credits file"
+    )
+    c.add_argument("--out", type=Path, help="New offline HTML report with a copy of the upright study")
     c = cmd(
         "blockout",
         "Measure a first 3D set from the edges and one vertical scale in a registered photograph.",
@@ -712,6 +722,10 @@ def execute(a):
         from .compare import compare
 
         return compare(a.spec, a.out, measure=a.measure)
+    if k == "measure":
+        from .metrology import measure_study
+
+        return measure_study(a.image, a.guide, a.source, a.out, a.credits)
     if k == "blockout":
         from .blockout import blockout
 

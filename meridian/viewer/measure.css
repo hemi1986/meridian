@@ -1,0 +1,59 @@
+:root{color-scheme:dark;--bg:#111417;--tone:#f2eee7;--faint:#a5afb5;--rule:#303a41;--cyan:#83d9cd;--orange:#ffb06e;--pink:#e3a8fc;--bad:#ff8f7e}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:0 clamp(16px,4.2vw,70px) 42px;max-width:1800px;background:var(--bg);color:var(--tone);font:15px/1.53 "Segoe UI",sans-serif}
+header,.brand,.title,.actions,.group,.legend,form>div{display:flex;align-items:center}
+header{height:74px;border-bottom:1px solid var(--rule);gap:15px;color:var(--faint)}
+.brand{gap:9px;color:var(--tone);font-weight:680;letter-spacing:.15em;font-size:14px}
+.brand svg{color:var(--cyan)}
+header strong{margin-left:auto;font-size:14px;color:var(--cyan);font-weight:560}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(315px,26vw,380px);gap:clamp(24px,3.8vw,64px);padding-top:29px}
+section,aside{min-width:0}
+.title,.actions,.legend{flex-wrap:wrap}
+.title{gap:4px 16px;justify-content:space-between}
+h1,p,h2,h3{margin:0}
+h1{font-size:clamp(21px,1.9vw,28px);font-weight:600;letter-spacing:-.025em;overflow-wrap:anywhere}
+h2{font-size:18px;font-weight:580}
+h3,label{display:block;color:var(--faint);font-weight:590;font-size:12px;letter-spacing:.108em;text-transform:uppercase}
+p{margin-top:7px;overflow-wrap:anywhere}
+#size,code,input,.stat{font:13px/1.6 Consolas,monospace;font-variant-numeric:tabular-nums}
+#size,code,.hint,#help{color:var(--faint)}
+.actions{margin:14px 0 11px;gap:8px}
+button,input,select{color:inherit;background:#1a2024;border:1px solid var(--rule);border-radius:6px;min-height:38px;font:inherit}
+button,select{cursor:pointer;padding:7px 12px;font-size:14px}
+button:not(:disabled):hover,select:hover{border-color:var(--cyan)}
+button:disabled{opacity:.42;cursor:default}
+button[aria-pressed=true]{color:var(--cyan);background:#19302e;border-color:#416661}
+button:focus-visible,select:focus-visible,#viewport:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.group button+button{margin-left:-1px}
+.group button:not(:last-child){border-top-right-radius:0;border-bottom-right-radius:0}
+.group button:not(:first-child){border-top-left-radius:0;border-bottom-left-radius:0}
+#show{margin-left:auto}
+#viewport{border-radius:5px;width:100%;height:clamp(295px,51vw,calc(100vh - 295px));overflow:auto;background:#080b0c}
+#bed{display:grid;place-items:center;min-height:100%;width:100%}
+#surface{position:relative;cursor:crosshair;touch-action:manipulation}
+canvas{display:block;width:100%;height:100%}
+#marks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#marks *{vector-effect:non-scaling-stroke;fill:none;stroke-linecap:round}
+.legend{gap:8px 18px;font-size:13px;color:var(--faint);padding:10px 0}
+.legend span:before{content:"";display:inline-block;width:19px;height:2px;vertical-align:middle;background:var(--cyan);margin-right:7px}
+.legend span+span:before{background:var(--orange)}
+.legend span:last-child:before{background:var(--pink)}
+form{border-top:1px solid var(--rule);margin-top:6px;padding:12px 0}
+form>div{justify-content:space-between}
+input{width:100%;padding:5px 10px;margin-top:8px;cursor:text;font:14px Consolas,monospace}
+select{margin-top:10px;width:100%}
+aside>div{border-bottom:1px solid var(--rule);padding:23px 0}
+aside>div:empty{display:none}
+#readout{padding-top:14px}
+.value{font-size:clamp(36px,3.5vw,58px);color:var(--orange);letter-spacing:-.04em;font-weight:540;line-height:1.13}
+.stat{font-size:16px;overflow-wrap:anywhere}
+#basis .stat{color:var(--cyan)}
+#checks .stat{color:var(--pink)}
+.alert{color:var(--bad)!important}
+details{margin-top:21px;color:var(--faint);font-size:14px}
+summary{cursor:pointer;color:var(--tone)}
+code{display:block;overflow-wrap:anywhere;margin-top:18px}
+@media(max-width:870px){main{grid-template-columns:1fr;gap:10px;padding-top:20px}#viewport{height:clamp(230px,69vw,65vh)}header{height:60px}.actions{gap:7px}}
+@media(max-width:505px){header>span{display:none}header strong{font-size:12px}button{padding:6px 9px;font-size:13px}.brand{font-size:12px}.actions{gap:7px}#show{margin-left:0}form{padding-bottom:6px}#ruler h2{font-size:16px}}
+@media(max-width:360px){button{padding:5px 6px}body{padding-left:12px;padding-right:12px}}
+#source{font-size:13px;color:var(--faint)}#source a{color:inherit;text-underline-offset:3px}

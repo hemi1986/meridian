@@ -83,6 +83,7 @@ class Surface(Floor):
     on: Anchor
     origin: Point | None = None
     gap: float = Field(0.012, ge=0, le=20)
+    joint_width_m: float = Field(0.0, ge=0, le=0.008, strict=True, exclude_if=lambda v: v == 0)
     items: list[Place] = Field(min_length=1, max_length=512)
 
 

@@ -1,0 +1,37 @@
+# Emzett85 · Japanese House - Engawa.jpg · CC BY-SA 3.0
+# https://commons.wikimedia.org/wiki/File:Japanese_House_-_Engawa.jpg
+# https://creativecommons.org/licenses/by-sa/3.0/
+# Upright 3872 × 2592 original, renamed locally. Marks and estimates by Meridian.
+version: 1
+observations:
+  - source: 02-Schwelle.jpg
+    sha256: a56be1594b08963384b57e8ff6db3d901dd7443fb8a69d082ae5a9d9fd98ee73
+    subjects: [house]
+    planes:
+      paper-right:
+        width_m: 0.774
+        height_m: 1.63
+        basis: assumed
+        assumption: >-
+          Das rechte, nähere Papierfeld erhält die lichten Modellmaße eines 85 cm breiten
+          Flügels. Beide Papierfelder gelten als baugleich. Die inneren Rahmenkanten der
+          Öffnung sind geschätzt. Der Pfosten verdeckt rechts einen Teil des Rahmens.
+        corners:
+          - [0.749225207, 0.198688272]
+          - [0.862086777, 0.162037037]
+          - [0.864927686, 0.692515432]
+          - [0.749225207, 0.668981481]
+        checks:
+          - id: paper-left
+            span: [[0.522469008, 0.440972222], [0.584969008, 0.436728395]]
+            expected_m: 0.774
+            tolerance_m: 0.04
+            allow_extrapolation: true
+            max_shift_m: 0.036
+    measurements:
+      - object: house
+        field: opening
+        span: [[0.587551653, 0.455246914], [0.744059917, 0.454861111]]
+        plane: paper-right
+        allow_extrapolation: true
+        max_shift_m: 0.04

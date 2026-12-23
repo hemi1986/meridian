@@ -9,6 +9,7 @@ from PIL import Image, ImageOps
 from .artdirection import BASE
 from .briefing import Credit, chart, load_brief, page, prepare, source_file
 from .io import checksum, local, read, write, write_json, write_yaml
+from .metrology import baseline, observe, upright_size
 from .spec import Reference
 from .studies import probe
 
@@ -148,21 +149,7 @@ def patch(image, area):
 
 
 def measure(image, gauge):
-    def length(line):
-        a, b = np.asarray(line, dtype=float) * image.size
-        value = float(np.linalg.norm(b - a))
-        if value < 3:
-            raise ValueError(f"{gauge.object}.{gauge.field}: segments must span at least three pixels")
-        return value
-
-    span = length(gauge.span)
-    ruler = length(gauge.baseline)
-    return dict(
-        **gauge.model_dump(),
-        span_px=round(span, 3),
-        baseline_px=round(ruler, 3),
-        value_m=round(span / ruler * gauge.baseline_m, 4),
-    )
+    return baseline(image.size, gauge)
 
 
 def palette(root, doc, roles, guide):
@@ -179,11 +166,13 @@ def palette(root, doc, roles, guide):
         for subject in topics:
             subjects.setdefault(subject, []).append(key)
         note = dict(id=key, subjects=topics, note=obs.note, samples=[], measurements=[])
-        if obs.measurements:
+        if obs.sha256 and records[key].sha256 != obs.sha256:
+            raise ValueError(f"{key}: observation pins another image")
+        if obs.measurements or obs.planes:
             if roles[key]["role"] not in ("geometry", "scale", "mood"):
                 raise ValueError(f"{key}: length observations require geometry, scale or mood studies")
             with Image.open(local(root, records[key].file)) as src:
-                image = ImageOps.exif_transpose(src)
+                size = upright_size(src)
                 for gauge in obs.measurements:
                     target = gauge.object, gauge.field
                     request = guide.objects.get(gauge.object)
@@ -192,7 +181,13 @@ def palette(root, doc, roles, guide):
                             f"{gauge.object}.{gauge.field}: specify a single measurement or override"
                         )
                     measures.add(target)
-                    note["measurements"].append(measure(image, gauge))
+                result = observe(size, obs)
+                if not result["ok"]:
+                    raise ValueError(f"{key}: " + " / ".join(result["errors"]))
+                note["measurements"] = result["measurements"]
+                if result["planes"]:
+                    note["planes"] = result["planes"]
+                    note["upright_size"] = list(size)
         if obs.samples:
             if roles[key]["role"] not in ("material", "mood", "lighting"):
                 raise ValueError(f"{key}: colour observations require a material, mood or lighting study")

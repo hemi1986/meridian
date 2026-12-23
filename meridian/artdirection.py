@@ -279,29 +279,81 @@ class Sample(Record):
 
 
 UV = tuple[Unit, Unit]
+Span = tuple[UV, UV]
+Dimension = Literal["width", "depth", "height", "length", "opening", "size"]
+Length = Annotated[float, Field(ge=0.005, le=500, strict=True)]
 
 
 class Measure(Record):
-    """Approximate length from two nearby, equally foreshortened segments.
-
-    Endpoints are fractions of the upright image, measured in native pixels
-    before division. This never extrapolates depths from arbitrary points.
-    """
+    """Approximate length from equally foreshortened segments in an upright image."""
 
     object: Name
-    field: Literal["width", "depth", "height", "length", "opening", "size"]
-    span: tuple[UV, UV]
-    baseline: tuple[UV, UV]
+    field: Dimension
+    span: Span
+    baseline: Span
     baseline_m: float = Field(ge=0.005, le=500)
     assumption: str = Field(min_length=8, max_length=400)
+
+
+class PlaneSpan(Record):
+    """Both points must lie on the physical plane of the reference rectangle."""
+
+    span: Span
+    allow_extrapolation: bool = Field(False, strict=True)
+    max_shift_m: float | None = Field(None, gt=0, le=500, strict=True)
+
+
+class Control(PlaneSpan):
+    """A known length held out of the four-point fit, evaluated before set construction."""
+
+    id: Name
+    expected_m: Length
+    tolerance_m: float = Field(gt=0, le=500, strict=True)
+
+
+class ReferencePlane(Record):
+    """Clockwise in the upright image. The first side is the real width."""
+
+    corners: tuple[UV, UV, UV, UV]
+    width_m: Length
+    height_m: Length
+    basis: Literal["measured", "assumed"]
+    assumption: str = Field(min_length=8, max_length=400)
+    checks: list[Control] = Field(default_factory=list, max_length=12)
+
+    @model_validator(mode="after")
+    def independent(self):
+        if len(set(c.id for c in self.checks)) < len(self.checks):
+            raise ValueError("use distinct plane check IDs")
+        for c in self.checks:
+            if all(p in self.corners for p in c.span):
+                raise ValueError(f"{c.id}: use an independent span outside the calibration marks")
+        return self
+
+
+class PlaneMeasure(PlaneSpan):
+    object: Name
+    field: Dimension
+    plane: Name
 
 
 class Observation(Record):
     source: str = Field(min_length=1, max_length=400)
     subjects: list[Name] = Field(default_factory=list, max_length=32)
     samples: list[Sample] = Field(default_factory=list, max_length=32)
-    measurements: list[Measure] = Field(default_factory=list, max_length=24)
+    measurements: list[Measure | PlaneMeasure] = Field(default_factory=list, max_length=24)
+    planes: dict[Name, ReferencePlane] = Field(
+        default_factory=dict, max_length=8, exclude_if=lambda p: not p
+    )
+    sha256: str | None = Field(None, pattern=r"^[a-f0-9]{64}$", exclude_if=lambda h: h is None)
     note: str | None = Field(None, min_length=3, max_length=800)
+
+    @model_validator(mode="after")
+    def plane_names(self):
+        for m in self.measurements:
+            if isinstance(m, PlaneMeasure) and m.plane not in self.planes:
+                raise ValueError(f"{self.source}: unknown plane {m.plane}")
+        return self
 
 
 class Request(Record):

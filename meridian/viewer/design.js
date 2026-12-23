@@ -5,7 +5,7 @@ const settings={shore:"Am See",valley:"Bergtal",glasshouse:"Gewächshaus",interi
 const slots={wood:"Holz",plaster:"Putz",paper:"Papier",roof:"Dach",moss:"Moos",leaf:"Blatt",soil:"Erde",stone:"Stein",water:"Wasser",frame:"Rahmen",paint:"Lack",clay:"Ton",metal:"Metall",leather:"Leder",sky:"Himmel"};
 const methods={region:"Ausschnitt",nearest:"Farbannäherung",guide:"Regievorgabe",default:"Grundton"};
 const modes={orbit:"Bogen",hold:"Stativ",approach:"Annäherung",depart:"Rückfahrt",cross:"Querfahrt",crane:"Hub"};
-const issues={lightning:"Blitzkanal prüfen.",no_subject_word:"Kein bekanntes Motiv erkannt. Ziel kontrollieren.",confirm_action:"Ablauf und Zeitpunkt der Bewegung prüfen.",performance_requires_asset:"Für eine Figur wird eine eigene Aufnahme oder ein Modell benötigt.",outside_setting:"Das Motiv passt nicht zum gewählten Ort.",unsupported_count:"Menge außerhalb des unterstützten Bereichs.",implicit_fallback:"Vorgeschlagenes Ziel prüfen."};
+const issues={measurement:"Maß prüfen.",lightning:"Blitzkanal prüfen.",no_subject_word:"Kein bekanntes Motiv erkannt. Ziel kontrollieren.",confirm_action:"Ablauf und Zeitpunkt der Bewegung prüfen.",performance_requires_asset:"Für eine Figur wird eine eigene Aufnahme oder ein Modell benötigt.",outside_setting:"Das Motiv passt nicht zum gewählten Ort.",unsupported_count:"Menge außerhalb des unterstützten Bereichs.",implicit_fallback:"Vorgeschlagenes Ziel prüfen."};
 const sourceLabels={storyboard:"Storyboard",context:"Ausstattung",guide:"Regie",setting:"Ort",observation:"Bildstudie",support:"Unterbau",camera:"Kameraziel"};
 function add(tag, box, text, cls){
     const node=document.createElement(tag);
@@ -123,7 +123,8 @@ function inspect(i){
     select($("gallery").children,i);
     $("original").href=$("source").src=im.file;
     $("source").alt=im.original;
-    $("role").textContent=role.role+"  /  "+im.size.join(" × ");
+    const size=plan.observations.find(o=>o.id===im.id&&o.upright_size)?.upright_size||im.size;
+    $("role").textContent=role.role+"  /  "+size.join(" × ");
     $("filename").textContent=im.original;
     $("use").textContent=role.use;
     $("samples").replaceChildren();
@@ -138,12 +139,28 @@ function inspect(i){
             add("i",row).style.backgroundColor="#"+m.sample;
             add("span",row,slots[m.slot]+"  #"+m.sample+" · "+pc(m.strength));
         }
-        for(const m of o.measurements){
-            for(const [[[x1,y1],[x2,y2]],stroke] of [[m.baseline,"#8effc0"],[m.span,"#ffab69"]]){
-                mark("line",{x1,y1,x2,y2,stroke});
+        const line=([[x1,y1],[x2,y2]],stroke)=>mark("line",{x1,y1,x2,y2,stroke});
+        for(const [key,p] of Object.entries(o.planes||{})){
+            for(const points of p.grid)line(points,"#abe5fa7d");
+            for(let j=0;j<4;j++)line([p.corners[j],p.corners[(j+1)%4]],"#8effc0");
+            add("p",$("samples"),key+" · "+fmt(p.width_m,4)+" × "+fmt(p.height_m,4)+" m · "+(p.basis==="assumed"?"angenommen":"gemessen"),"mono");
+            add("p",$("samples"),p.assumption);
+            if(!p.checks.length)add("p",$("samples"),"Ohne unabhängiges Kontrollmaß.");
+            for(const check of p.checks){
+                line(check.span,"#eeb6fa");
+                add("p",$("samples"),"Kontrolle "+check.id+" · "+fmt(check.value_m,4)+" m · Abweichung "+fmt(check.delta_m*1000,2)+" mm"+(check.extrapolated?" · außerhalb":""));
             }
-            add("p",$("samples"),m.object+"."+m.field+" ≈ "+fmt(m.value_m,3)+" m (orange) · Bezugsmaß "+fmt(m.baseline_m,3)+" m (grün)","mono");
-            add("p",$("samples"),m.assumption);
+        }
+        for(const m of o.measurements){
+            const result=m.object+"."+m.field+" ≈ "+fmt(m.value_m,4)+" m (orange)";
+            if(m.plane){
+                add("p",$("samples"),result+" · "+m.plane+" · 1 px bis "+fmt(1000*m.shift_m,2)+" mm"+(m.extrapolated?" · außerhalb des Rechtecks":""),"mono");
+            }else{
+                line(m.baseline,"#8effc0");
+                add("p",$("samples"),result+" · Bezugsmaß "+fmt(m.baseline_m,3)+" m (grün)","mono");
+                add("p",$("samples"),m.assumption);
+            }
+            line(m.span,"#ffab69");
         }
     }
     const used=Object.entries(plan.palette).filter(([,p])=>p.source===im.id&&p.method==="nearest").map(([k])=>slots[k]);

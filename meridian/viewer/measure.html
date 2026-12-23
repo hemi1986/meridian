@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+  <title>Meridian · Bildmaße</title>
+  <style>/*STYLES*/</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="26" height="22" viewBox="0 0 26 22" fill="none" aria-hidden="true"><path d="M1 21 9 2l4 10 4-10 8 19M5 21 9 12l4 9 4-9 4 9" stroke="currentColor" stroke-width="2"/></svg>MERIDIAN</div>
+  <span>Bildmaße</span><strong id="status"></strong>
+</header>
+<main>
+<section>
+  <div class="title"><h1 id="file"></h1><span id="size"></span></div>
+  <div class="actions">
+    <div class="group" role="group" aria-label="Ansicht">
+      <button id="native" aria-pressed="true">Foto</button>
+      <button id="flat" aria-pressed="false">Entzerrt</button>
+    </div>
+    <div class="group" role="group" aria-label="Vergrößerung">
+      <button id="one" aria-pressed="true">1×</button><button id="two" aria-pressed="false">2×</button><button id="four" aria-pressed="false">4×</button>
+    </div>
+    <button id="show" aria-pressed="true">Linien</button>
+  </div>
+  <div id="viewport" tabindex="0">
+    <div id="bed"><div id="surface">
+      <canvas id="raster"></canvas>
+      <svg id="marks" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+    </div></div>
+  </div>
+  <div class="legend"><span>Bezug</span><span>Messung</span><span>Kontrolle</span></div>
+  <form id="ruler" onsubmit="return false">
+    <div><h2>Frei messen</h2><button id="clear" type="button">Löschen</button></div>
+    <p id="help" aria-live="polite"></p>
+    <input id="span" readonly hidden aria-label="Strecke für die Regiedatei">
+  </form>
+</section>
+<aside>
+  <label for="targets">Messung</label>
+  <select id="targets"></select>
+  <div id="readout" aria-live="polite"></div>
+  <div id="basis"></div>
+  <div id="checks"></div>
+  <div id="source"></div>
+  <details>
+    <summary>Wie genau ist das?</summary>
+    <p>Alle markierten Endpunkte müssen auf derselben ebenen Fläche liegen. Gewölbte Gegenstände, starke Objektivverzeichnung und verdeckte Ecken können das Ergebnis verfälschen.</p>
+    <p>Für die Empfindlichkeit verschiebt das Studio je einen markierten Punkt um einen Pixel nach links, rechts, oben oder unten im Original. Angezeigt wird die größte beobachtete Änderung. Mehrere Fehler können sich addieren.</p>
+    <p>Die Entzerrung bezieht sich auf den markierten Ausschnitt. Abstände und Kontrollen berechnet Meridian in voller Bildauflösung. Die Bildschirmkopie dient der Sichtprüfung.</p>
+    <code id="digest"></code>
+  </details>
+</aside>
+</main>
+<img hidden id="image" alt="" src="data:image/png;base64,/*IMAGE*/">
+<script type="application/json" id="data">/*DATA*/</script>
+<script>/*APP*/</script>
+</body>
+</html>
