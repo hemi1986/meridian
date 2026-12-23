@@ -13,7 +13,20 @@ from .catalog import ArchiveFinish, HallFinish, recipe
 from .detail import Detail
 from .geo import RY
 from .io import digest, local, read
-from .layout import EPS, Floor, Footprint, Pair, Relative, Zone, arrange, depths, from_pixel, overlap
+from .layout import (
+    EPS,
+    Floor,
+    Footprint,
+    Pair,
+    Relative,
+    Zone,
+    arrange,
+    compare_neighbour,
+    depths,
+    from_pixel,
+    neighbours,
+    overlap,
+)
 from .motion import Rig, pose
 from .spec import (
     Anchor,
@@ -143,16 +156,14 @@ class Venue(Record):
         placements = self.place + [p for deck in self.surfaces.values() for p in deck.items]
         if len({p.id for p in placements}) != len(placements):
             raise ValueError("duplicate placement name")
-        if any(p.partner or p.prefer_zone for p in self.place):
-            raise ValueError("lit_by or beside requires a shared packing surface")
-        for surface in self.surfaces.values():
-            by_id = {p.id: p for p in surface.items}
-            depths({p.id: p.partner for p in surface.items if p.partner})
-            if any(
-                p.prefer_zone and not any(q.lit_by == p.id for q in surface.items) for p in surface.items
-            ):
+        if any(p.lit_by or p.prefer_zone for p in self.place):
+            raise ValueError("lit_by requires a shared packing surface")
+        for group in (self.place, *(surface.items for surface in self.surfaces.values())):
+            by_id = {p.id: p for p in group}
+            depths({p.id: p.partner for p in group if p.partner})
+            if any(p.prefer_zone and not any(q.lit_by == p.id for q in group) for p in group):
                 raise ValueError("prefer_zone requires a lamp used by lit_by")
-            for p in surface.items:
+            for p in group:
                 if not p.partner:
                     continue
                 other = by_id.get(p.partner)
@@ -390,7 +401,8 @@ def settle(venue, project, groups, carried=(), *, locked=None):
             delta = np.subtract(locked[g.name].pos, project.rig.ids[g.name].pos)
             at = tuple((delta + (low + high) * 0.5)[[0, 2]])
         footprints.append(Footprint(g.name, (float(size[0]), float(size[2])), item.zone, at))
-    centers = arrange(floor, footprints, venue.seed)
+    near = neighbours(groups, footprints, floor.gap)
+    centers = arrange(floor, footprints, venue.seed, goals=near)
     result = {obj.id: obj for obj in project.scene.objects}
     obstructions = {f"aisle #{i + 1}": r for i, r in enumerate(floor.keep_clear)}
     for g in groups:
@@ -423,4 +435,6 @@ def settle(venue, project, groups, carried=(), *, locked=None):
             yaw=g.instruction.yaw,
             source="pixel" if g.instruction.pixel else "pin" if g.instruction.at else g.instruction.zone,
         )
+    for key, goal in near.items():
+        placements[key]["neighbour"] = compare_neighbour(goal, placements[key], placements[goal.partner])
     return list(result.values()), placements, matrix

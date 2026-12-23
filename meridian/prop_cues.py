@@ -1,4 +1,4 @@
-"""Translate short tabletop phrases into a packing preference.
+"""Translate short placement phrases into a packing preference.
 
 Resolve only local positive phrases, after named assets and photograph
 measurements have been bound. Never infer a different support or turn a
@@ -11,7 +11,7 @@ from .artdirection import STOCK, Request, matches, phrases, stock_words
 from .inscriptions import direction
 
 _RELATOR = {"unter", "under", "underneath", "beneath"}
-_VERBS = set("liegt liegen steht stehen ruht ruhten lag stand rests sits lies is".split())
+_VERBS = set("liegt liegen steht stehen ruht ruhten lag stand rests stands sits lies is".split())
 _DETERMINERS = set("der die das den dem des ein eine eines einer einem einen the a an".split())
 _ABOVE = set("desk table task".split())
 _PLACEMENT = set("direkt unmittelbar genau right directly just".split())
@@ -21,15 +21,15 @@ _NEGATIVE = set("nicht niemals nie nirgends not never nowhere away ausserhalb ou
 def adjective(word):
     return matches(
         word,
-        "alt* gruen* rot* klein* gross* schwer* offen* geschlossen* staubig* verstaub* abgenutzt* abgewetzt* nass* leer* gefuellt* zerkratzt* rostig* warm* hell* gelb* blau* weiss* dunkel* lit worn open closed old empty small large green red blue warm bright dusty heavy",
+        "alt* hoelzern* metallisch* gruen* rot* klein* gross* schwer* offen* geschlossen* staubig* verstaub* abgenutzt* abgewetzt* nass* leer* gefuellt* zerkratzt* rostig* warm* hell* gelb* blau* weiss* dunkel* lit worn open closed old empty small large green red blue warm bright dusty heavy wooden metallic",
     )
 
 
-def subject(token, *, allow_lamp=False):
+def subject(token, *, allow_lamp=False, support="table"):
     word, prop = token
     if prop:
         return prop
-    choices = [k for k in stock_words(word) if (allow_lamp or k != "lamp") and STOCK[k].support == "table"]
+    choices = [k for k in stock_words(word) if (allow_lamp or k != "lamp") and STOCK[k].support == support]
     return choices[0] if len(choices) == 1 else None
 
 
@@ -78,17 +78,40 @@ def local(sequence):
             yield key
 
 
-def neighbour(sequence):
+def neighbour(sequence, support="table"):
     """Word order determines the subject. 'Rechts' is in support coordinates."""
     if any(w in _NEGATIVE for w, _ in sequence):
         return
     for i, (word, prop) in enumerate(sequence):
-        if prop or word not in {"neben", "beside", "next", "right", "left", "rechts", "links"}:
+        if prop or word not in {
+            "vor",
+            "vorm",
+            "hinter",
+            "hinterm",
+            "in",
+            "behind",
+            "neben",
+            "beside",
+            "next",
+            "right",
+            "left",
+            "rechts",
+            "links",
+        }:
             continue
         j = i + 1
         left = i - 1
         side = None
-        if word in ("next", "left", "right", "links", "rechts"):
+        if word in ("vor", "vorm"):
+            side = "front"
+        elif word in ("hinter", "hinterm", "behind"):
+            side = "back"
+        elif word == "in":
+            if [w for w, _ in sequence[j : j + 2]] != ["front", "of"]:
+                continue
+            j += 2
+            side = "front"
+        elif word in ("next", "left", "right", "links", "rechts"):
             if j >= len(sequence):
                 continue
             connector = sequence[j][0]
@@ -116,13 +139,13 @@ def neighbour(sequence):
             and "lamp" in stock_words(sequence[j + 1][0])
         ):
             j += 1
-        if j >= len(sequence) or not (other := subject(sequence[j], allow_lamp=True)):
+        if j >= len(sequence) or not (other := subject(sequence[j], allow_lamp=True, support=support)):
             continue
         if left >= 0 and sequence[left][0] in _PLACEMENT:
             left -= 1
         if left >= 0 and sequence[left][0] in _VERBS:
             left -= 1
-        key = subject(sequence[left], allow_lamp=True) if left >= 0 else None
+        key = subject(sequence[left], allow_lamp=True, support=support) if left >= 0 else None
         if not key:
             right = j + 1
             if right >= len(sequence) or sequence[right][0] not in _VERBS:
@@ -137,7 +160,11 @@ def neighbour(sequence):
                 and adjective(sequence[right][0])
             ):
                 right += 1
-            key = subject(sequence[right], allow_lamp=True) if right < len(sequence) else None
+            key = (
+                subject(sequence[right], allow_lamp=True, support=support)
+                if right < len(sequence)
+                else None
+            )
         if key and other != key:
             yield key, other, side
 
@@ -168,7 +195,10 @@ def collect(guide, doc, prose, lookup, review):
         for shot, text in rows:
             for clause in fragments(text, lookup):
                 found = [(name, "lit_by", "lamp", None) for name in local(clause)]
-                found.extend((name, "beside", other, side) for name, other, side in neighbour(clause))
+                for support in ("table", "floor"):
+                    found.extend(
+                        (name, "beside", other, side) for name, other, side in neighbour(clause, support)
+                    )
                 for name, kind, other, side in found:
                     if name in skipped or guide.objects.get(name, Request()).partner:
                         continue
@@ -219,6 +249,7 @@ def bind(arrangement):
     if not cues:
         return
     by_id = {q["id"]: (key, q) for key, shelf in arrangement.shelves.items() for q in shelf["items"]}
+    by_id.update((q["id"], ("floor", q)) for q in arrangement.placements)
     lamps = {key for key, entry in arrangement.items.items() if entry["asset"] == "set.lamp@1"}
     for key, cue in sorted(cues.items()):
         source = cue["source"]
@@ -230,7 +261,7 @@ def bind(arrangement):
         reason = None
         if key not in by_id or source not in by_id:
             reason = "unavailable"
-        elif by_id[key][0] != by_id[source][0]:
+        elif by_id[key][0] != by_id[source][0] or (lighting and by_id[key][0] == "floor"):
             reason = "different_supports"
         elif by_id[key][1]["count"] != 1 or by_id[source][1]["count"] != 1:
             reason = "multiple_items"

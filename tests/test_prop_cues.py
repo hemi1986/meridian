@@ -44,6 +44,32 @@ class Words(unittest.TestCase):
         self.assertNotIn("ledger", mentions("Draußen wächst Buchs.")[0])
         self.assertIn("ledger", mentions("Nahaufnahme des abgewetzten Buchs.")[0])
 
+    def test_depth_and_furniture_phrases(self):
+        for direction, text in (
+            ("front", "Vor dem Tisch steht ein hölzerner Hocker."),
+            ("front", "A stool stands in front of the desk."),
+            ("front", "In front of the desk stands a wooden stool."),
+            ("front", "Ein Hocker vorm Tisch."),
+            ("back", "Der Hocker steht hinterm Tisch."),
+            ("back", "Behind the table is a stool."),
+            ("right", "Rechts neben dem Tisch steht ein Hocker."),
+            ("left", "A stool sits to the left of the desk."),
+        ):
+            cues, review = extract(text)
+            self.assertFalse(review)
+            self.assertEqual(cues["stool"]["source"], "table", text)
+            self.assertEqual(cues["stool"]["side"], direction, text)
+        for text in (
+            "Hinterm Tisch steht kein Hocker.",
+            "A stool is not in front of the table.",
+            "A stool in the desk.",
+            "The camera moves behind the desk.",
+            "Vor dem Buch steht der Tisch.",
+            "A stool next to the desk lamp.",
+            "An empty room with no stool next to the desk.",
+        ):
+            self.assertFalse(extract(text)[0], text)
+
     def test_negation_nonlocal_nouns_and_supplied_phrases(self):
         for text in (
             "No book under the desk lamp.",
@@ -235,6 +261,56 @@ class Direction(Sandbox):
         )
         self.assertTrue(result["ok"], result.get("message"))
         return read(out / "design.json")
+
+    def test_floor_and_desktop_measure_turned_envelopes(self):
+        story = "| 0–1 | Vor dem Tisch steht ein Hocker. Hinter dem Buch liegt ein Bleistift. |"
+        setting = dict(
+            setting="interior",
+            density="bare",
+            objects={
+                "table": dict(at=[0.35, -0.41], yaw=26),
+                "stool": dict(yaw=-13),
+                "ledger": dict(at=[0, 0], yaw=14),
+                "pencil": dict(yaw=-12),
+            },
+        )
+        report = self.make("floor", story, setting)
+        floor = report["floor_plan"]
+        self.assertFalse(report["analysis"]["review"])
+        self.assertEqual(floor["items"]["table"]["center_m"], [0.35, -0.41])
+        for item, deck, host, partner, side, gap in [
+            ("stool", floor, "floor", "table", "front", 0.105),
+            ("pencil", report["tabletops"]["table"], "table", "ledger", "back", 0.036),
+        ]:
+            relation = report["prop_neighbours"][item]
+            self.assertEqual(relation["other"], partner)
+            self.assertTrue(relation["matched"])
+            self.assertEqual(relation["on"], host)
+            self.assertEqual(relation["side"], side)
+            self.assertAlmostEqual(relation["gap_m"], gap)
+            a, b = deck["items"][item], deck["items"][partner]
+            if side == "back":
+                a, b = b, a
+            self.assertAlmostEqual(a["lower_m"][2] - b["upper_m"][2], gap)
+            self.assertAlmostEqual(a["center_m"][0], b["center_m"][0])
+        off = self.make("off", story, dict(**setting, auto_relations=False), draft=True)
+        self.assertNotIn("placement_cues", off["analysis"])
+
+    def test_floor_pins_and_bad_pairings(self):
+        story = "| 0–1 | Der Blick auf den Tisch. |"
+        items = {"stool": dict(at=[-2.6, 0.41], beside="table", side="right"), "table": dict(at=[0, 0.41])}
+        report = self.make("pins", story, dict(setting="interior", density="bare", objects=items))
+        actual = report["prop_neighbours"]["stool"]
+        self.assertFalse(actual["matched"])
+        self.assertEqual(actual["center_m"], [-2.6, 0.41])
+        self.assertEqual(actual["side"], "left")
+        self.assertEqual(report["analysis"]["review"][0]["reason"], "off_target")
+        for reason, pair in [
+            ("different_supports", {"pencil": {"beside": "stool"}}),
+            ("multiple_items", {"stool": {"beside": "table"}, "table": {"count": 2}}),
+        ]:
+            with self.assertRaisesRegex(ValueError, reason):
+                self.make(reason, story, dict(setting="interior", density="bare", objects=pair), draft=True)
 
     def test_mesh_light_switch_reaches_the_staged_environment(self):
         story = "| 0–1 | Under the desk lamp lies a book. |"

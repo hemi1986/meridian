@@ -186,6 +186,11 @@ class Shots(Sandbox):
         self.assertEqual(plan["targets"]["shot-001"], "hall:center")
         self.assertEqual(set(plan["architecture"]["exterior"]), {"court-east", "court-west"})
         self.assertEqual(len(plan["room_checks"]), 4)
+        self.assertNotIn("drawers", plan["objects"])
+        self.assertTrue(plan["prop_neighbours"]["stool"]["matched"])
+        self.assertEqual(plan["analysis"]["placement_cues"]["stool"]["basis"], "context")
+        self.assertEqual(plan["prop_neighbours"]["stool"]["side"], "front")
+        self.assertEqual(plan["objects"]["table"]["params"]["joinery"], "timber")
         venue = read(target / "venue.yaml")
         self.assertEqual(venue["hall"]["asset"], ROOM)
         self.assertEqual(len(venue["environment"]["panes"]), 2)
@@ -218,6 +223,25 @@ class Shots(Sandbox):
             ("shot-004", "portrait", 168, "room_visibility"),
         )
         self.assertNotIn("first_failures", checks["shot-004"]["landscape"])
+
+    def test_loose_cabinets_are_still_available(self):
+        source = HOME / "fixtures/nah/Lesesaal.md"
+        guide = self.root / "study.yaml"
+        for name, cfg, count in (
+            ("former", dict(architecture="works"), 2),
+            ("camera", dict(shots={"shot-001": {"target": "drawers-002"}}), 2),
+            ("one", dict(shots={"shot-001": {"target": "drawers:top"}}), 1),
+            ("stand", dict(objects={"dossier": {"on": "drawers"}}), 1),
+            ("seats", dict(objects={"drawers": {"count": 3}, "stool": {"zone": "back"}}), 3),
+        ):
+            write_yaml(guide, cfg)
+            design(source, self.root / name, guide=guide, name="tisch", draft_only=True)
+            plan = read(self.root / name / "design.json")
+            self.assertEqual(plan["objects"]["drawers"]["count"], count, name)
+            if name in ("former", "seats"):
+                self.assertNotIn("beside", plan["objects"]["stool"])
+            if name == "stand":
+                self.assertEqual(plan["objects"]["dossier"]["support"], "drawers")
 
     def test_manual_target_and_absence_of_windows(self):
         guide = self.root / "wall.yaml"

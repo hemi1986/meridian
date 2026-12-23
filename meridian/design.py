@@ -679,6 +679,14 @@ def design(
                 if neighbours := check_neighbours(ledger, report["analysis"]["review"]):
                     result["prop_neighbours"] = report["prop_neighbours"] = neighbours
                     result["review"] = report["analysis"]["review"]
+                    if any("neighbour" in row for row in ledger["placements"].values()):
+                        floor = ledger["floor"]
+                        report["floor_plan"] = dict(
+                            size_m=floor["size"],
+                            gap_m=floor["gap"],
+                            keep_clear_m=floor["keep_clear"],
+                            items=ledger["placements"],
+                        )
                 if lights := summarize(ledger, report["analysis"]["review"]):
                     result["prop_lighting"] = report["prop_lighting"] = lights
                     result["review"] = report["analysis"]["review"]

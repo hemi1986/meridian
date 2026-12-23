@@ -135,7 +135,7 @@ class Relative(Record):
 
     lit_by: Name | None = Field(None, exclude_if=lambda q: q is None)
     beside: Name | None = Field(None, exclude_if=lambda q: q is None)
-    side: Literal["left", "right"] | None = Field(None, exclude_if=lambda q: q is None)
+    side: Literal["left", "right", "front", "back"] | None = Field(None, exclude_if=lambda q: q is None)
 
     @model_validator(mode="after")
     def preference(self):
@@ -199,6 +199,45 @@ class PlacementGoal:
         x, z = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
         a, b, c, d = self.lower_box
         return x + a, z + b, x + c, z + d
+
+
+def neighbours(items, footprints, gap):
+    """Use envelope centres in support axes, including turned objects and handles."""
+    sizes = {item.name: item.size for item in footprints}
+    result = {}
+    for g in items:
+        partner = g.instruction.beside
+        if not partner:
+            continue
+        side = g.instruction.side
+        axis = int(side in ("front", "back"))
+        distance = (sizes[partner][axis] + sizes[g.name][axis]) / 2 + max(gap, 0.036)
+        if side in ("left", "back"):
+            distance = -distance
+        offset = (0.0, distance) if axis else (distance, 0.0)
+        result[g.name] = PlacementGoal(partner, offset, either_side=side is None)
+    return result
+
+
+def compare_neighbour(goal, subject, other):
+    delta = np.subtract(subject["center_m"], other["center_m"])
+    lo, hi = np.array([subject["lower_m"], subject["upper_m"]])[:, [0, 2]]
+    a, b = np.array([other["lower_m"], other["upper_m"]])[:, [0, 2]]
+    choices = list(goal.choices(other["center_m"]))
+    error = min(float(np.linalg.norm(np.subtract(point, subject["center_m"]))) for point in choices)
+    axis = int(goal.offset[1] != 0)
+    positive, negative = ("front", "back") if axis else ("right", "left")
+    side = positive if lo[axis] >= b[axis] - EPS else negative if hi[axis] <= a[axis] + EPS else None
+    requested = None if goal.either_side else positive if goal.offset[axis] > 0 else negative
+    return dict(
+        other=goal.partner,
+        requested=requested,
+        side=side,
+        gap_m=float(np.linalg.norm(np.maximum(0, np.maximum(a - hi, lo - b)))),
+        offset_m=delta.tolist(),
+        error_m=error,
+        matched=bool(side and side == (requested or side) and error <= NEIGHBOUR_TOLERANCE + EPS),
+    )
 
 
 def closest(item, bounds, ideal, blocked, gap):

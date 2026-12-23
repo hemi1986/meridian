@@ -331,7 +331,9 @@ if(plan.staged&&plan.cameras_from_sha256){
 // Support-local envelopes come from the assembled meshes, independent of the camera.
 function supportPlans(){
     const links=[];
-    for(const [name,deck] of Object.entries(plan.tabletops||{})){
+    const supports=Object.entries(plan.tabletops||{});
+    if(plan.floor_plan)supports.push(["floor",plan.floor_plan]);
+    for(const [name,deck] of supports){
         for(const [key,row] of Object.entries(deck.items)){
             if(row.light||row.neighbour)links.push({name,deck,key,row});
         }
@@ -340,7 +342,7 @@ function supportPlans(){
     const plot=$("bird"),info=$("comparison");
     $("surface").hidden=$("surfaceLink").hidden=false;
     const green="#abd5bd",amber="#f1be87",line="#4a6155";
-    const labels=new Map(Object.entries({table:"Tisch",mug:"Tasse",lamp:"Lampe",ledger:"Buch",dossier:"Akte",pencil:"Bleistift",crock:"Schale",jar:"Gefäß",pot:"Topf",bottle:"Flasche",drawers:"Schubladenschrank",oil:"Ölkanne",tools:"Werkzeug",paper:"Zeitung"}));
+    const labels=new Map(Object.entries({floor:"Raum",stool:"Hocker",crate:"Kiste",suitcase:"Koffer",table:"Tisch",mug:"Tasse",lamp:"Lampe",ledger:"Buch",dossier:"Akte",pencil:"Bleistift",crock:"Schale",jar:"Gefäß",pot:"Topf",bottle:"Flasche",drawers:"Schubladenschrank",oil:"Ölkanne",tools:"Werkzeug",paper:"Zeitung"}));
     function tag(key){
         if(key==="ledger"&&plan.objects[key]?.params?.count!==1)return "Bücher";
         return labels.get(key)||key;
@@ -361,7 +363,7 @@ function supportPlans(){
         for(const [n,b] of Array.from($("pairs").children).entries())b.setAttribute("aria-pressed",n===i);
         const {key,row,name,deck}=links[i],light=row.light,near=row.neighbour;
         const source=light?.source||near.other,anchor=deck.items[source];
-        const intent=plan.analysis.placement_cues[key];
+        const intent=plan.analysis.placement_cues?.[key];
         const [w,d]=deck.size_m,margin=deck.gap_m;
         const [x0,z0,x1,z1]=box(row),[u0,v0,u1,v1]=box(anchor);
         const [ax,az]=anchor.center_m,[tx,tz]=row.center_m;
@@ -373,8 +375,9 @@ function supportPlans(){
         }
         const stroke=Math.max(width,height)/124;
         plot.replaceChildren();info.replaceChildren();
-        const description=light?tag(key)+" im Lampenlicht":tag(key)+" neben "+tag(source);
-        $("diagramGuide").textContent="Die Rechtecke zeigen den Platzbedarf der gedrehten Modelle. Links und rechts beziehen sich auf die Ablage."+
+        const place=({front:" vor ",back:" hinter ",left:" links von ",right:" rechts von "})[near?.side]||" neben ";
+        const description=light?tag(key)+" im Lampenlicht":tag(key)+place+tag(source);
+        $("diagramGuide").textContent="Die Rechtecke zeigen den Platzbedarf der gedrehten Modelle. Vorn ist im Plan unten (+Z), rechts ist +X. Die Richtungen beziehen sich auf "+(deck===plan.floor_plan?"den Raum.":"die Ablage.")+
             (light?" Die gestrichelte Kontur schließt den Schirm ein. Das Kreuz zeigt die Lichtachse auf Höhe der Oberkante.":"")+
             (light?.probe?" Die Punkte zeigen die Lichtprobe über der Mitte der Grundfläche.":"");
         plot.setAttribute("viewBox",[x-stroke,y-stroke,width+2*stroke,height+2*stroke].join(" "));
@@ -408,15 +411,22 @@ function supportPlans(){
             edge(px-2*stroke,pz,px+2*stroke,pz,"#fff");
             edge(px,pz-2*stroke,px,pz+2*stroke,"#fff");
         }else{
-            const start=x0>u0?u1:u0,end=x0>u0?x0:x1;
-            edge(start,az,end,tz,"#fff",{"stroke-dasharray":"3 3"});
-            for(const [cx,cy]of [[start,az],[end,tz]])svg("circle",{cx,cy,r:stroke*.64,fill:"#fff"});
+            // The shortest distance between the two envelope rectangles matches the numeric gap.
+            function closest(a,b,c,d){
+                if(b<c)return [b,c];
+                if(d<a)return [a,d];
+                const middle=.5*(Math.max(a,c)+Math.min(b,d));
+                return [middle,middle];
+            }
+            const [sx,ex]=closest(u0,u1,x0,x1),[sz,ez]=closest(v0,v1,z0,z1);
+            edge(sx,sz,ex,ez,"#fff",{"stroke-dasharray":"3 3"});
+            for(const [cx,cy]of [[sx,sz],[ex,ez]])svg("circle",{cx,cy,r:stroke*.64,fill:"#fff"});
         }
         $("deckTitle").textContent=tag(name)+" · "+fmt(w*100,1)+" × "+fmt(d*100,1)+" cm";
         $("enlarge").setAttribute("aria-pressed",zoom);
-        $("enlarge").textContent=zoom?"Ganze Ablage":"Ausschnitt";
+        $("enlarge").textContent=zoom?(deck===plan.floor_plan?"Ganzer Raum":"Ganze Ablage"):"Ausschnitt";
         $("unit").textContent="X →    Z ↓   ·   "+fmt(width*100,1)+" cm Breite";
-        add("p",info,intent?.basis==="guide"?"Regievorgabe":"Storyboard","label");
+        add("p",info,intent?.basis==="guide"?"Regievorgabe":intent?.basis==="context"?"Ausstattung":"Storyboard","label");
         add("h3",info,description);
         const dl=add("dl",info);
         const pair=(k,v)=>{add("dt",dl,k);add("dd",dl,v)};
@@ -431,10 +441,10 @@ function supportPlans(){
             }
             add("p",info,light.probe?"Die Helligkeit der Punkte ist auf das Maximum dieser Messung normiert. Der Lichtanteil vergleicht den direkten Beitrag mit freier Sicht auf die Lampe.":"Für dieses Set liegt nur eine geometrische Prüfung vor.","caption");
         }else{
-            pair("Seite",({right:"rechts",left:"links"})[near.side]||"versetzt");
+            pair("Seite",({right:"rechts",left:"links",front:"vorn",back:"hinten"})[near.side]||"versetzt");
             pair("Abstand",mm(near.gap_m));
             pair("Abweichung",mm(near.error_m));
-            add("p",info,near.matched?"Die beiden Modelle stehen im vorgesehenen Abstand mit höchstens 4 cm Versatz.":"Prüfe feste Positionen, Ablagerand und weitere Gegenstände.","caption");
+            add("p",info,near.matched?"Die beiden Modelle stehen im vorgesehenen Abstand mit höchstens 4 cm Versatz.":"Prüfe feste Positionen, verfügbaren Platz und weitere Gegenstände.","caption");
         }
         const index=shots.findIndex(t=>intent?.shots.includes(t.id));
         if(index!==-1){

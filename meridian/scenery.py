@@ -163,10 +163,32 @@ def mentioned_modifiers(kind, notes):
     return features
 
 
+def reading_room(analysis):
+    return (
+        analysis["setting"] == "archive"
+        and analysis.get("architecture", {}).get("asset") == "room.archive@1"
+    )
+
+
+def furnishings(analysis):
+    if reading_room(analysis):
+        # The rear wall already contains the catalogue and its storage.
+        return "table", ("ledger",), ("stool", "lamp", "paper"), ("mug", "crate", "suitcase")
+    return CONTEXT[analysis["setting"]]
+
+
+def cabinet_targets(guide):
+    for shot in guide.shots.values():
+        for anchor in (shot.target, *(shot.must_see or [])):
+            name = (anchor or "").partition(":")[0]
+            if name == "drawers" or name.startswith("drawers-") and name[8:].isdigit():
+                yield name
+
+
 def choose(analysis, guide):
     setting = analysis["setting"]
     disabled = set(analysis["excluded"])
-    primary, *levels = CONTEXT[setting]
+    primary, *levels = furnishings(analysis)
     items = {}
 
     def suggest(kind, why):
@@ -184,6 +206,11 @@ def choose(analysis, guide):
         suggest(k, "observation")
     for k in prop_targets(guide):
         suggest(k, "camera")
+    if reading_room(analysis):
+        if any(cabinet_targets(guide)):
+            suggest("drawers", "camera")
+        if any(q.on == "drawers" and q.pos is None for q in guide.objects.values()):
+            suggest("drawers", "support")
     for k in list(items):
         if k not in guide.props:
             continue
@@ -395,7 +422,7 @@ class Arrangement:
         )
         self.rooms = {}
 
-        self.primary = CONTEXT[self.setting][0]
+        self.primary = furnishings(analysis)[0]
 
     def stream(self, key):
         return random.Random(digest("distribution", self.seed, key))
@@ -979,6 +1006,8 @@ class Arrangement:
                     defaults.update(width=2.41, height=0.91, depth=0.96)
                 elif self.setting == "workshop":
                     defaults.update(width=2.31, height=0.904)
+                elif reading_room(self.analysis):
+                    defaults.update(joinery="timber", frame=self.palette["wood"]["color"])
             if kind == "crock" and self.condition["wet"] > 0.6:
                 defaults.update(liquid=True)
             if kind == "ledger" and self.setting == "valley":
@@ -1028,7 +1057,11 @@ class Arrangement:
                     and self.guide.objects.get(name, Request()).pos is None
                     for name in self.props
                 )
-                how_many = 1 if hosts_prop else 2
+                cues = self.analysis.get("placement_cues", {})
+                individual = key in cues or any(cue["source"] == key for cue in cues.values())
+                if reading_room(self.analysis):
+                    individual |= not any(k != key for k in cabinet_targets(self.guide))
+                how_many = 1 if hosts_prop or individual else 2
             count = self.observed_count(key, how_many)
             if opt.kind and opt.count is None:
                 count = 1
@@ -1317,11 +1350,30 @@ class Arrangement:
                 env["rain"]["end"] = dict(at_s=0.0)
         return env
 
+    def seating(self):
+        """Keep the suggested reading seat close, respecting all specific directions."""
+        if not (
+            reading_room(self.analysis)
+            and self.guide.auto_relations
+            and self.reason.get("stool") == "context"
+        ):
+            return
+        floor = {q["id"] for q in self.placements if q["count"] == 1}
+        if not {"stool", "table"} <= floor:
+            return
+        cues = self.analysis.get("placement_cues", {})
+        if any(k in ("stool", "table") or v["source"] == "stool" for k, v in cues.items()):
+            return
+        self.analysis.setdefault("placement_cues", {})["stool"] = dict(
+            kind="beside", source="table", side="front", basis="context", shots=[]
+        )
+
     def build(self):
         params = {"valley": self.valley, "shore": self.shore}.get(self.setting, self.interior)()
         from .prop_cues import bind
 
         self.dress()
+        self.seating()
         bind(self)
         self.photographs.attach(self.audit)
         venue = Venue(

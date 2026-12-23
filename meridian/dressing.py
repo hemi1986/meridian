@@ -4,7 +4,7 @@ import numpy as np
 
 from . import lamp_placement
 from .group_placement import pack
-from .layout import EPS, NEIGHBOUR_TOLERANCE, Footprint, PlacementGoal, from_pixel
+from .layout import EPS, Footprint, compare_neighbour, from_pixel, neighbours
 from .venue import calibration, extents
 
 # Tolerate tiny seams and stamped face relief, not a missing plank.
@@ -128,45 +128,11 @@ class Support:
         return None
 
 
-def neighbours(items, footprints, gap):
-    """Align the centres along the depth axis, including asymmetric handles."""
-    sizes = {item.name: item.size for item in footprints}
-    result = {}
-    for g in items:
-        partner = g.instruction.beside
-        if not partner:
-            continue
-        distance = (sizes[partner][0] + sizes[g.name][0]) / 2 + max(gap, 0.036)
-        side = g.instruction.side
-        result[g.name] = PlacementGoal(
-            partner, (-distance if side == "left" else distance, 0.0), either_side=side is None
-        )
-    return result
-
-
-def compare(goal, subject, other):
-    delta = np.subtract(subject["center_m"], other["center_m"])
-    lo, hi = np.array([subject["lower_m"], subject["upper_m"]])[:, [0, 2]]
-    a, b = np.array([other["lower_m"], other["upper_m"]])[:, [0, 2]]
-    choices = list(goal.choices(other["center_m"]))
-    error = min(float(np.linalg.norm(np.subtract(point, subject["center_m"]))) for point in choices)
-    side = "right" if lo[0] >= b[0] - EPS else "left" if hi[0] <= a[0] + EPS else None
-    requested = None if goal.either_side else "right" if goal.offset[0] > 0 else "left"
-    return dict(
-        other=goal.partner,
-        requested=requested,
-        side=side,
-        gap_m=float(np.linalg.norm(np.maximum(0, np.maximum(a - hi, lo - b)))),
-        offset_m=delta.tolist(),
-        error_m=error,
-        matched=bool(side and side == (requested or side) and error <= NEIGHBOUR_TOLERANCE + EPS),
-    )
-
-
 def check_neighbours(ledger, review):
     result = {}
-    for key, surface in ledger["surfaces"].items():
-        for name, row in surface["items"].items():
+    supports = [(key, surface["items"]) for key, surface in ledger["surfaces"].items()]
+    for key, rows in [("floor", ledger.get("placements", {})), *supports]:
+        for name, row in rows.items():
             if "neighbour" not in row:
                 continue
             info = row["neighbour"]
@@ -266,7 +232,7 @@ def dress(venue, project, objects, groups, carried, *, locked=None):
         for subject, goal in lights.items():
             rows[subject]["light"] = lamp_placement.describe(goal, rows[subject], rows[goal.partner])
         for subject, goal in near.items():
-            rows[subject]["neighbour"] = compare(goal, rows[subject], rows[goal.partner])
+            rows[subject]["neighbour"] = compare_neighbour(goal, rows[subject], rows[goal.partner])
         report[name] = dict(
             on=shelf.on, origin_m=support.origin.tolist(), items=rows, pixel_to_surface=survey
         )
