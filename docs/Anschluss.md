@@ -42,6 +42,8 @@ Diese Messpunkte gibt es bei `set.dossier@1`.
 
 Auch bei einer senkrechten Strecke ist der Nenner die Bildbreite in Pixeln. Eine Strecke legt genau eine Länge fest. Blickwinkel, Verkürzung der anderen Achse und Bildrand können sich verändern. Einzelne Rundungen, Akzente und abgeriebene Stellen im Druck können von der nominellen Schrifthöhe abweichen.
 
+Wenn der gesamte Ort erhalten bleiben soll, gib beim neuen Aufruf von `design` zusätzlich [`--set-from`](Nachdreh.md) mit dem früheren Entwurfsordner an. Verwende dann ein Storyboard mit demselben Aufdruck. Die Variante „C7“ oben baut absichtlich eine andere Mappe.
+
 ## Welche Daten bekommt der Agent?
 
 - Wähle mit `--frame` einen absoluten Bildindex ab null innerhalb des übergebenen Sets. Wenn der fertige Schnitt mehrere Sets enthält, entnimm die lokale Zeit dem Drehplan. Die Quelle muss für diese Einstellung zwei Kameras enthalten.

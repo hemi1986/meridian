@@ -112,6 +112,14 @@ def parser():
         "design", "Build an editable local set and camera plan from a timed storyboard and study photos."
     )
     c.add_argument(
+        "--set-from",
+        type=Path,
+        help="Reuse a staged design directory for a new storyboard. Verify the physical set",
+    )
+    c.add_argument(
+        "--set-proof", type=Path, help="Compare model data recorded by the original studio for --set-from"
+    )
+    c.add_argument(
         "--cameras-from", type=Path, help="Reuse both cameras from stage.json and verify every frame"
     )
     c.add_argument(
@@ -127,7 +135,9 @@ def parser():
     c.add_argument("source", type=Path, help="Timed Markdown table or verified brief.json")
     c.add_argument("--out", required=True, type=Path, help="New folder for the design and shoot")
     c.add_argument(
-        "--images", type=Path, help="Directory of studies for Markdown (defaults to the same folder)"
+        "--images",
+        type=Path,
+        help="Directory of studies for Markdown (default: script folder, no new photos with --set-from)",
     )
     c.add_argument("--credits", type=Path, help="Study credits by original filename for Markdown")
     c.add_argument("--id", help="Production id for Markdown")
@@ -143,6 +153,10 @@ def parser():
         help="CPU prints of up to 20 staged shots, 96–720 px high. Set 0 to skip",
     )
     c.add_argument("--cache", type=Path, help="Reusable local mesh and acceleration cache for staging")
+    c = cmd("set-proof", "Record mesh data and anchor transforms for a staged design")
+    c.add_argument("design", type=Path, help="The original design folder or its design.json")
+    c.add_argument("--out", type=Path, required=True, help="New JSON file")
+    c.add_argument("--cache", type=Path, help="Original studio's local geometry cache")
     c = cmd("design-library", "List the design vocabulary, stock recipes and suggested supports.")
     c.add_argument(
         "--guide", type=Path, help="Inspect every declared local prop on CPU, without copying files"
@@ -788,6 +802,10 @@ def execute(a):
         from .score import cues
 
         return dict(music=cues(a.score))
+    if k == "set-proof":
+        from .model_record import record
+
+        return record(a.design, a.out, cache=a.cache)
     if k == "design-library":
         from .artdirection import library
 
@@ -809,6 +827,8 @@ def execute(a):
             cameras_from=a.cameras_from,
             lock_mounts=a.lock_mounts,
             protect_views=a.protect_views,
+            set_from=a.set_from,
+            set_proof=a.set_proof,
         )
     if k == "brief":
         from .briefing import prepare

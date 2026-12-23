@@ -858,7 +858,7 @@ def location(text, explicit, hits, *, fallback=None):
     )
 
 
-def condition(text, guide):
+def condition(text, guide, *, default_light="day"):
     tokens = [k for _, k, negative in clauses(text) if not negative]
     denied = [k for _, k, negative in clauses(text) if negative]
 
@@ -886,7 +886,7 @@ def condition(text, guide):
         if has("ueberwucher* moos* vermoost* verwilder* overgrown moss* dschungel* jungle*")
         else age * 0.36
     )
-    light = "night" if has("nachtdienst* nachtschicht* nightshift") else "day"
+    light = "night" if has("nachtdienst* nachtschicht* nightshift") else default_light
     for token in tokens:
         _, time_of_day = timed_location(token)
         if time_of_day:
@@ -1181,7 +1181,7 @@ def compounds(text, lookup):
     )
 
 
-def describe(doc, text, guide):
+def describe(doc, text, guide, *, default_light="day"):
     # Exclude table header and time column. The parsed, verified beats carry the shot text.
     prose = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("|"))
     review = []
@@ -1296,7 +1296,7 @@ def describe(doc, text, guide):
             if room and (interior or japanese_room(prose))
             else {}
         ),
-        condition=condition(story, guide),
+        condition=condition(story, guide, default_light=default_light),
         words=found,
         negatives=negative,
         excluded=sorted(suppress),

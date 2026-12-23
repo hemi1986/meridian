@@ -11,7 +11,9 @@ Für einen gelieferten [Modellfundus](../../../docs/Modellfundus.md) gib je Gege
 
 Überprüfe nach `design` die erkannten Wörter unter `analysis.beats`, die IDs und Maße in `props` sowie Auflage und Anzahl unter `objects`. Kontrolliere die Bildausschnitte der Druckflächen und die tatsächlichen Ziele je Einstellung. Mehrere Kopien haben dreistellige Endnummern. Übernimm für eine identische Wiederholung `brief.json` und die erzeugte `guide.yaml` mit den gepinnten Modellen. Prüfe die Kameras in beiden Formaten.
 
-Für die automatische Erstausstattung verwende `design` nach [Weltenbau](../../../docs/Weltenbau.md). Arbeite mit dem gelieferten `brief.json` oder dem zeitlich gegliederten Markdown. Nutze `--guide` für Aufstellorte, Materialproben und Messstrecken. Behalte das erzeugte `venue.yaml` für Folgeszenen und prüfe die Identität mit `stage --match`.
+Für die automatische Erstausstattung verwende `design` nach [Weltenbau](../../../docs/Weltenbau.md). Arbeite mit dem gelieferten `brief.json` oder dem zeitlich gegliederten Markdown. Nutze `--guide` für Aufstellorte, Materialproben und Messstrecken. Archiviere den gesamten Entwurf mit seinen Studien, Nachweisen, `set-proof.json` und dem aufgelösten Drehplan.
+
+Für den [Nachdreh](../../../docs/Nachdreh.md) verwende `design Folge.md --set-from ErsterEntwurf --out ZweiterEntwurf --json`. Prüfe `ok`, `staged`, `reused_set.verified`, die beiden Kameraformate und `review`. Bei einem Versionswechsel kann `--set-proof ErsterEntwurf/set-proof.json` identische Modelldaten bestätigen. Verwende nur einen Nachweis des ursprünglichen Drehs. Bei abweichenden Modellen arbeite mit der archivierten Installation oder lege eine eigene Setvariante an. Halte die frühere Fassung unverändert.
 
 Lies `docs/Szenenbau.md` und ein Beispiel aus `fixtures/pump-story.yaml`. Verwende im Studio-Stamm `.\studio.cmd` oder in der Python-3.12-Umgebung `python studio.py`. Arbeite bei einer Planungsaufgabe ausschließlich mit den Schritten ohne Bildausgabe.
 

@@ -84,6 +84,7 @@ CODE = (
     "fixtures/nah/Lesesaal.md",
     "fixtures/nah/Bildaufteilung.md",
     "fixtures/nah/Anschluss.md",
+    "fixtures/nah/Wiedervorlage.md",
     "fixtures/nah/Leuchtflaechen.yaml",
     "fixtures/nordkai/studio/prefabs/*.yaml",
     "fixtures/studio/prefabs/*.yaml",

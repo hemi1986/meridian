@@ -30,6 +30,7 @@ Das ist am Pilotprojekt prüfbar. Die erste Inszenierung steuert die Kamera übe
 | [Kontrollbilder](Referenzpaket.md) | `guides.py`, `anchors.py`, `measure.py`, `compare.py`, `viewer/compare.*` | Masken, Kalibrierung, geprüfte Einzelbilder, Rückprojektion, Bewegungsfeld und lokaler Vergleich |
 | Auftrag | `production.py` | Mehrere Sets, Auswahl von Einstellungen, gemeinsame Zeitachse und fertige Übergabe |
 | [Szenenbau](Szenenbau.md) | `staging.py`, `venue.py`, `layout.py`, `floorplan.py` | Messungen, Bodenbelegung, Zeitachsen, wiederkehrende Sets und Offline-Drehplan |
+| [Nachdreh](Nachdreh.md) | `continuation.py`, `model_record.py` | Frühere Ausstattung mit neuer Regie, Prüfung der Modelldaten und Anker bei einer geänderten Generatorfassung |
 | [Partikel](Partikel.md) | `effects.py`, `particle_pass.py`, `shaders/particles.*` | Bewegliche Quellen, analytische Flugbahnen, Sichttest und Streuung vor der Belichtung |
 | Schnitt | `director.py`, `coreslopper.py`, `handoff.py` | Absolute Bildzeit, symbolische Anker, Linsen, Zuordnung und lokale Übergabe |
 | Baugruppen | `assembly.py` | Bibliotheken, lokale Anschlüsse, wiederholte Bauteile und Abstände vor der Auflösung der Welt |

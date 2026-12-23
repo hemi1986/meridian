@@ -15,6 +15,8 @@ Starte im Studio-Ordner nach [der Einrichtung](../README.md). Der [Beispieltext]
 
 Öffne `.work/bergdorf/Design.html` für die Übersicht. Fünf Einstellungen führen von den Dächern zum Bach, zum Schrein, über die Schwelle und in den Innenraum. Die CPU-Bilder zeigen Geometrie, Farbverteilung und Bildaufbau. Kontrolliere Wasser, Reflexionen, Wind, Regen und Licht in gerenderten Bildern und kurzen Bewegungsproben. Mit `--gpu-duty` begrenzt du den durchschnittlichen Arbeitsanteil beim Rendern. Einzelne Lastspitzen bleiben möglich.
 
+Für ein anderes Storyboard am [vorhandenen Drehort](Nachdreh.md) verwende `design --set-from` mit dem früheren Entwurfsordner. Der Ort behält seine Bauweise, Aufstellung und Beleuchtung. Meridian wählt die Kameras für den neuen Schnitt separat aus.
+
 ## Einen eigenen Auftrag vorbereiten
 
 1. Übernimm die Zeitspalten aus dem Beispiel. Beschreibe je Einstellung Motiv, sichtbare Handlung und Kamerabewegung. Das Studio gleicht deutsche und englische Wörter mit der Bibliothek ab. Mit `design-library --json` prüfst du, welche Motive, Objekte und Parameter es kennt.

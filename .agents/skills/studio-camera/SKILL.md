@@ -107,4 +107,6 @@ Für eine [Größenvorgabe](../../../docs/Bildgroesse.md) gib in `span.anchors` 
 
 Für eine frühere Aufnahme im selben Studio verwende [shot-guide](../../../docs/Anschluss.md) mit dem absoluten Quellbild, `--target` und optional `--span A B`. Wähle mit `--into` den Zieltake. Prüfe anschließend bei `span_checks` die tatsächlich gelösten Längen und `lens_trials`. Bei `adapt_lens: true` dürfen nach einem erfolglosen Versuch andere Bildwinkel geprüft werden. Soll der Winkel unverändert bleiben, setze den Schalter in beiden Strecken auf `false` und gib die Kamerawerte vor.
 
+Beim [Nachdreh](../../../docs/Nachdreh.md) am selben Ort kombiniere diesen Regieeintrag mit `design --set-from`. Die zweite Aufnahme kann sich in Dauer, Position im Schnitt und Brennweite unterscheiden. Wenn der Auftrag nur die Aufstellung festlegt, lass die Kameras frei wählen.
+
 Kläre beim Wechsel eines Aufdrucks, welches Merkmal den Schnitt trägt. Bei `set.dossier@1` misst `label_left` bis `label_right` die ganze Zeile. Für die Wiedererkennung derselben Mappe miss `border_left` bis `border_right`. Für gleiche Schrifthöhe miss `cap_top` bis `cap_bottom`. Verfolge die gewählte Strecke und prüfe den übrigen Bildrand in beiden Formaten.

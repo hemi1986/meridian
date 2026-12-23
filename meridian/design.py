@@ -554,16 +554,25 @@ def storyboard(a, observations=()):
     )
 
 
-def compile_set(root, doc, roles, guide, folder=None):
-    analysis = describe(doc, source_file(root / "Storyboard.md"), guide)
-    colors, observations, subjects = palette(root, doc, roles, guide)
-    arrangement = Arrangement(doc, analysis, guide, colors, subjects, observations)
-    arrangement.props, portable = bind_props(
-        guide, arrangement.reason, analysis, folder, root, roles, arrangement.dimensions
-    )
-    venue = arrangement.build()
+def compile_set(root, doc, roles, guide, folder=None, *, source=None):
+    if source is not None:
+        arrangement = source.plan(root, doc, roles, guide)
+        analysis, colors, observations = arrangement.analysis, arrangement.palette, arrangement.observations
+        venue = source.venue
+        portable = guide
+        if arrangement.props:
+            portable = guide.model_copy(update={"props": arrangement.guide.props})
+        source.copy_venue(root)
+    else:
+        analysis = describe(doc, source_file(root / "Storyboard.md"), guide)
+        colors, observations, subjects = palette(root, doc, roles, guide)
+        arrangement = Arrangement(doc, analysis, guide, colors, subjects, observations)
+        arrangement.props, portable = bind_props(
+            guide, arrangement.reason, analysis, folder, root, roles, arrangement.dimensions
+        )
+        venue = arrangement.build()
+        write_yaml(root / "venue.yaml", venue.model_dump(exclude_none=True, exclude_unset=True))
     board = storyboard(arrangement, observations)
-    write_yaml(root / "venue.yaml", venue.model_dump(exclude_none=True, exclude_unset=True))
     write_yaml(root / "board.yaml", board.model_dump(exclude_none=True, exclude_unset=True))
     write_yaml(
         root / "guide.yaml", dict(version=1, **portable.model_dump(exclude_unset=True, exclude={"version"}))
@@ -573,6 +582,7 @@ def compile_set(root, doc, roles, guide, folder=None):
         source=doc.source_sha256,
         setting=arrangement.setting,
         seed=arrangement.seed,
+        **({"reused_set": source.record} if source is not None else {}),
         analysis=analysis,
         palette=colors,
         observations=observations,
@@ -628,9 +638,17 @@ def design(
     preview_height=216,
     cameras_from=None,
     lock_mounts=False,
+    set_from=None,
+    set_proof=None,
     protect_views=False,
 ):
     out = Path(out).resolve()
+    if set_proof is not None and set_from is None:
+        raise ValueError("--set-proof requires --set-from")
+    if set_from is not None and (draft_only or protect_views):
+        raise ValueError(
+            "--set-from requires staging and fixed placements. Remove --draft-only or --protect-views"
+        )
     if lock_mounts and cameras_from is None:
         raise ValueError("--lock-mounts requires --cameras-from")
     if draft_only and protect_views:
@@ -646,8 +664,26 @@ def design(
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent, prefix=".design-") as tmp:
         root = Path(tmp) / "design"
+        source = None
+        stage_fn = stage
+        if set_from is not None:
+            from functools import partial
+
+            from .continuation import SourceSet
+
+            source = SourceSet.load(set_from, Path(tmp))
+            baseline = source.baseline(set_proof, cache or Path(tmp) / "cache")
+            stage_fn = partial(stage, match=baseline)
+            if images is None and Path(path).suffix.casefold() != ".json":
+                # A pickup often lives beside old renders. Do not silently import them.
+                images = Path(tmp) / "no-extra-pictures"
+                images.mkdir()
         doc, roles = import_studies(path, root, images, credits, name, fps)
-        report = compile_set(root, doc, roles, guide, guide_path.parent if guide_path else None)
+        if source is not None:
+            doc = source.studies(root, doc, roles)
+        report = compile_set(
+            root, doc, roles, guide, guide_path.parent if guide_path else None, source=source
+        )
         result = dict(
             ok=True,
             rendered=False,
@@ -662,6 +698,8 @@ def design(
             setting=report["setting"],
             review=report["analysis"]["review"],
         )
+        if source is not None:
+            result["reused_set"] = source.record
         report.update(views=[], preview_height=preview_height)
         if not draft_only:
             work = cache or Path(tmp) / "cache"
@@ -684,7 +722,7 @@ def design(
                 work,
                 cameras_from,
                 protect_views,
-                stage,
+                stage_fn,
                 lock_mounts=lock_mounts,
             )
             if protect_views:
@@ -693,6 +731,8 @@ def design(
             if trial["ok"]:
                 staged = read(root / "shoot" / "stage.json")
                 ledger = staged["sets"]["set"]
+                if source is not None:
+                    source.verify(ledger)
                 if checks := composition.checks(staged["shots"]):
                     result["composition_checks"] = report["composition_checks"] = checks
                 if spans := composition.checks(staged["shots"], "span"):
@@ -752,6 +792,16 @@ def design(
                 if features:
                     result["room_checks"] = report["room_checks"] = features
                     result["review"] = report["analysis"]["review"]
+                from .model_record import inspect as inspect_models
+
+                receipt = inspect_models(root, work, project=view.p if view is not None else None)
+                write_json(root / "set-proof.json", receipt)
+                report["set_proof"] = dict(
+                    sha256=checksum(root / "set-proof.json"),
+                    models=len(receipt["models"]),
+                    anchors=len(receipt["anchors"]),
+                )
+                result["set_proof"] = out / "set-proof.json"
                 for key in ("cameras_from_sha256", "locked_mounts"):
                     if key in trial:
                         result[key] = report[key] = trial[key]

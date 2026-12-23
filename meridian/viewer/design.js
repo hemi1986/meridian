@@ -7,6 +7,9 @@ const methods={region:"Ausschnitt",nearest:"Farbannäherung",guide:"Regievorgabe
 const modes={orbit:"Bogen",hold:"Stativ",approach:"Annäherung",depart:"Rückfahrt",cross:"Querfahrt",crane:"Hub"};
 const issues={prop_lighting:"Treffer der Lichtachse prüfen.",prop_neighbour:"Abstand und Anordnung prüfen.",conflicting_placement:"Widersprüchliche Positionen im Storyboard.",cyclic_placement:"Widersprüchliche Reihenfolge der Gegenstände.",layout:"Standfläche prüfen.",measurement:"Maß prüfen.",lightning:"Blitzkanal prüfen.",no_subject_word:"Kein bekanntes Motiv erkannt. Ziel kontrollieren.",confirm_action:"Ablauf und Zeitpunkt der Bewegung prüfen.",performance_requires_asset:"Für eine Figur wird eine eigene Aufnahme oder ein Modell benötigt.",outside_setting:"Das Motiv passt nicht zum gewählten Ort.",unsupported_count:"Menge außerhalb des unterstützten Bereichs.",implicit_fallback:"Vorgeschlagenes Ziel prüfen."};
 Object.assign(issues,{
+    fixed_condition:"Bedingungen des früheren Drehs.",
+    fixed_detail:"Detailstufe des früheren Drehs.",
+    fixed_object:"Unveränderte Ausstattung.",
     conflicting_composition:"Mehrere Bildpositionen im Text. Bitte den gewünschten Bildpunkt festlegen.",
     composition_subject:"Das erwähnte Motiv und das gewählte Kameraziel weichen voneinander ab.",
     room_visibility:"Anteil des Raumdetails oder Ausblick durch das Fenster prüfen.",
@@ -455,6 +458,17 @@ if(plan.staged&&plan.cameras_from_sha256){
     $("context").textContent=settings[plan.setting]+"   /   Gleiche Kamerafahrten in beiden Formaten";
     $("preview").textContent+=" Für alle "+fmt(plan.frames,0)+" Bilder stimmen Kameraposition, Ausrichtung, Bildwinkel, Schärfe und Belichtung mit der Vorlage überein.";
     add("a",$("links"),"Kameraprüfung ↗").href="shoot/stage.json";
+}
+if(plan.set_proof)add("a",$("links"),"Modellnachweis ↗").href="set-proof.json";
+if(plan.staged&&plan.reused_set?.verified){
+    const ref=plan.reused_set;
+    $("context").textContent=settings[plan.setting]+"   /   Drehort bestätigt";
+    $("preview").textContent+=" Die "+fmt(ref.objects,0)+" Objekte, ihre Standorte und das Licht stimmen mit „"+ref.title+"“ überein.";
+    if(ref.model_check){
+        const check=ref.model_check;
+        $("preview").textContent+=" Für "+fmt(check.models,0)+" Modelle und "+fmt(check.anchors,0)+" Bezugspunkte stimmen die Daten mit dem früheren Modellnachweis überein.";
+    }
+    add("a",$("links"),"Setprüfung ↗").href="shoot/stage.json";
 }
 
 // Support-local envelopes come from the assembled meshes, independent of the camera.
