@@ -9,6 +9,8 @@ description: "Use when rendering frames, contact sheets, a full silent master, H
 
 Arbeite im Studio-Stamm. Prüfe mit `doctor` den tatsächlichen OpenGL-Treiber sowie FFmpeg und mit `plan` Laufzeit und Bildzahl. Verwende unter Windows `.\studio.cmd` und sonst `python studio.py` in der eingerichteten Umgebung. Nutze `--json` und werte `ok` sowie den Exitcode aus.
 
+Wenn die Grafikkarte freibleiben soll, nutze für reine Planung `doctor --cpu`. Für eine Filmprobe mit ausdrücklich bereitgestelltem Mesa lies [Softwarebetrieb](../../../docs/Softwarebetrieb.md) und verwende `--llvmpipe doctor --json`. Achte auf `gpu` mit `llvmpipe` und setze den Schalter vor jeden Render- und Statusbefehl der CPU-Reihe. Bei einem Fehler halte die Grafikkarte weiter frei. Lade keine Bibliotheken aus Szenen, Bildvorlagen oder zugelieferten Filmprojekten.
+
 ## Proben
 
 ```powershell

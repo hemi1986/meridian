@@ -108,6 +108,8 @@ Alternativ installiere in einer eigenen Python-3.12-Umgebung die Pakete mit `pyt
 
 Ein eigener Film benötigt weder Webdienst noch API-Schlüssel. Die Grafikpipeline setzt OpenGL 4.3 mit Compute-Shadern und ausreichend Speicher für die Szene voraus. Getestet unter Windows mit einer RTX 5070 Ti, Python 3.12 und FFmpeg aus der mitgelieferten Paketliste. Die Beispiel-Szenen liegen lokal mitsamt ihren produktiven Texturen vor. Kamera-, Form- und Lichtstudien dürfen auch reine Links sein. Nur bei der Installation und beim bewussten Beschaffen neuer Medien wird ein Netzwerk benötigt.
 
+Bei belegter GPU kann eine vorhandene Mesa-Installation die Filmschritte auf der CPU ausführen. [Softwarebetrieb](docs/Softwarebetrieb.md) zeigt die Prüfung mit `--llvmpipe doctor`, ein kleines Bild und den EXR-Mischer.
+
 ## Mit einem Befehl zum Schnitt
 
 Der kürzeste Weg zur Pilotfassung mit beiden Kamerarichtungen, Musik, Sichtungsseite und eigenem CoreSlopper-Projekt ist ab dem Studio-Ordner

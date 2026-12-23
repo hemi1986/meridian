@@ -7,6 +7,7 @@ import moderngl as gl
 import numpy as np
 
 from .bvh import clear_sphere
+from .device import backend, software_context
 from .generators import finishes
 from .generators import hardware as mat
 from .geo import Y, Z, unit
@@ -32,6 +33,9 @@ def shader(name, *, medium_shadows=False, channels=0, rain=False):
 
 def context():
     import sys
+
+    if backend() == "llvmpipe":
+        return software_context(gl.create_standalone_context)
 
     try:
         return gl.create_standalone_context(require=430)
@@ -361,6 +365,7 @@ class Transport:
         self.illum["reflectedLights"] = env.reflected_lights
         self.illum["cardCount"] = len(self.panels)
         self.key = digest(
+            backend(),
             self.illum,
             self.panels,
             self.channels,

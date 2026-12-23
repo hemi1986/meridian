@@ -61,6 +61,11 @@ PROJECTS = {
 def parser():
     a = Parser(prog="studio", description="Meridian Studio · local 3D production")
     a.add_argument("--version", action="version", version=__version__)
+    a.add_argument(
+        "--llvmpipe",
+        action="store_true",
+        help="Require software OpenGL for this invocation. Requires external Mesa.",
+    )
     sub = a.add_subparsers(dest="command", required=True)
 
     def cmd(name, help):
@@ -522,6 +527,7 @@ def doctor(cpu=False):
     )
     if cpu:
         return dict(**report, gpu_checked=False)
+    from .device import backend, worker_limit
     from .light import context
 
     c = context()
@@ -529,6 +535,8 @@ def doctor(cpu=False):
         return dict(
             **report,
             gpu=c.info["GL_RENDERER"],
+            requested_device=backend(),
+            software_threads=worker_limit() if backend() == "llvmpipe" else None,
             opengl=c.info["GL_VERSION"],
             ssbo_max=c.info["GL_MAX_SHADER_STORAGE_BLOCK_SIZE"],
         )
@@ -972,10 +980,13 @@ def main(argv=None):
     argv = list(argv if argv is not None else sys.argv[1:])
     pretty = "--json" not in argv
     try:
+        from .device import render_device
         from .pacing import limit_gpu
 
         options = parser().parse_args([a for a in argv if a != "--json"])
-        with limit_gpu(getattr(options, "gpu_duty", 100)):
+        if options.llvmpipe and options.command == "doctor" and options.cpu:
+            raise ValueError("doctor --cpu skips OpenGL. To test Mesa, run --llvmpipe doctor")
+        with render_device(options.llvmpipe), limit_gpu(getattr(options, "gpu_duty", 100)):
             response = execute(options)
         result = {"ok": True, **response}
         print(dumps(result, pretty))

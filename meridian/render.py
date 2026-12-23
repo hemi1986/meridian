@@ -8,6 +8,7 @@ import numpy as np
 from PIL import Image
 
 from . import __version__
+from .device import backend
 from .generators import finishes
 from .geo import rgb
 from .io import PACKAGE, digest, revision
@@ -102,6 +103,7 @@ class Profile:
         inputs = {k: r["sha256"] for k, r in p.refs.items() if r["role"] in RENDER_ROLES}
         return digest(
             __version__,
+            backend(),
             revision(*files),
             asdict(self),
             p.scene.seed,
