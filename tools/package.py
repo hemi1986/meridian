@@ -76,6 +76,7 @@ CODE = (
     "fixtures/fundus/Storyboard.md",
     "fixtures/nah/Regie.yaml",
     "fixtures/nah/Storyboard.md",
+    "fixtures/nah/Automatik.md",
     "fixtures/nordkai/studio/prefabs/*.yaml",
     "fixtures/studio/prefabs/*.yaml",
 )

@@ -576,7 +576,18 @@ def design(
             if trial["ok"]:
                 ledger = read(root / "shoot" / "stage.json")["sets"]["set"]
                 report["stage"] = {k: ledger[k] for k in ("objects", "triangles", "signature")}
+                from .dressing import check_neighbours
+                from .lamp_placement import summarize
                 from .photo_layout import check_staged
+
+                if plans := {k: v for k, v in ledger["surfaces"].items() if "size_m" in v}:
+                    report["tabletops"] = plans
+                if neighbours := check_neighbours(ledger, report["analysis"]["review"]):
+                    result["prop_neighbours"] = report["prop_neighbours"] = neighbours
+                    result["review"] = report["analysis"]["review"]
+                if lights := summarize(ledger, report["analysis"]["review"]):
+                    result["prop_lighting"] = report["prop_lighting"] = lights
+                    result["review"] = report["analysis"]["review"]
 
                 if marks := check_staged(report["objects"], ledger):
                     result["placements"] = report["placements"] = marks

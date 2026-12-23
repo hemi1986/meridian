@@ -146,6 +146,9 @@ class Adviser:
             return None
         if (
             item.get("placement")
+            or item.get("lit_by")
+            or item.get("beside")
+            or any(key in (other.get("lit_by"), other.get("beside")) for other in self.objects.values())
             or key in self.subjects
             or item.get("count") != 1
             or (opt and (opt.at or opt.pos))

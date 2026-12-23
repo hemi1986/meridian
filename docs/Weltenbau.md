@@ -54,6 +54,8 @@ Für eine Messung markierst du eine Strecke bekannter Länge (`baseline`, `basel
 
 ## Objekte in der Nahaufnahme
 
+Bei zusammengehörigen Requisiten beschreibt ein kurzer Satz die [Anordnung auf der Ablage](Anordnung.md). Die Gruppe aus Lampe, Buch und Tasse lässt sich in `Design.html#surface` vermessen. Prüfe `prop_lighting` und `prop_neighbours`, bevor du die Kamera festlegst.
+
 `design` prüft vor der Einrichtung, welche Einstellungen feine Geometrie brauchen. [Die Kamera am Tisch](Nahaufnahmen.md) zeigt die Auswahl bei Geschirr, Büchern und Arbeitsplatten, die Grenzen der Texterkennung und einen Vergleich bei unveränderter Kamerafahrt. Unter `analysis.close_detail_shots` steht, aus welcher Zeile eine Anforderung stammt. Im Haus kann die Nahaufnahme einer Schale auch die zugehörige Tischplatte ändern. Überprüfe nach einem Wechsel die Auflagen erneut.
 
 ## Die Kamera im Haus

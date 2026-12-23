@@ -45,6 +45,8 @@ Vergleiche danach im neuen `stage.json` pro Ort `detail.parts`, `detail.translat
 
 ## Prüfen und übergeben
 
+Für eine [Gruppe auf derselben Ablage](../../../docs/Anordnung.md) prüfe in `stage.json` unter `sets.<ID>.surfaces.<Ablage>.items` die tatsächlichen Positionen. Kontrolliere `light.axis_hit.target`, `light.probe` und `neighbour.matched`. Erhalte Bildmessungen und feste Punkte. Gib bei `unavailable_light` die Ursache und bei einem bewegten Set die fehlende Filmprobe an.
+
 ```powershell
 .\studio.cmd stage fixtures\pump-story.yaml --plan-only --json
 .\studio.cmd stage fixtures\pump-story.yaml --out .work\akt-1 --json

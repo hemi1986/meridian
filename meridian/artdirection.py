@@ -14,7 +14,7 @@ from typing import Annotated, Literal, get_args
 
 from pydantic import Field, model_validator
 
-from .layout import Pair, Zone
+from .layout import Pair, Relative, Zone, depths
 from .prop_library import PropEntry
 from .spec import Anchor, Color, Name, Point, Record, Weather
 
@@ -181,7 +181,7 @@ STOCK = {
         "kiste* holzkiste* obstkiste* crate* box boxes", "set.crate@1", ("color:wood", "bands:metal")
     ),
     "ledger": Stock(
-        "buch buecher* band baende* notizbuch* kladde* hauptbuch* kassenbuch* einband* book books ledger* journal* notebook*",
+        "buch buches buecher* band baende* notizbuch* kladde* hauptbuch* kassenbuch* einband* book books ledger* journal* notebook*",
         "set.ledger@1",
         ("color:leather",),
         "table",
@@ -428,7 +428,7 @@ class Observation(Record):
         return self
 
 
-class Request(Record):
+class Request(Relative):
     """Override a named suggestion or supply a versioned built-in recipe."""
 
     kind: Name | None = None
@@ -445,6 +445,8 @@ class Request(Record):
 
     @model_validator(mode="after")
     def consistent(self):
+        if self.partner and (self.pos is not None or (self.count or 1) != 1):
+            raise ValueError("lit_by or beside needs a single prop on a shared surface")
         if self.asset and self.kind:
             raise ValueError("choose a stock kind or a versioned asset")
         if sum(x is not None for x in (self.at, self.zone, self.pos)) > 1:
@@ -482,6 +484,7 @@ class Guide(Record):
     weather: Weather | None = None
     density: Literal["bare", "sparse", "normal", "rich"] = "normal"
     auto_closeups: bool = Field(True, strict=True, exclude_if=lambda enabled: enabled)
+    auto_relations: bool = Field(True, strict=True, exclude_if=lambda enabled: enabled)
     palette: dict[Slot, Color] = Field(default_factory=dict)
     observations: list[Observation] = Field(default_factory=list, max_length=128)
     exclude: list[Name] = Field(default_factory=list, max_length=100)
@@ -507,7 +510,22 @@ class Guide(Record):
             for key in observation.measured_objects():
                 if key in self.exclude:
                     raise ValueError(f"{key}: measured and excluded")
+        depths({key: q.partner for key, q in self.objects.items() if q.partner})
         for key, entry in self.objects.items():
+            if entry.beside and (
+                entry.beside in self.exclude
+                or entry.beside not in self.objects.keys() | STOCK.keys() | self.props.keys()
+            ):
+                raise ValueError(f"{key}: beside needs another prop in this set")
+            if entry.lit_by:
+                lamp = self.objects.get(entry.lit_by, Request())
+                if (
+                    entry.lit_by == key
+                    or entry.lit_by in self.exclude
+                    or (lamp.kind or entry.lit_by) != "lamp"
+                    and lamp.asset != "set.lamp@1"
+                ):
+                    raise ValueError(f"{key}: lit_by expects a separate desk lamp in this set")
             if key in self.props and (
                 entry.asset or entry.kind or entry.params or entry.color or entry.wear is not None
             ):
@@ -666,6 +684,10 @@ def mentions(text, lookup=None):
     hits, negative, modifiers = {}, {}, {}
     for context, word, minus, prop in phrases(text, lookup):
         options = [prop] if prop else stock_words(word)
+        # A standalone "Buchs" can be a box tree. The genitive article
+        # distinguishes the insert "des abgewetzten Buchs".
+        if not prop and word == "buchs" and set(context) & {"des", "eines", "dieses", "seines", "ihres"}:
+            options = ["ledger"]
         # "We see a gate" is not a request for open water. German articles and
         # prepositions identify the noun, including an intervening adjective.
         if (
@@ -714,14 +736,25 @@ def prop_targets(guide):
     return requested
 
 
+def timed_location(token):
+    """Recognize time prefixes only on words already known as locations."""
+    for prefix, label in (("nacht", "night"), ("morgen", "dawn"), ("abend", "dusk")):
+        if token.startswith(prefix):
+            place = token[len(prefix) :].removeprefix("-")
+            if any(matches(place, pattern) for pattern in SETTINGS.values()):
+                return place, label
+    return token, None
+
+
 def location(text, explicit, hits):
     if explicit:
         return explicit
     scores = {k: 0 for k in SETTINGS}
     for _, token, minus in clauses(text):
         if not minus:
+            place, _ = timed_location(token)
             for k, pattern in SETTINGS.items():
-                scores[k] += int(matches(token, pattern))
+                scores[k] += int(matches(place, pattern))
     # A pump or a desk belongs in many places. A named setting outranks a single prop.
     if hits.keys() & {"lake", "pier"} and not hits.keys() & {"brook", "house", "shrine", "houseglass"}:
         return "shore"
@@ -776,7 +809,14 @@ def condition(text, guide):
         if has("ueberwucher* moos* vermoost* verwilder* overgrown moss* dschungel* jungle*")
         else age * 0.36
     )
-    light = "day"
+    light = "night" if has("nachtdienst* nachtschicht* nightshift") else "day"
+    for token in tokens:
+        _, time_of_day = timed_location(token)
+        if time_of_day:
+            light = time_of_day
+            break
+    if has("tagsueber mittag* tageslicht* daytime daylight"):
+        light = "day"
     for name, cue in (
         ("dawn", "morgen* frueh* daemmer* sunrise dawn morning"),
         ("dusk", "abend* sunset dusk"),
@@ -1018,6 +1058,9 @@ def describe(doc, text, guide):
         if seen(b.text, "tropfen* droplet* trifft* loest bewegt* zerbricht* faehrt* opens* oeffnet*"):
             review.append(dict(shot=key, issue="confirm_action", text=b.text))
         rows.append(dict(shot=key, words=signals, absent=list(omitted)))
+    from .prop_cues import collect
+
+    cues = collect(guide, doc, prose, lookup, review)
     beverages = {}
     for label, choices in drinks.items():
         if len(set(choices.values())) == 1:
@@ -1030,6 +1073,7 @@ def describe(doc, text, guide):
         setting=setting,
         **({"close_detail_shots": inserts} if inserts else {}),
         **({"drinks": beverages} if beverages else {}),
+        **({"placement_cues": cues} if cues else {}),
         **({"pier_hitch": True} if setting == "shore" and "pier" in found and mooring(story) else {}),
         **({"fibre_detail_shots": yarn} if yarn else {}),
         **(

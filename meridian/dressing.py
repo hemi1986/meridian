@@ -2,7 +2,9 @@
 
 import numpy as np
 
-from .layout import EPS, Footprint, arrange, from_pixel
+from . import lamp_placement
+from .group_placement import pack
+from .layout import EPS, NEIGHBOUR_TOLERANCE, Footprint, PlacementGoal, from_pixel
 from .venue import calibration, extents
 
 # Tolerate tiny seams and stamped face relief, not a missing plank.
@@ -126,6 +128,56 @@ class Support:
         return None
 
 
+def neighbours(items, footprints, gap):
+    """Align the centres along the depth axis, including asymmetric handles."""
+    sizes = {item.name: item.size for item in footprints}
+    result = {}
+    for g in items:
+        partner = g.instruction.beside
+        if not partner:
+            continue
+        distance = (sizes[partner][0] + sizes[g.name][0]) / 2 + max(gap, 0.036)
+        side = g.instruction.side
+        result[g.name] = PlacementGoal(
+            partner, (-distance if side == "left" else distance, 0.0), either_side=side is None
+        )
+    return result
+
+
+def compare(goal, subject, other):
+    delta = np.subtract(subject["center_m"], other["center_m"])
+    lo, hi = np.array([subject["lower_m"], subject["upper_m"]])[:, [0, 2]]
+    a, b = np.array([other["lower_m"], other["upper_m"]])[:, [0, 2]]
+    choices = list(goal.choices(other["center_m"]))
+    error = min(float(np.linalg.norm(np.subtract(point, subject["center_m"]))) for point in choices)
+    side = "right" if lo[0] >= b[0] - EPS else "left" if hi[0] <= a[0] + EPS else None
+    requested = None if goal.either_side else "right" if goal.offset[0] > 0 else "left"
+    return dict(
+        other=goal.partner,
+        requested=requested,
+        side=side,
+        gap_m=float(np.linalg.norm(np.maximum(0, np.maximum(a - hi, lo - b)))),
+        offset_m=delta.tolist(),
+        error_m=error,
+        matched=bool(side and side == (requested or side) and error <= NEIGHBOUR_TOLERANCE + EPS),
+    )
+
+
+def check_neighbours(ledger, review):
+    result = {}
+    for key, surface in ledger["surfaces"].items():
+        for name, row in surface["items"].items():
+            if "neighbour" not in row:
+                continue
+            info = row["neighbour"]
+            result[name] = dict(on=key, center_m=row["center_m"], **info)
+            if not info["matched"]:
+                review.append(
+                    dict(issue="prop_neighbour", object=name, source=info["other"], reason="off_target")
+                )
+    return result
+
+
 def dress(venue, project, objects, groups, carried, *, locked=None):
     selected = [g for g in groups if g.surface]
     if not selected:
@@ -178,7 +230,13 @@ def dress(venue, project, objects, groups, carried, *, locked=None):
                     return f"overlap with {other} on {host}"
             return support.accepts(item, x, z, sizes[item.name])
 
-        centers = arrange(shelf, footprints, venue.seed, fit=fits)
+        unavailable = {}
+        lights = lamp_placement.goals(project, items, bounds, shelf.gap, unavailable)
+        near = neighbours(items, footprints, shelf.gap)
+        preferred = {g.name: g.instruction.prefer_zone for g in items if g.instruction.prefer_zone}
+        masks = lamp_placement.neighbour_masks(project, items, bounds, lights, near, shelf.gap)
+        check = lamp_placement.beam_filter(project, items, bounds) if lights else None
+        centers = pack(shelf, footprints, venue.seed, fits, lights, near, preferred, masks, check)
         rows = {}
         for g, item in zip(items, footprints, strict=True):
             x, z = centers[g.name]
@@ -203,7 +261,15 @@ def dress(venue, project, objects, groups, carried, *, locked=None):
                     raise ValueError(f"{name}/{item.name}: {failure}")
                 if evidence:
                     rows[g.name]["joints"] = evidence
+        for subject, reason in unavailable.items():
+            rows[subject]["unavailable_light"] = reason
+        for subject, goal in lights.items():
+            rows[subject]["light"] = lamp_placement.describe(goal, rows[subject], rows[goal.partner])
+        for subject, goal in near.items():
+            rows[subject]["neighbour"] = compare(goal, rows[subject], rows[goal.partner])
         report[name] = dict(
             on=shelf.on, origin_m=support.origin.tolist(), items=rows, pixel_to_surface=survey
         )
+        if lights or near:
+            report[name].update(size_m=shelf.size, gap_m=shelf.gap, keep_clear_m=shelf.keep_clear)
     return list(result.values()), report

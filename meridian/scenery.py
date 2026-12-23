@@ -172,6 +172,9 @@ def choose(analysis, guide):
         items[k] = "guide"
     for k in analysis["words"]:
         suggest(k, "storyboard")
+    for item in guide.objects.values():
+        if item.partner:
+            suggest(item.partner, "lit_by" if item.lit_by else "beside")
     for k in analysis["observations"]:
         suggest(k, "observation")
     for k in prop_targets(guide):
@@ -450,6 +453,23 @@ class Arrangement:
 
             if hints["surface"] in get_args(fields["surface"].annotation):
                 params["surface"] = hints["surface"]
+        if stock.asset == "set.ledger@1" and kind == "ledger":
+            notes = self.analysis["modifiers"].get(kind, [])
+            # Number of groups and books per stack are separate controls.
+            if "count" in hints or any(
+                set(context) & {"ein", "eines", "einem", "einen", "des", "das", "a", "one", "single"}
+                for context in notes
+            ):
+                if "count" not in opt.params:
+                    params.setdefault("count", 1)
+            if (
+                self.guide.wear is None
+                and "wear" not in hints
+                and any(
+                    matches(word, "abgewetzt* scuffed threadbare") for context in notes for word in context
+                )
+            ):
+                params["wear"] = 0.82
         if hints.get("low") and kind == "table":
             params["height"] = 0.37 if self.setting == "valley" else 0.57
         color_field = next(iter(channels), "color")
@@ -1208,7 +1228,10 @@ class Arrangement:
 
     def build(self):
         params = {"valley": self.valley, "shore": self.shore}.get(self.setting, self.interior)()
+        from .prop_cues import bind
+
         self.dress()
+        bind(self)
         self.photographs.attach(self.audit)
         venue = Venue(
             version=1,

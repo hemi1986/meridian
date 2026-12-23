@@ -13,7 +13,7 @@ from .catalog import EngineHall, HallFinish, recipe
 from .detail import Detail
 from .geo import RY
 from .io import digest, local, read
-from .layout import EPS, Floor, Footprint, Pair, Zone, arrange, from_pixel, overlap
+from .layout import EPS, Floor, Footprint, Pair, Relative, Zone, arrange, depths, from_pixel, overlap
 from .motion import Rig, pose
 from .spec import (
     Anchor,
@@ -48,7 +48,7 @@ class Swatch(Record):
         return self
 
 
-class Place(Record):
+class Place(Relative):
     """Object or prefabricated group. Only the base is aligned, preserving all internal mounts."""
 
     id: Name
@@ -64,6 +64,7 @@ class Place(Record):
     yaw: float = Field(0, ge=-360, le=360)
     refs: list[RefId] = Field(default_factory=list)
     yaw_jitter: float = Field(0, ge=0, le=180)
+    prefer_zone: Zone | None = Field(None, exclude_if=lambda q: q is None)
 
     @model_validator(mode="after")
     def consistent(self):
@@ -71,6 +72,8 @@ class Place(Record):
             self.prefab and (self.params or self.finish_map or self.edge_mm)
         ):
             raise ValueError(f"{self.id}: choose an asset with params or one prefab")
+        if self.prefer_zone and (self.at is not None or self.pixel is not None or self.zone != "any"):
+            raise ValueError(f"{self.id}: prefer_zone is only for a freely movable lamp")
         if self.at is not None or self.pixel is not None:
             if self.count != 1 or self.zone != "any" or (self.at is not None and self.pixel is not None):
                 raise ValueError(f"{self.id}: pin one item by either at or pixel, without a zone")
@@ -136,6 +139,30 @@ class Venue(Record):
         placements = self.place + [p for deck in self.surfaces.values() for p in deck.items]
         if len({p.id for p in placements}) != len(placements):
             raise ValueError("duplicate placement name")
+        if any(p.partner or p.prefer_zone for p in self.place):
+            raise ValueError("lit_by or beside requires a shared packing surface")
+        for surface in self.surfaces.values():
+            by_id = {p.id: p for p in surface.items}
+            depths({p.id: p.partner for p in surface.items if p.partner})
+            if any(
+                p.prefer_zone and not any(q.lit_by == p.id for q in surface.items) for p in surface.items
+            ):
+                raise ValueError("prefer_zone requires a lamp used by lit_by")
+            for p in surface.items:
+                if not p.partner:
+                    continue
+                other = by_id.get(p.partner)
+                if not other or p.count != 1 or other.count != 1:
+                    raise ValueError(f"{p.id}: use two individual props on the same surface")
+                if not p.lit_by:
+                    continue
+                lamps = [
+                    lamp
+                    for lamp in self.environment.panels
+                    if lamp.attach and lamp.attach.partition(":")[0] == other.id
+                ]
+                if len(lamps) != 1:
+                    raise ValueError(f"{p.id}: lit_by needs exactly one panel attached to {p.lit_by}")
         if len({(s.object, s.field) for s in self.swatches}) != len(self.swatches):
             raise ValueError("use a single swatch per object and colour field")
         return self

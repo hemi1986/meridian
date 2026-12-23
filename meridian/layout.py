@@ -13,7 +13,7 @@ import numpy as np
 from pydantic import Field, model_validator
 
 from .io import digest
-from .spec import Record, RefId
+from .spec import Name, Record, RefId
 
 Pair = tuple[float, float]
 Rect = tuple[float, float, float, float]
@@ -36,6 +36,7 @@ ZONES = (
     ("front-left", "front", "front-right"),
 )
 EPS = 1e-7
+NEIGHBOUR_TOLERANCE = 0.04
 
 
 class Survey(Record):
@@ -129,13 +130,133 @@ def overlap(a, b, gap):
     )
 
 
-def arrange(floor, items, seed, *, fit=None):
+class Relative(Record):
+    """One optional placement preference in the support's local frame."""
+
+    lit_by: Name | None = Field(None, exclude_if=lambda q: q is None)
+    beside: Name | None = Field(None, exclude_if=lambda q: q is None)
+    side: Literal["left", "right"] | None = Field(None, exclude_if=lambda q: q is None)
+
+    @model_validator(mode="after")
+    def preference(self):
+        if self.lit_by and self.beside:
+            raise ValueError("choose a single placement goal, lit_by or beside")
+        if self.side and not self.beside:
+            raise ValueError("side requires beside")
+        return self
+
+    @property
+    def partner(self):
+        return self.lit_by or self.beside
+
+
+def depths(partners):
+    """Rank the directed placement chains, rejecting cycles before packing."""
+    level = {}
+    for name in sorted(partners):
+        path = []
+        while name not in level and name in partners:
+            if name in path:
+                raise ValueError(f"{name}: cyclic placement relationship")
+            path.append(name)
+            name = partners[name]
+        height = level.setdefault(name, 0)
+        for key in reversed(path):
+            height += 1
+            level[key] = height
+    return level
+
+
+@dataclass(frozen=True)
+class PlacementGoal:
+    """A preferred displacement from another prop on the same support.
+
+    For a short prop only the part of its partner that reaches down to
+    this height can collide. The reduced bounds are relative to its centre.
+    """
+
+    partner: str
+    offset: Pair
+    lower_box: Rect | None = None
+    either_side: bool = False
+
+    def choices(self, center, reverse=False):
+        dx, dz = self.offset
+        if reverse:
+            dx, dz = -dx, -dz
+        # If either side is valid, start with the one offering more room.
+        if self.either_side and center[0] > 0:
+            dx = -abs(dx)
+        elif self.either_side:
+            dx = abs(dx)
+        yield center[0] + dx, center[1] + dz
+        if self.either_side:
+            yield center[0] - dx, center[1] + dz
+
+    def occupied(self, box):
+        if self.lower_box is None:
+            return box
+        x, z = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+        a, b, c, d = self.lower_box
+        return x + a, z + b, x + c, z + d
+
+
+def closest(item, bounds, ideal, blocked, gap):
+    """Project onto a rectangle with rectangular obstacles, nearest first."""
+    from heapq import merge
+
+    x0, z0, x1, z1 = bounds
+    tx, tz = ideal
+    xs = {x0, x1, max(x0, min(x1, tx))}
+    zs = {z0, z1, max(z0, min(z1, tz))}
+    dx, dz = (v / 2 + gap for v in item.size)
+    for a, b, c, d in blocked:
+        xs.update((a - dx, c + dx))
+        zs.update((b - dz, d + dz))
+    xs = sorted(x for x in xs if x0 - EPS <= x <= x1 + EPS)
+    zs = sorted((z for z in zs if z0 - EPS <= z <= z1 + EPS), key=lambda z: ((z - tz) ** 2, z))
+
+    def column(x):
+        for z in zs:
+            yield (x - tx) ** 2 + (z - tz) ** 2, x, z
+
+    # Lazy merge keeps memory linear even for densely dressed shelves.
+    for _, x, z in merge(*(column(x) for x in xs)):
+        yield x, z
+
+
+def arrange(floor, items, seed, *, fit=None, goals=None, clearances=None):
     """Pinned first, then large constrained objects. Stable order even if the brief is reordered."""
     blocked = {f"aisle #{i + 1}": r for i, r in enumerate(floor.keep_clear)}
     ordered = sorted(items, key=lambda x: (x.at is None, x.zone == "any", -math.prod(x.size), x.name))
     if len(ordered) != len({item.name for item in ordered}):
         raise ValueError("duplicate floor placement id")
     limits = {item.name: item.bounds(floor) for item in ordered}
+    goals = goals or {}
+    if goals:
+        rank = depths({name: goal.partner for name, goal in goals.items()})
+        if rank.keys() - limits.keys():
+            raise ValueError("use partners on the same surface")
+        ordered.sort(key=lambda i: (i.at is None, rank.get(i.name, len(rank) + 1)))
+
+    def obstacle_box(name, other, rect):
+        goal = goals.get(name)
+        if goal and other == goal.partner:
+            return goal.occupied(rect)
+        mask = clearances.get((name, other)) if clearances else None
+        return mask.occupied(rect) if mask else rect
+
+    def conflicts(item, rect, other, box):
+        if clearances:
+            if (mask := clearances.get((item.name, other))) is not None:
+                return mask.blocked(rect, box)
+            if (mask := clearances.get((other, item.name))) is not None:
+                return mask.blocked(box, rect)
+        if goals:
+            # The fixed member may be either the source or the subject.
+            rect = obstacle_box(other, item.name, rect)
+            box = obstacle_box(item.name, other, box)
+        return overlap(rect, box, floor.gap)
 
     def candidates(item):
         x0, z0, x1, z1 = limits[item.name]
@@ -145,6 +266,30 @@ def arrange(floor, items, seed, *, fit=None):
                 raise ValueError(f"{item.name}: pinned footprint crosses the floor margin")
             yield x, z
             return
+        if goals:
+            goal = goals.get(item.name)
+            if goal:
+                targets = list(goal.choices(result[goal.partner]))
+                obstacles = [obstacle_box(item.name, k, r) for k, r in blocked.items()]
+            else:
+                fixed = [
+                    list(q.choices(result[k], True))
+                    for k, q in goals.items()
+                    if q.partner == item.name and k in result
+                ]
+                targets = (
+                    []
+                    if not fixed
+                    else fixed[0]
+                    if len(fixed) == 1
+                    else [np.mean([p[0] for p in fixed], axis=0)]
+                )
+                obstacles = blocked.values()
+            if targets:
+                for x, z in targets:
+                    if x0 - EPS <= x <= x1 + EPS and z0 - EPS <= z <= z1 + EPS:
+                        yield x, z
+                yield from closest(item, (x0, z0, x1, z1), targets[0], obstacles, floor.gap)
         rng = random.Random(digest("placement-1", seed, item.name))
         # Prefer legible groupings, then probe free space. Include exact edge contacts
         # so a tight fit does not depend on a lucky floating-point sample.
@@ -178,7 +323,7 @@ def arrange(floor, items, seed, *, fit=None):
             if attempts > 50000:
                 return False
             rect = item.box(x, z)
-            obstacle = next((k for k, r in blocked.items() if overlap(rect, r, floor.gap)), None)
+            obstacle = next((k for k, r in blocked.items() if conflicts(item, rect, k, r)), None)
             if not obstacle and fit is not None:
                 obstacle = fit(item, x, z)
             if obstacle:

@@ -412,6 +412,9 @@ def preflight(name, folder, board, venue, takes, schedule, tmp, cache, opening, 
         del p
         p = Project(tmp / "survey", cache)
     p.compile()
+    from .lamp_placement import verify
+
+    verify(p, dressing)
     # Do not let a change to the cut, camera, or action count as a new physical set.
     neutral = {o.id: o.motion for o in objects}
     fixes = {

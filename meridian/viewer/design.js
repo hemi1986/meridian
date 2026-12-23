@@ -5,8 +5,9 @@ const settings={shore:"Am See",valley:"Bergtal",glasshouse:"Gewächshaus",interi
 const slots={wood:"Holz",plaster:"Putz",paper:"Papier",roof:"Dach",moss:"Moos",leaf:"Blatt",soil:"Erde",stone:"Stein",water:"Wasser",frame:"Rahmen",paint:"Lack",clay:"Ton",metal:"Metall",leather:"Leder",sky:"Himmel"};
 const methods={region:"Ausschnitt",nearest:"Farbannäherung",guide:"Regievorgabe",default:"Grundton"};
 const modes={orbit:"Bogen",hold:"Stativ",approach:"Annäherung",depart:"Rückfahrt",cross:"Querfahrt",crane:"Hub"};
-const issues={layout:"Standfläche prüfen.",measurement:"Maß prüfen.",lightning:"Blitzkanal prüfen.",no_subject_word:"Kein bekanntes Motiv erkannt. Ziel kontrollieren.",confirm_action:"Ablauf und Zeitpunkt der Bewegung prüfen.",performance_requires_asset:"Für eine Figur wird eine eigene Aufnahme oder ein Modell benötigt.",outside_setting:"Das Motiv passt nicht zum gewählten Ort.",unsupported_count:"Menge außerhalb des unterstützten Bereichs.",implicit_fallback:"Vorgeschlagenes Ziel prüfen."};
-const sourceLabels={storyboard:"Storyboard",context:"Ausstattung",guide:"Regie",setting:"Ort",observation:"Bildstudie",support:"Unterbau",camera:"Kameraziel"};
+const issues={prop_lighting:"Treffer der Lichtachse prüfen.",prop_neighbour:"Abstand und Anordnung prüfen.",conflicting_placement:"Widersprüchliche Positionen im Storyboard.",cyclic_placement:"Widersprüchliche Reihenfolge der Gegenstände.",layout:"Standfläche prüfen.",measurement:"Maß prüfen.",lightning:"Blitzkanal prüfen.",no_subject_word:"Kein bekanntes Motiv erkannt. Ziel kontrollieren.",confirm_action:"Ablauf und Zeitpunkt der Bewegung prüfen.",performance_requires_asset:"Für eine Figur wird eine eigene Aufnahme oder ein Modell benötigt.",outside_setting:"Das Motiv passt nicht zum gewählten Ort.",unsupported_count:"Menge außerhalb des unterstützten Bereichs.",implicit_fallback:"Vorgeschlagenes Ziel prüfen."};
+const reasons={unavailable:"Gemeinsame Ablage fehlt",different_supports:"Unterschiedliche Ablagen",multiple_items:"Mehrere Exemplare",ambiguous_lamp:"Mehrere Lampen",unlit:"Lampe ausgeschaltet",outside_beam_axis:"Lichtachse neben dem Ziel",missed_surface:"Lichtachse trifft die Hülle, verfehlt aber das Modell",above_light:"Motiv ragt bis zur Lichtquelle oder darüber",aim_not_down:"Lichtachse zeigt nicht auf die Ablage",no_light:"Kein direkter Beitrag",obstructed:"Direktes Licht überwiegend verdeckt",unchecked_motion:"Prüfe die bewegte Szene im Filmbild",off_target:"Wunschposition belegt oder außerhalb der Ablage"};
+const sourceLabels={lit_by:"Lichtquelle",beside:"Nachbar",storyboard:"Storyboard",context:"Ausstattung",guide:"Regie",setting:"Ort",observation:"Bildstudie",support:"Unterbau",camera:"Kameraziel"};
 function add(tag, box, text, cls){
     const node=document.createElement(tag);
     if(text!=null)node.textContent=String(text);
@@ -55,7 +56,7 @@ if(plan.failure||plan.analysis.review.length||plan.sightlines?.applied){
         }
     }
     for(const entry of plan.analysis.review){
-        add("p",$("review"),[entry.shot,entry.subject,issues[entry.issue]||entry.issue,entry.text].filter(Boolean).join(" · "));
+        add("p",$("review"),[entry.shot,entry.subject||entry.object||entry.objects?.join(', '),issues[entry.issue]||entry.issue,reasons[entry.reason],entry.text].filter(Boolean).join(" · "));
     }
 }
 const views=new Map(plan.views.map(v=>[v.shot,v]));
@@ -279,3 +280,126 @@ if(plan.staged&&plan.cameras_from_sha256){
     $("preview").textContent+=" Für alle "+fmt(plan.frames,0)+" Bilder stimmen Kameraposition, Ausrichtung, Bildwinkel, Schärfe und Belichtung mit der Vorlage überein.";
     add("a",$("links"),"Kameraprüfung ↗").href="shoot/stage.json";
 }
+
+// Support-local envelopes come from the assembled meshes, independent of the camera.
+function supportPlans(){
+    const links=[];
+    for(const [name,deck] of Object.entries(plan.tabletops||{})){
+        for(const [key,row] of Object.entries(deck.items)){
+            if(row.light||row.neighbour)links.push({name,deck,key,row});
+        }
+    }
+    if(!links.length)return;
+    const plot=$("bird"),info=$("comparison");
+    $("surface").hidden=$("surfaceLink").hidden=false;
+    const green="#abd5bd",amber="#f1be87",line="#4a6155";
+    const labels=new Map(Object.entries({table:"Tisch",mug:"Tasse",lamp:"Lampe",ledger:"Buch",crock:"Schale",jar:"Gefäß",pot:"Topf",bottle:"Flasche",drawers:"Schubladenschrank",oil:"Ölkanne",tools:"Werkzeug",paper:"Zeitung"}));
+    function tag(key){
+        if(key==="ledger"&&plan.objects[key]?.params?.count!==1)return "Bücher";
+        return labels.get(key)||key;
+    }
+    const mm=x=>fmt(x*1000,1)+" mm";
+    function svg(tag,attrs){
+        const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+        for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+        plot.append(el);
+        return el;
+    }
+    const box=r=>[r.lower_m[0],r.lower_m[2],r.upper_m[0],r.upper_m[2]];
+    const rect=([x,y,a,b],fill,stroke,attrs={})=>svg("rect",{x,y,width:a-x,height:b-y,fill,stroke,...attrs});
+    const edge=(x,y,a,b,stroke,attrs={})=>svg("line",{x1:x,y1:y,x2:a,y2:b,stroke,...attrs});
+    let chosen=0,zoom=false;
+    function inspectPair(i){
+        chosen=i;
+        for(const [n,b] of Array.from($("pairs").children).entries())b.setAttribute("aria-pressed",n===i);
+        const {key,row,name,deck}=links[i],light=row.light,near=row.neighbour;
+        const source=light?.source||near.other,anchor=deck.items[source];
+        const intent=plan.analysis.placement_cues[key];
+        const [w,d]=deck.size_m,margin=deck.gap_m;
+        const [x0,z0,x1,z1]=box(row),[u0,v0,u1,v1]=box(anchor);
+        const [ax,az]=anchor.center_m,[tx,tz]=row.center_m;
+        let x=-w/2,y=-d/2,width=w,height=d;
+        if(zoom){
+            const pad=0.07*Math.max(x1-x0,z1-z0,u1-u0,v1-v0);
+            x=Math.min(x0,u0)-pad;y=Math.min(z0,v0)-pad;
+            width=Math.max(x1,u1)+pad-x;height=Math.max(z1,v1)+pad-y;
+        }
+        const stroke=Math.max(width,height)/124;
+        plot.replaceChildren();info.replaceChildren();
+        const description=light?tag(key)+" im Lampenlicht":tag(key)+" neben "+tag(source);
+        $("diagramGuide").textContent="Die Rechtecke zeigen den Platzbedarf der gedrehten Modelle. Links und rechts beziehen sich auf die Ablage."+
+            (light?" Die gestrichelte Kontur schließt den Schirm ein. Das Kreuz zeigt die Lichtachse auf Höhe der Oberkante.":"")+
+            (light?.probe?" Die Punkte zeigen die Lichtprobe über der Mitte der Grundfläche.":"");
+        plot.setAttribute("viewBox",[x-stroke,y-stroke,width+2*stroke,height+2*stroke].join(" "));
+        plot.setAttribute("aria-label",description);
+        plot.style.aspectRatio=(width+2*stroke)+" / "+(height+2*stroke);
+        rect([-w/2,-d/2,w/2,d/2],"#121e19",line);
+        rect([-w/2+margin,-d/2+margin,w/2-margin,d/2-margin],"none",line,{"stroke-dasharray":"2 5"});
+        for(const r of deck.keep_clear_m)rect(r,"#302a23","#865a37");
+        for(const [k,r] of Object.entries(deck.items)){
+            if(k!==source&&k!==key)rect(box(r),"#202e27",line);
+        }
+        rect(box(anchor),light?"none":"#473829",amber,{"stroke-dasharray":light?"5 4":"none"});
+        if(light){
+            const [[a,b],[c,e]]=light.obstacle_m;
+            rect([a,b,c,e],"#473829",amber);
+        }
+        rect(box(row),"#274538",green,{"stroke-width":1.6});
+        if(light){
+            const [px,pz]=light.axis_m;
+            const grid=light.probe?.grid||[],peak=Math.max(1e-8,...grid.flat());
+            const span=Math.min(x1-x0,z1-z0)*0.043;
+            grid.forEach((cols,j)=>cols.forEach((val,k)=>{
+                const cx=tx+(x1-x0)*0.6*((k+.5)/cols.length-.5);
+                const cy=tz+(z1-z0)*0.6*((j+.5)/grid.length-.5);
+                svg("circle",{cx,cy,r:span,fill:amber,opacity:.08+.92*val/peak});
+            }));
+            if(light.overhang)rect(box(anchor),"none",amber,{"stroke-dasharray":"5 4"});
+            const [ox,,oz]=light.probe?.emitter_m||[ax,0,az];
+            edge(ox,oz,px,pz,amber,{"stroke-dasharray":"3 4"});
+            svg("circle",{cx:px,cy:pz,r:stroke*1.35,fill:"none",stroke:"#fff"});
+            edge(px-2*stroke,pz,px+2*stroke,pz,"#fff");
+            edge(px,pz-2*stroke,px,pz+2*stroke,"#fff");
+        }else{
+            const start=x0>u0?u1:u0,end=x0>u0?x0:x1;
+            edge(start,az,end,tz,"#fff",{"stroke-dasharray":"3 3"});
+            for(const [cx,cy]of [[start,az],[end,tz]])svg("circle",{cx,cy,r:stroke*.64,fill:"#fff"});
+        }
+        $("deckTitle").textContent=tag(name)+" · "+fmt(w*100,1)+" × "+fmt(d*100,1)+" cm";
+        $("enlarge").setAttribute("aria-pressed",zoom);
+        $("enlarge").textContent=zoom?"Ganze Ablage":"Ausschnitt";
+        $("unit").textContent="X →    Z ↓   ·   "+fmt(width*100,1)+" cm Breite";
+        add("p",info,intent?.basis==="guide"?"Regievorgabe":"Storyboard","label");
+        add("h3",info,description);
+        const dl=add("dl",info);
+        const pair=(k,v)=>{add("dt",dl,k);add("dd",dl,v)};
+        pair("Grün",key);pair("Ocker",source);
+        if(light){
+            pair("Achse bis Mitte",mm(light.offset_m));
+            if(light.axis_hit)pair("Erster Treffer",light.axis_hit.object?tag(light.axis_hit.object):"keiner");
+            pair("Abstand",mm(light.clearance_m));
+            if(light.probe){
+                pair("Freie Strahlen",light.probe.clear_rays+" / "+light.probe.rays);
+                if(light.probe.visibility!=null)pair("Lichtanteil",pc(light.probe.visibility));
+            }
+            add("p",info,light.probe?"Die Helligkeit der Punkte ist auf das Maximum dieser Messung normiert. Der Lichtanteil vergleicht den direkten Beitrag mit freier Sicht auf die Lampe.":"Für dieses Set liegt nur eine geometrische Prüfung vor.","caption");
+        }else{
+            pair("Seite",({right:"rechts",left:"links"})[near.side]||"versetzt");
+            pair("Abstand",mm(near.gap_m));
+            pair("Abweichung",mm(near.error_m));
+            add("p",info,near.matched?"Die beiden Modelle stehen im vorgesehenen Abstand mit höchstens 4 cm Versatz.":"Prüfe feste Positionen, Ablagerand und weitere Gegenstände.","caption");
+        }
+        const index=shots.findIndex(t=>intent?.shots.includes(t.id));
+        if(index!==-1){
+            const a=add("a",info,"Einstellung "+pad(index+1)+" ansehen ↑");
+            a.href="#shots";a.onclick=()=>show(index);
+        }
+    }
+    links.forEach(({key,row},i)=>{
+        const title=tag(key)+" · "+(row.light?"Licht":"Abstand");
+        add("button",$("pairs"),title).onclick=()=>inspectPair(i);
+    });
+    $("enlarge").onclick=()=>{zoom=!zoom;inspectPair(chosen)};
+    inspectPair(0);
+}
+supportPlans();
