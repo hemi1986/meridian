@@ -1,27 +1,25 @@
 """Check that adding modest accessories does not destroy texture detail."""
-from types import SimpleNamespace
+
 import os
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
-
-from meridian.glb import layer_plan, Material
-from meridian.project import Project
-from meridian.render import Profile, Renderer
 from test_plate import make_scene
 from test_skin import actor, create_model, cutout
+
+from meridian.glb import Material, layer_plan
+from meridian.project import Project
+from meridian.render import Profile, Renderer
 
 
 class TexturePools(unittest.TestCase):
     @staticmethod
     def scene(*sizes):
         model = SimpleNamespace(image_sizes=[(n, n) for n in sizes] + [(8192, 8192)])
-        return [
-            SimpleNamespace(model=model, maps={"base": i} if n else {})
-            for i, n in enumerate(sizes)
-        ]
+        return [SimpleNamespace(model=model, maps={"base": i} if n else {}) for i, n in enumerate(sizes)]
 
     def test_unused_image_and_empty_scene(self):
         self.assertEqual(layer_plan([], 4096), ((1, []), (1, [])))
@@ -47,9 +45,14 @@ class TexturePools(unittest.TestCase):
 
     def test_material_extras_are_optional_and_bounded(self):
         basic = Material(None, {})
-        self.assertEqual((basic.coat, basic.fiber, basic.scatter), (0., 0., 0.))
-        for field, value in [("fiber", 1.01), ("scatter_mm", -1), ("coat", True),
-                             ("scatter_mm", float("nan")), ("coat", "1")]:
+        self.assertEqual((basic.coat, basic.fiber, basic.scatter), (0.0, 0.0, 0.0))
+        for field, value in [
+            ("fiber", 1.01),
+            ("scatter_mm", -1),
+            ("coat", True),
+            ("scatter_mm", float("nan")),
+            ("coat", "1"),
+        ]:
             with self.assertRaises(ValueError):
                 Material(None, {"extras": {"meridian": {field: value}}})
 
@@ -57,7 +60,7 @@ class TexturePools(unittest.TestCase):
     def test_diffusion_depth_and_replay(self):
         def surface(doc, add):
             cutout(doc, add)
-            doc["materials"][0].update(extras={"meridian": dict(coat=.52, fiber=.45, scatter_mm=11)})
+            doc["materials"][0].update(extras={"meridian": dict(coat=0.52, fiber=0.45, scatter_mm=11)})
 
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
@@ -71,7 +74,7 @@ class TexturePools(unittest.TestCase):
                 a = r.frame(0, linear=True)
                 field = np.frombuffer(r.scatter.read(), np.float16).reshape(-1, 4)
                 self.assertTrue(np.isfinite(field).all())
-                self.assertGreater(field[:, 3].max(), .14)
+                self.assertGreater(field[:, 3].max(), 0.14)
                 self.assertEqual(field[:, 3].min(), 0)
                 r.frame(12)
                 self.assertTrue(np.isfinite(a).all())

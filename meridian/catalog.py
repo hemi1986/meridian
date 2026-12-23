@@ -952,8 +952,15 @@ def builder_sources(draw):
     if source == "generators/rural.py":
         files.extend(("generators/landscape.py", "generators/atelier.py"))
     if source == "generators/garden.py":
-        files.extend(("generators/landscape.py", "generators/atelier.py", "generators/rural.py",
-                      "generators/finishes.py", "generators/grove.py"))
+        files.extend(
+            (
+                "generators/landscape.py",
+                "generators/atelier.py",
+                "generators/rural.py",
+                "generators/finishes.py",
+                "generators/grove.py",
+            )
+        )
     if source == "generators/servicestation.py":
         files.extend(("generators/letterpress.py", "generators/stockroom.py"))
     if source == "generators/frontage.py":
@@ -1014,86 +1021,126 @@ class Recipe:
 ASSETS = {
     "garden.house@1": Recipe(
         "Arched conservatory with open doorway, missing glazing, rain residue, vines and iron rafters.",
-        garden.Conservatory, garden.house, garden.marks, glazing=garden.panels,
+        garden.Conservatory,
+        garden.house,
+        garden.marks,
+        glazing=garden.panels,
     ),
     "land.ground@1": Recipe(
         "Continuous hillside over a shared stream, level building pads and tracks. Z downhill.",
-        landscape.Ground, landscape.ground,
+        landscape.Ground,
+        landscape.ground,
     ),
     "land.flora@1": Recipe(
         "Mixed forest with exposed roots, banks, undergrowth and rooted blades. Use the same site as land.ground.",
-        landscape.Flora, landscape.flora,
+        landscape.Flora,
+        landscape.flora,
     ),
     "land.brook@1": Recipe(
         "Stream and stones in world coordinates. UV carries metres across and seconds downstream.",
-        landscape.Brook, landscape.brook, landscape.river_marks,
+        landscape.Brook,
+        landscape.brook,
+        landscape.river_marks,
     ),
     "land.stone@1": Recipe(
-        "Layered angular fieldstone with a variable moss cap.", landscape.Stone, landscape.stone,
+        "Layered angular fieldstone with a variable moss cap.",
+        landscape.Stone,
+        landscape.stone,
     ),
     "land.fern@1": Recipe(
         "Radial fern. Root at ground or bottom of optional pot. Seed controls curvature and drying.",
-        landscape.Fern, landscape.fern,
+        landscape.Fern,
+        landscape.fern,
     ),
     "rural.gate@1": Recipe(
         "Paired slightly inclined torii posts and swept cap with optional suspended straw rope.",
-        rural.Gate, rural.gate, lambda p: fixed(crossbar=(0, p.height-0.524, 0), passage=(0, 1.15, 0))(p),
+        rural.Gate,
+        rural.gate,
+        lambda p: fixed(crossbar=(0, p.height - 0.524, 0), passage=(0, 1.15, 0))(p),
     ),
     "rural.shrine@1": Recipe(
         "Small raised sanctuary with hewn steps, layered brackets, bell, twisted cord and weathered tile.",
-        rural.Shrine, rural.sanctuary, fixed(bell=(0, 2.177, 0.678), step=(0, 0.151, 1.2), doors=(0, 1.55, -0.21)),
+        rural.Shrine,
+        rural.sanctuary,
+        fixed(bell=(0, 2.177, 0.678), step=(0, 0.151, 1.2), doors=(0, 1.55, -0.21)),
     ),
     "rural.lantern@1": Recipe(
-        "Carved stone lantern with moss cap. At ground level.", rural.Lantern, rural.lantern,
-        lambda p: fixed(window=(0, p.height*0.7, 0), front=(0, p.height*.7, p.height*.142))(p),
+        "Carved stone lantern with moss cap. At ground level.",
+        rural.Lantern,
+        rural.lantern,
+        lambda p: fixed(window=(0, p.height * 0.7, 0), front=(0, p.height * 0.7, p.height * 0.142))(p),
     ),
     "rural.bridge@1": Recipe(
         "Plank footbridge running along X. Origin on deck. Optional rails.",
-        rural.Bridge, rural.bridge, lambda p: fixed(left=(-p.length/2, 0, 0), right=(p.length/2, 0, 0))(p),
+        rural.Bridge,
+        rural.bridge,
+        lambda p: fixed(left=(-p.length / 2, 0, 0), right=(p.length / 2, 0, 0))(p),
     ),
     "rural.chest@1": Recipe(
         "Low timber cabinet, iron corner plates and curved drop handles. Top support at 0.87 m.",
-        rural.Chest, rural.chest, fixed(top=(0, 0.87, 0)),
+        rural.Chest,
+        rural.chest,
+        fixed(top=(0, 0.87, 0)),
     ),
     "rural.cushion@1": Recipe(
-        "Compressed woven seat cushion with piped seams.", rural.Seat, rural.cushion,
+        "Compressed woven seat cushion with piped seams.",
+        rural.Seat,
+        rural.cushion,
     ),
     "rural.house@1": Recipe(
         "Raised timber dwelling, sill at the origin. Front +Z. Room extends to -Z with bay width 1.82 m.",
-        rural.House, rural.house, rural.house_marks,
+        rural.House,
+        rural.house,
+        rural.house_marks,
     ),
     "set.table@1": Recipe(
         "Free-standing worktop with bolted frame, rubbed edges, water rings and variable finish.",
-        atelier.Table, atelier.table, lambda p: fixed(top=(0, p.height, 0), base=(0, 0, 0))(p),
+        atelier.Table,
+        atelier.table,
+        lambda p: fixed(top=(0, p.height, 0), base=(0, 0, 0))(p),
     ),
     "set.stool@1": Recipe(
-        "Splayed steel stool with a worn wooden seat.", atelier.Stool, atelier.stool,
+        "Splayed steel stool with a worn wooden seat.",
+        atelier.Stool,
+        atelier.stool,
         lambda p: fixed(seat=(0, p.height - 0.005, 0))(p),
     ),
     "set.drawers@1": Recipe(
         "Card-index storage, individual labelled drawers, worn pulls and continuous top.",
-        atelier.Drawers, atelier.drawers, lambda p: fixed(top=(0, p.height, 0), face=(0, p.height/2, p.depth/2))(p),
+        atelier.Drawers,
+        atelier.drawers,
+        lambda p: fixed(top=(0, p.height, 0), face=(0, p.height / 2, p.depth / 2))(p),
     ),
     "set.crate@1": Recipe(
-        "Open slatted transport crate with corner posts, nail heads and straps.", atelier.Crate, atelier.crate,
+        "Open slatted transport crate with corner posts, nail heads and straps.",
+        atelier.Crate,
+        atelier.crate,
     ),
     "set.ledger@1": Recipe(
         "Stack of bound volumes with loose signatures, gilt spine bands and abraded covers.",
-        atelier.Ledger, atelier.ledger,
+        atelier.Ledger,
+        atelier.ledger,
     ),
     "set.crock@1": Recipe(
         "Pottery and enamelware with shaped inner walls and chipped lip. Optionally filled with water.",
-        atelier.Crock, atelier.crock,
-        lambda p: fixed(rim=(0, atelier.CROCKS[p.shape][1] * p.scale, 0),
-                        water=(0, (atelier.CROCKS[p.shape][1] - 0.013) * p.scale, 0))(p),
+        atelier.Crock,
+        atelier.crock,
+        lambda p: fixed(
+            rim=(0, atelier.CROCKS[p.shape][1] * p.scale, 0),
+            water=(0, (atelier.CROCKS[p.shape][1] - 0.013) * p.scale, 0),
+        )(p),
     ),
     "set.tap@1": Recipe(
         "Worktop tap with grip wheel, tarnish, deposits at the mouth and downward outlet.",
-        atelier.Tap, atelier.tap, fixed(outlet=(0, 0.148, 0.14), wheel=(0, 0.281, 0)),
+        atelier.Tap,
+        atelier.tap,
+        fixed(outlet=(0, 0.148, 0.14), wheel=(0, 0.281, 0)),
     ),
     "set.lamp@1": Recipe(
         "Desk lamp with enameled shade. Attach a down-facing panel to light when lit.",
-        atelier.Lamp, atelier.lamp, fixed(light=(0, 0.266, 0.197)),
+        atelier.Lamp,
+        atelier.lamp,
+        fixed(light=(0, 0.266, 0.197)),
     ),
     "kit.press@1": Recipe(
         "Shaped panel centred at the origin. Corner in XY, return radius edge into +/-Z, all in metres.",
