@@ -38,3 +38,7 @@ Steht der Wagen in der Folge, lasse die Fahrt im neuen Board weg. Fordere die Po
 Ein Zielschlüssel kann die eingehende Kurve mit `curve` festlegen. Wähle `brake` für gleichmäßiges Abbremsen, `launch` zum Anfahren, `ease` für zwei ruhende Enden und `linear` bei konstanter Geschwindigkeit. NORDKAI verwendet einen Z-Pfad und `motion: {type: axle, radius: .45}` für passend montierte Räder. Bei feststehenden Fahrzeugen entfällt die Bewegung. Platziere Leuchten in lokalen Koordinaten mit `environment.panels[].attach`. Prüfe, dass sie dem Wagen folgen und beim Vorbeifahren kein Licht im Hintergrund zurücklassen.
 
 Bei musikalischer Zeitbasis laufen die Objektaktionen auf der durchgehenden Uhr eines Sets. Prüfe nach `cues` mit `inspect` und einer Bewegungsprobe den Anfang, beide Seiten jedes Schnitts, die Endlage und das ruhende Folgeintervall. Der erste und letzte Zeitpunkt einer Aktion sind sichtbare Posen.
+
+## Feuchte Spuren beim Abheben
+
+Für einen Abdruck auf einer starren Ebene verwende [die Kontaktfläche](../../../docs/Abdruck.md). Übernimm `support` mit `inspect --pixel`, sobald der Punkt im Bild frei liegt. `source` ist die Kennung des aufsetzenden Objekts. In `fixtures/impression.yaml` bleibt nach dem Abheben der Metallnabe ein Ring auf der Werkbank. Lege die Aufnahmezeiten in der lokalen Zeit des Sets fest und prüfe auf der CPU `contact_frames`, `printed_cm2`, `sampled` und den Abstand zur Auflage. Lasse die Kamera im Anschluss lang genug auf der Spur stehen.

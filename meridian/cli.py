@@ -957,6 +957,10 @@ def execute(a):
             c.release()
     elif k == "inspect":
         result = p.rig.inspect(a.frame, a.portrait)
+        if p.scene.environment.impressions:
+            from .impressions import bake
+
+            result["impressions"] = [mark.describe(a.frame) for mark in bake(p)]
         if a.height is not None and not (a.pixel or a.surface_map):
             raise ValueError("inspect --height needs --pixel X Y or --surface-map")
         size = 1080 if a.height is None else a.height

@@ -1,0 +1,95 @@
+version: 1
+id: washer
+title: Die nasse Nabe
+seed: 912
+fps: 24
+environment:
+  sun: [-0.62, 0.85, 0.14]
+  sun_rgb: [0.42, 0.37, 0.33]
+  ambient: [0.055, 0.076, 0.09]
+  fill: [0.22, 0.26, 0.31]
+  sky: "738393"
+  exposure: 0.04
+  bloom: 0.025
+  grain: 0.006
+  panels:
+  - pos: [0.37, 0.42, -0.37]
+    aim: [0, 0, 0]
+    size: [0.52, 0.18]
+    radiance: [3.91, 4.12, 4.45]
+  - pos: [-0.39, 0.32, 0.47]
+    aim: [0, 0, 0]
+    size: [0.35, 0.21]
+    radiance: [2.26, 1.64, 1.1]
+  impressions:
+  - id: rim
+    source: hub
+    support:
+      object: board
+      triangle: 4
+      weights: [0.4979138310174699, 0.0015275471331121404, 0.500558621849418]
+      side: 1
+      mesh_sha256: f7e98aa9b06a529dd3d3a668c9216de4e6de30b127a64b7b87801e3f6d60fa51
+    start: 10
+    stop: 31
+    substeps: 4
+    size_m: 0.26
+    resolution: 256
+    reach_mm: 0.35
+    strength: 0.96
+    half_life_s: 2.9
+objects:
+- id: front
+  asset: kit.solid@1
+  params: {size: [2.1, 0.06, 0.32], color: "784C32", surface: cedar}
+  seed: 1
+  edge_mm: 1.4
+  pos: [0, -0.03, 0.322]
+- id: board
+  asset: kit.solid@1
+  params: {size: [2.1, 0.06, 0.32], color: "946447", surface: cedar}
+  seed: 2
+  edge_mm: 1.4
+  pos: [0, -0.03, 0]
+- id: back
+  asset: kit.solid@1
+  params: {size: [2.1, 0.06, 0.32], color: "784C32", surface: cedar}
+  seed: 1
+  edge_mm: 1.4
+  pos: [0, -0.03, -0.322]
+- id: wall
+  asset: kit.solid@1
+  params: {size: [3, 1.92, 0.05], color: "2F4541", surface: enamel}
+  pos: [0, 0.2, -0.515]
+- id: hub
+  asset: kit.turn@1
+  params:
+    stations: [[0, 0.105], [0.009, 0.105], [0.013, 0.098], [0.016, 0.095], [0.017, 0.084], [0.026, 0.084], [0.028, 0.093], [0.033, 0.093]]
+    bore: 0.076
+    edge: 0.0016
+    segments: 96
+    surface: steelwork
+    color: "8F8774"
+  rot: [-90, 0, 0]
+  motion:
+    type: path
+    keys:
+    - {frame: 0, pos: [-0.018, 0, 0.32]}
+    - {frame: 14, pos: [0, 0, 0]}
+    - {frame: 26, pos: [0, 0, 0]}
+    - {frame: 32, pos: [0, 0, 0.09]}
+    - {frame: 46, pos: [0.48, 0, 0.29]}
+shots:
+- id: lift
+  note: Die nasse Nabe landet auf dem Brett. Nach dem Anheben bleibt der Ringabdruck sichtbar.
+  frames: 72
+  camera:
+    iris_mm: 6
+    keys:
+    - {t: 0, eye: [0.154, 0.309, 0.485], aim: [0, 0.067, 0], fov: 36, focus_m: 0.51}
+    - {t: 1, eye: [0.119, 0.376, 0.285], aim: [0, 0, 0], fov: 34, focus_m: 0.485}
+  portrait:
+    iris_mm: 6
+    keys:
+    - {t: 0, eye: [0.169, 0.34, 0.52], aim: [0, 0.072, 0], fov: 34, focus_m: 0.555}
+    - {t: 1, eye: [0.138, 0.432, 0.362], aim: [0, 0.03, 0], fov: 34, focus_m: 0.56}

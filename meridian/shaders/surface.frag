@@ -6,6 +6,7 @@ layout(early_fragment_tests) in;
 #include "panels.glsl"
 #include "sparks.glsl"
 #include "clouds.glsl"
+#include "impressions.glsl"
 uniform sampler2D typeMap, labels, propLayers;
 uniform sampler2DArray propBase, propORM, propNormal, propEmission;
 uniform sampler2DArray propDetailBase, propDetailORM, propDetailNormal, propDetailEmission;
@@ -493,6 +494,18 @@ void main(){
 #ifdef RAIN
     coatRain(a,Ng,N,rough,metal,water,max(length(du),length(dv)));
 #endif
+#ifdef IMPRESSIONS
+    // A wet deposit coats the existing substrate. Keep its relief and the
+    // stronger of rain, old standing water and newly transferred moisture.
+    float depositedWater=deposited(p,Ng,du,dv)*clamp(.91+(micro-.45)*.34,.66,1.);
+    float added=max(0.,depositedWater-water);
+    if(added>0.){
+        a*=mix(vec3(1.),vec3(.46,.51,.56),added*(1.-metal*.9));
+        rough=mix(rough,min(rough,.126+.075*dust.x),added);
+        N=normalize(mix(N,Ng,.52*added));
+        water=depositedWater;
+    }
+#endif
     vec3 F0=mix(vec3(glass?.077:.039),a,metal);
     if(water>0.)F0=mix(F0,vec3(.0204),water);
     float nv=max(.0004,dot(N,V));
@@ -541,6 +554,8 @@ void main(){
     float film=0.;
 #ifdef RAIN
     if(reflectMode>0)film=water*(1.-smoothstep(.14,.37,rough));
+#elif defined(IMPRESSIONS)
+    if(reflectMode>0)film=depositedWater*(1.-smoothstep(.14,.37,rough));
 #endif
     // Integrate small reflections of rectangular light sources along the
     // same ray as the surroundings. Cross-fade out the direct estimator.

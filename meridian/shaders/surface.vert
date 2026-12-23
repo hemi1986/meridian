@@ -48,6 +48,11 @@ flat out float matte;
 #endif
 out float opacity;
 flat out int kind;
+#ifdef IMPRESSIONS
+uniform int selfIndex,pressCount;
+uniform ivec3 pressTarget[8];
+flat out uint pressBits;
+#endif
 // Both the film and its forward vectors use the same bend at a given time.
 vec3 windPoint(vec3 pos,float clockTime){
     if(int(material+.5)==201 && dot(airFlow.xy,airFlow.xy)>.0001){
@@ -79,6 +84,13 @@ void main(){
         surfacePoint=p;
         original+=int(m[3][3]);
         base=original*(CIRCUITS+1);
+    }
+#endif
+#ifdef IMPRESSIONS
+    pressBits=0u;
+    for(int i=0;i<pressCount;i++){
+        ivec3 key=pressTarget[i];
+        if(selfIndex==key.x && original>=key.y && original<key.z)pressBits|=(1u<<i);
     }
 #endif
 #ifdef FILM_SIGNALS

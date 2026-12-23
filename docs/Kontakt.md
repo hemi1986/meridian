@@ -60,3 +60,5 @@ Die Ebene reicht über die Ränder des Dreiecks hinaus. Nutze bei schmalen Aufla
 Die Marken bleiben bei Kamerafahrten, neuen Clipzeiten und Lageänderungen gültig. Ändert sich die Geometrie, wähle beide Punkte erneut. Bei einer Figur bindet die Marke die GLB-Datei samt Maßstab. Der Prüfer berechnet nur die benötigten Dreiecksecken mit den Skinning- und Morph-Funktionen des Renderers.
 
 Die Prüfung beschreibt zwei ausgewählte Stellen. Für eine ganze, starre Karosserie verwende zusätzlich [passage](Abnahme.md#eine-einfahrt-vor-dem-render-prüfen). Für die Wirkung im Bild prüfe auch benachbarte Filmaufnahmen. Zwischenzeiten des Verschlusses, Wind im Shader, Partikel, Brechung und Videoebenen bleiben außerhalb dieser Messung. `inspect --pixel` verlangt ein Set ohne Videoebenen. Die Prüfung erzeugt weder eine Gehbewegung noch eine automatische Gegenbewegung der Gelenke.
+
+Für [feuchte Abdrücke](Abdruck.md) kann die Marke der tragenden Fläche auch die Mitte eines kleinen Messfelds bestimmen. `compile` meldet dann die tiefsten Eckpunkte der aufsetzenden Geometrie in diesem Bereich, auch beim Anheben und Abrollen.

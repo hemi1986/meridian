@@ -1,52 +1,12 @@
 """Persistent barycentric marks on the same triangles used for rendering."""
 
-import re
 from hashlib import sha256
-from typing import Annotated, Literal
 
 import numpy as np
-from pydantic import Field, field_validator, model_validator
 
 from .io import digest
 from .skin import accumulate_shape, deform
-from .spec import Name, Record
-
-Weight = Annotated[float, Field(ge=0, le=1, strict=True)]
-
-
-class Pin(Record):
-    """The side facing the picking camera defines positive height."""
-
-    object: Name
-    triangle: int = Field(ge=0, strict=True)
-    weights: tuple[Weight, Weight, Weight]
-    side: Literal[-1, 1]
-    mesh_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-
-    @field_validator("weights", mode="before")
-    @classmethod
-    def json_numbers(cls, value):
-        # The YAML reader retains 1e-06 as text. Accept JSON's exponent form
-        # when the exact inspection result is sent back as a rule.
-        if isinstance(value, (list, tuple)):
-            return tuple(
-                float(x) if isinstance(x, str) and re.fullmatch(r"[0-9]+[eE][+-]?[0-9]+", x) else x
-                for x in value
-            )
-        return value
-
-    @field_validator("side", mode="before")
-    @classmethod
-    def integer_side(cls, value):
-        if type(value) is not int:
-            raise ValueError("use +1 or -1 to choose the support side")
-        return value
-
-    @model_validator(mode="after")
-    def barycentric(self):
-        if abs(sum(self.weights) - 1) > 1e-6:
-            raise ValueError("use barycentric weights summing to one")
-        return self
+from .spec import Pin as Pin
 
 
 def fingerprint(project, name):

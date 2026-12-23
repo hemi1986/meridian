@@ -1,9 +1,10 @@
 """Wire format. All authoring is declarative. No project-time Python, URLs or templates run."""
 
+import re
 from math import pi
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .io import safe_name
 
@@ -221,6 +222,68 @@ class Runoff(Record):
         return self
 
 
+Weight = Annotated[float, Field(ge=0, le=1, strict=True)]
+
+
+class Pin(Record):
+    """The side facing the picking camera defines positive height."""
+
+    object: Name
+    triangle: int = Field(ge=0, strict=True)
+    weights: tuple[Weight, Weight, Weight]
+    side: Literal[-1, 1]
+    mesh_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @field_validator("weights", mode="before")
+    @classmethod
+    def json_numbers(cls, value):
+        # The YAML reader retains 1e-06 as text. Accept JSON's exponent form
+        # when the exact inspection result is sent back as a rule.
+        if isinstance(value, (list, tuple)):
+            return tuple(
+                float(x) if isinstance(x, str) and re.fullmatch(r"[0-9]+[eE][+-]?[0-9]+", x) else x
+                for x in value
+            )
+        return value
+
+    @field_validator("side", mode="before")
+    @classmethod
+    def integer_side(cls, value):
+        if type(value) is not int:
+            raise ValueError("use +1 or -1 to choose the support side")
+        return value
+
+    @model_validator(mode="after")
+    def barycentric(self):
+        if abs(sum(self.weights) - 1) > 1e-6:
+            raise ValueError("use barycentric weights summing to one")
+        return self
+
+
+class Impression(Record):
+    """Transfer a real contact pattern to a planar region of a rigid receiving mesh."""
+
+    id: Name
+    source: Name
+    support: Pin
+    start: Frame
+    stop: Frame
+    substeps: int = Field(1, ge=1, le=8, strict=True)
+    size_m: float = Field(0.55, ge=0.01, le=8)
+    resolution: Literal[128, 256, 512] = 256
+    reach_mm: float = Field(0.7, gt=0, le=10)
+    strength: float = Field(0.92, gt=0, le=1)
+    half_life_s: float = Field(32.0, ge=0.05, le=3600)
+
+    @model_validator(mode="after")
+    def limits(self):
+        if self.source == self.support.object:
+            raise ValueError(f"{self.id}: choose a different surface for the impression")
+        if not 1 <= (self.stop - self.start) * self.substeps <= 128:
+            raise ValueError(f"{self.id}: use 1 to 128 contact samples in [start, stop)")
+        return self
+
+
 class BootTrail(Record):
     """Broken wet tread marks on horizontal screed."""
 
@@ -353,6 +416,7 @@ class Environment(Record):
     )
     medium_shadows: bool = Field(False, exclude_if=lambda x: not x)
     boot_trails: list[BootTrail] = Field(default_factory=list, max_length=4, exclude_if=lambda x: not x)
+    impressions: list[Impression] = Field(default_factory=list, max_length=8, exclude_if=lambda x: not x)
 
     @model_validator(mode="after")
     def meaningful(self):
@@ -655,6 +719,20 @@ class Scene(Record):
                 for ref in n.refs:
                     if ref not in self.references:
                         raise ValueError(f"{n.id} has unknown reference {ref}")
+        prints = self.environment.impressions
+        if len({mark.id for mark in prints}) != len(prints):
+            raise ValueError("use distinct impression IDs within each world")
+        subjects = {o.id: o.asset for o in self.objects}
+        for mark in prints:
+            if mark.stop > self.length:
+                raise ValueError(f"{mark.id}: impression extends beyond the shot sequence")
+            if mark.source not in subjects or mark.support.object not in subjects:
+                raise ValueError(f"{mark.id}: unknown object for impression")
+            if subjects[mark.source] == "library.plate@1" or subjects[mark.support.object] in (
+                "library.actor@1",
+                "library.plate@1",
+            ):
+                raise ValueError(f"{mark.id}: impressions require a mesh source and rigid support")
         missing = self.environment.light_slots.keys() - {o.id for o in self.objects}
         if missing:
             raise ValueError(f"unknown circuit objects {sorted(missing)}")

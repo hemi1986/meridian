@@ -351,5 +351,9 @@ class Project:
             triangles=sum(len(i.f) for i in self.draws.values()),
             meshes={n: m.summary() for n, m in self.nodes.items()},
         )
+        if self.scene.environment.impressions:
+            from .impressions import bake
+
+            doc["impressions"] = [mark.describe() for mark in bake(self)]
         write_json(self.cache / "compiled" / (self.identity + ".json"), doc)
         return doc

@@ -89,6 +89,8 @@ class Profile:
             files.append("glass.py")
         if p.scene.environment.runoff:
             files.extend(["runoff.py", "water_pass.py"])
+        if p.scene.environment.impressions:
+            files.extend(["impressions.py", "contact.py"])
         if self.hdr:
             files.append("hdr.py")
         from .catalog import builder_sources, recipe
@@ -298,6 +300,11 @@ class Renderer:
         self.options = profile
         self.scene = project.scene
         self.own = ctx is None
+        prints = []
+        if project.scene.environment.impressions:
+            from .impressions import bake
+
+            prints = bake(project)
         self.layout = None
         self.instance_report = None
         if profile.instances:
@@ -337,6 +344,9 @@ class Renderer:
                 medium_shadows=self.medium_shadows and name == "surface",
                 rain=bool(name == "surface" and self.scene.environment.rain),
             )
+            if name == "surface" and prints:
+                vertex = vertex.replace("\n", "\n#define IMPRESSIONS\n", 1)
+                fragment = fragment.replace("\n", "\n#define IMPRESSIONS\n", 1)
             if name == "surface" and self.spectral:
                 fragment = fragment.replace("\n", "\n#define SPECTRAL_DIFFUSION\n", 1)
             if name == "surface" and any(m.varnish for m in project.materials):
@@ -570,6 +580,11 @@ class Renderer:
             if n not in self.plate_draws
         ]
         self.indices = {n: i for i, n in enumerate(self.p.draws)}
+        self.impressions = None
+        if prints:
+            from .impressions import Impressions
+
+            self.impressions = Impressions(self, prints)
         self.draw_mesh = RasterDraw(self.commands, len(self.layout.runs)) if self.layout else RasterDraw()
         self.particles = None
         self.water = None
@@ -673,6 +688,8 @@ class Renderer:
         # Unit zero is reused by later passes. Keep unit 15 free for glTF cutouts.
         if self.finish_map is not None:
             self.finish_map.use(0)
+        if self.impressions:
+            self.impressions.apply(t, poses)
         if self.particles:
             self.particles.illuminate(t, halton(sample_id, 5))
         uniforms(
