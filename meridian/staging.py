@@ -12,7 +12,7 @@ from typing import Literal
 
 from pydantic import Field, TypeAdapter, model_validator
 
-from . import coverage, floorplan
+from . import coverage, floorplan, image_span
 from .camera_match import compare_tracks, load_cameras, mount_record
 from .detail import detail_objects, detail_report
 from .director import Move, compose
@@ -112,6 +112,9 @@ class Take(coverage.Intent):
 
     @model_validator(mode="after")
     def in_shot(self):
+        for framing in (self, self.portrait):
+            if framing and framing.span:
+                framing.span.index(self.frames)
         for e in self.effects:
             if e.stop > self.frames:
                 raise ValueError(f"{self.shot}/{e.id}: emission must stop within the shot")
@@ -543,6 +546,8 @@ def build_world(
             screen = framing.screen or p.rig.lenses[row["shot"], tall].data.screen
             if screen:
                 row["lenses"][aspect]["composition"] = floorplan.composition(p, row, tall, screen)
+            if framing.span:
+                row["lenses"][aspect]["span"] = image_span.verify(p.rig, row, tall, framing.span)
             if dest:
                 paths[aspect] = floorplan.view(p, row, aspect == "9x16")
         floorplan.landmarks(p, row)

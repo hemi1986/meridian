@@ -17,7 +17,7 @@ from pydantic import Field, model_validator
 from .inscriptions import FOLDERS, read_marks
 from .layout import Pair, Relative, Zone, depths
 from .prop_library import PropEntry
-from .spec import Anchor, Color, ImagePoint, Name, Point, Portrait, Record, ScreenPath, Weather
+from .spec import Anchor, Color, ImagePoint, Name, Point, Portrait, Record, ScreenPath, ScreenSpan, Weather
 
 Unit = Annotated[float, Field(ge=0, le=1)]
 Setting = Literal["valley", "shore", "glasshouse", "workshop", "archive", "pump-room", "interior"]
@@ -407,6 +407,19 @@ class PlaneMeasure(PlaneSpan):
     plane: Name
 
 
+class SpanMark(Record):
+    """The two ends of a measured feature in one upright reference image."""
+
+    anchors: tuple[Anchor, Anchor]
+    points: tuple[ImagePoint, ImagePoint]
+
+    @model_validator(mode="after")
+    def distinct(self):
+        if self.anchors[0] == self.anchors[1] or self.points[0] == self.points[1]:
+            raise ValueError("a measured span needs two distinct anchors and points")
+        return self
+
+
 class ScreenMark(Record):
     """A point on the upright study image, assigned to an existing shot and anchor."""
 
@@ -415,6 +428,7 @@ class ScreenMark(Record):
     point: ImagePoint
     format: Literal["landscape", "portrait"] = "landscape"
     edge: Literal["start", "end", "both"] = "both"
+    span: SpanMark | None = Field(None, exclude_if=lambda x: x is None)
 
 
 class Observation(Record):
@@ -491,6 +505,7 @@ class Framing(Record):
     fov: float | None = Field(None, ge=8, le=91)
     must_see: list[Anchor] | None = Field(None, max_length=16)
     screen: ScreenPath | None = Field(None, exclude_if=lambda x: x is None)
+    span: ScreenSpan | None = Field(None, exclude_if=lambda x: x is None)
     portrait: Portrait | None = Field(None, exclude_if=lambda x: x is None)
     safe_margin: float | None = Field(None, ge=0, lt=0.5, exclude_if=lambda x: x is None)
     min_transmission: Unit | None = Field(None, exclude_if=lambda x: x is None)
@@ -502,8 +517,12 @@ class Framing(Record):
             yield self.target
         yield from self.must_see or ()
         yield from self.left_of or ()
+        if self.span:
+            yield from self.span.anchors
         if self.portrait:
             yield from self.portrait.must_see
+            if self.portrait.span:
+                yield from self.portrait.span.anchors
 
 
 class Guide(Record):

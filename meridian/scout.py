@@ -319,7 +319,7 @@ class Scout:
             refined_frames=refined,
         )
 
-    def search(self, base, arc, portrait, *, limit=3, accepts=None, pitch_arc=17):
+    def search(self, base, arc, portrait, *, limit=3, accepts=None, pitch_arc=17, fit=None):
         rejected = Counter()
         options = []
         probes = 0
@@ -336,6 +336,11 @@ class Scout:
                     continue
                 move = Move.model_validate(values)
                 probes += 1
+                if fit is not None:
+                    move = fit(move)
+                    if move is None:
+                        rejected["span_width"] += 1
+                        continue
                 try:
                     result = self.probe(move, portrait)
                 except BehindLens:

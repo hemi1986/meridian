@@ -521,6 +521,8 @@ def storyboard(a, observations=()):
             *setup.get("must_see", []),
             *setup.get("left_of", ()),
             *setup.get("portrait", {}).get("must_see", []),
+            *setup.get("span", {}).get("anchors", []),
+            *setup.get("portrait", {}).get("span", {}).get("anchors", []),
         ]
         for name in [*ids, *(v.partition(":")[0] for v in names)]:
             group, _, index = name.rpartition("-")
@@ -693,6 +695,8 @@ def design(
                 ledger = staged["sets"]["set"]
                 if checks := composition.checks(staged["shots"]):
                     result["composition_checks"] = report["composition_checks"] = checks
+                if spans := composition.checks(staged["shots"], "span"):
+                    result["span_checks"] = report["span_checks"] = spans
                 report["stage"] = {k: ledger[k] for k in ("objects", "triangles", "signature")}
                 from .dressing import check_neighbours
                 from .lamp_placement import summarize
@@ -755,7 +759,12 @@ def design(
                     from .studyview import previews
 
                     report["views"] = previews(
-                        root, work, preview_height, view=view, composed=report.get("composition_checks", ())
+                        root,
+                        work,
+                        preview_height,
+                        view=view,
+                        composed=set(report.get("composition_checks", ()))
+                        | set(report.get("span_checks", ())),
                     )
                     report["skipped_views"] = len(doc.shots) - len(report["views"])
             else:

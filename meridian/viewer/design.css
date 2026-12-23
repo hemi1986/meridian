@@ -36,6 +36,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{o
 #reticle circle{stroke:#ffd09a;stroke-width:1.75}
 #reticle .pin{fill:#ffd09a;stroke:#382508;stroke-width:1}
 #reticle .trail{stroke:#ffca8a;stroke-width:1.5;stroke-dasharray:6 5}
+#reticle .extent{stroke:#8effc0;stroke-width:1.75}
 #detail{grid-template-columns:minmax(0,auto) minmax(0,1fr)}
 #detail dt{overflow-wrap:anywhere}
 #detail a{color:var(--warm)}

@@ -655,10 +655,34 @@ class ScreenPath(Record):
         return tuple(start + blend * (end - start) for start, end in zip(self.at, self.to, strict=True))
 
 
+class ScreenSpan(Record):
+    """Distance between two visible sockets, as a fraction of image width."""
+
+    anchors: tuple[Anchor, Anchor]
+    width: float = Field(ge=0.005, le=2.04, strict=True)
+    frame: Annotated[int, Field(ge=0, le=999999, strict=True)] | Literal["start", "middle", "end"] = (
+        "middle"
+    )
+
+    @model_validator(mode="after")
+    def distinct(self):
+        if self.anchors[0] == self.anchors[1]:
+            raise ValueError("use two distinct span anchors")
+        return self
+
+    def index(self, frames):
+        if isinstance(self.frame, int):
+            if self.frame >= frames:
+                raise ValueError(f"span frame {self.frame} outside shot of {frames} frames")
+            return self.frame
+        return {"start": 0, "middle": (frames - 1) // 2, "end": frames - 1}[self.frame]
+
+
 class Portrait(Record):
     """Optional narrow-format framing. The subject, action and cue clock stay shared."""
 
     screen: ScreenPath | None = Field(None, exclude_if=lambda x: x is None)
+    span: ScreenSpan | None = Field(None, exclude_if=lambda x: x is None)
     radius: float | None = Field(None, gt=0.001, le=280)
     bias: Point | None = None
     fill: float | None = Field(None, ge=0.1, le=0.98)

@@ -74,11 +74,11 @@ const shots=doc.shots.map((s,i)=>({...s,id:plan.analysis.beats[i].shot}));
 let current=0;
 let vertical=false, gridVisible=true;
 const positionText=uv=>uv.map(x=>fmt(x*100,1)+" %").join(" · ");
-function positionOverlay(sample,track,tall){
+function positionOverlay(sample,track,tall,span){
     const grid=$("reticle");
     grid.replaceChildren();
-    grid.toggleAttribute("hidden",!sample||!gridVisible);
-    if(!sample||!gridVisible)return;
+    grid.toggleAttribute("hidden",(!sample&&!span)||!gridVisible);
+    if((!sample&&!span)||!gridVisible)return;
     const w=tall?900:1600,h=tall?1600:900;
     grid.setAttribute("viewBox","0 0 "+w+" "+h);
     grid.setAttribute("preserveAspectRatio","none");
@@ -91,6 +91,12 @@ function positionOverlay(sample,track,tall){
         shape("line",{x1:w*t,y1:0,x2:w*t,y2:h});
         shape("line",{x1:0,y1:h*t,x2:w,y2:h*t});
     }
+    if(span){
+        const [[x1,y1],[x2,y2]]=span.uv;
+        shape("line",{class:"extent",x1:w*x1,y1:h*y1,x2:w*x2,y2:h*y2});
+        for(const [u,v] of span.uv)shape("circle",{class:"extent",cx:w*u,cy:h*v,r:10});
+    }
+    if(!sample)return;
     const [x,y]=sample.uv;
     if(track.to){
         const [a,b]=track.at,[c,d]=track.to;
@@ -142,13 +148,14 @@ function show(index){
     const tall=vertical&&!!v?.portrait,key=tall?"portrait":"landscape",picture=tall?v.portrait:v;
     const proof=plan.composition_checks?.[s.id]?.[key];
     const sample=proof?.samples.find(point=>point.frame===v?.frame);
+    const span=plan.span_checks?.[s.id]?.[key],line=span?.frame===v?.frame?span:null,marked=!!(sample||line);
     $("formats").hidden=!v?.portrait;
     $("wide").setAttribute("aria-pressed",String(!tall));
     $("tall").setAttribute("aria-pressed",String(tall));
-    $("thirds").disabled=!sample;
-    $("thirds").setAttribute("aria-pressed",String(!!sample&&gridVisible));
+    $("thirds").disabled=!marked;
+    $("thirds").setAttribute("aria-pressed",String(marked&&gridVisible));
     $("screen").classList.toggle("vertical",tall);
-    positionOverlay(sample,proof?.screen,tall);
+    positionOverlay(sample,proof?.screen,tall,line);
     $("zoom").hidden=!v;
     $("missing").hidden=!!v;
     if(v){
@@ -170,6 +177,14 @@ function show(index){
         add("dd",$("detail"),value);
     }
     screenReadout(s.id,key,proof,sample);
+    if(span){
+        add("dt",$("detail"),"Messstrecke");
+        const cell=add("dd",$("detail"),fmt(span.actual*100,2)+" % der Bildbreite · ");
+        const link=add("a",cell,"Bild "+span.frame+" ↗");
+        link.href="shoot/Plan.html#view-"+span.frame+"-"+format;
+        add("dt",$("detail"),"Messpunkte");
+        add("dd",$("detail"),span.anchors.join(" – "));
+    }
     const room=plan.room_checks?.[s.id];
     if(room){
         const names={shelves:"Regalwand",index:"Katalogfach",left_window:"Linkes Fenster",right_window:"Rechtes Fenster",entrance:"Eingangstür"};
@@ -264,6 +279,13 @@ function inspect(i){
             const name=pad(index+1)+" · "+(m.format==="portrait"?"9:16":"16:9")+" · "+edge;
             const btn=add("button",$("samples"),name+" · "+m.target+" ↗","positionSource");
             add("p",$("samples"),"Ab links oben · "+positionText(m.point),"mono");
+            if(m.span){
+                const [[x1,y1],[x2,y2]]=m.span.points,stroke="#8effc0";
+                mark("line",{x1,y1,x2,y2,stroke});
+                for(const [cx,cy] of m.span.points)mark("circle",{cx,cy,r:.008,stroke});
+                const width=Math.hypot(x1-x2,(y1-y2)*size[1]/size[0]);
+                add("p",$("samples"),m.span.anchors.join(" – ")+" · "+fmt(width*100,2)+" % der Bildbreite","mono");
+            }
             btn.onclick=()=>{
                 vertical=m.format==="portrait";
                 show(index);

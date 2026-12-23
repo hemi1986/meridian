@@ -7,7 +7,8 @@ anchor, never a camera pose, focal length or a new identity for the subject.
 import re
 
 from .artdirection import mentions, plain, prop_words
-from .spec import ScreenPath
+from .image_span import length
+from .spec import ScreenPath, ScreenSpan
 
 # Require a photographic term. Words such as 'left' or 'third' alone also
 # describe world geometry, furniture, number plates or the order of the shots.
@@ -121,6 +122,8 @@ def resolve(guide, analysis, shot, text, setup, marks, lookup):
             automatic = ScreenPath(at=at, to=to).model_dump(exclude_none=True)
     records, refs = {}, set()
     for fmt, explicit in (("landscape", wide), ("portrait", narrow)):
+        view = setup if fmt == "landscape" else setup.get("portrait", {})
+        span = view.get("span")
         if edges := marks.get(fmt):
             if explicit:
                 raise ValueError(f"{shot}/{fmt}: use either screen or a reference screen mark")
@@ -134,6 +137,17 @@ def resolve(guide, analysis, shot, text, setup, marks, lookup):
             start, stop = edges["start"]["point"], edges["end"]["point"]
             path = ScreenPath(at=start, to=stop if start != stop else None, basis="anchor")
             record = dict(source="observation", marks=sources, screen=path.model_dump(exclude_none=True))
+            for mark in sources:
+                if not (size := mark.get("span")):
+                    continue
+                if span:
+                    raise ValueError(f"{shot}/{fmt}: supply only one span per format")
+                w, h = mark["upright_size"]
+                span = ScreenSpan(
+                    anchors=size["anchors"],
+                    width=length(size["points"], w / h),
+                    frame="middle" if mark["edge"] == "both" else mark["edge"],
+                ).model_dump()
         elif explicit or wide:
             record = dict(source="guide", screen=explicit or wide)
         elif automatic:
@@ -141,8 +155,18 @@ def resolve(guide, analysis, shot, text, setup, marks, lookup):
         elif fmt == "portrait" and "landscape" in marks:
             # Intent inherits the wide lens by default. Keep the unassigned format centred.
             record = dict(source="center", screen=dict(at=(0.5, 0.5)))
+        elif span:
+            record = dict(source="center", screen=dict(at=(0.5, 0.5)))
         else:
             continue
+        if span:
+            author = guide.shots.get(shot)
+            if author and fmt == "portrait":
+                author = author.portrait
+            if author and author.radius is not None:
+                raise ValueError(f"{shot}/{fmt}: use either radius or span for the same view")
+            record["span"] = span
+            (setup if fmt == "landscape" else setup.setdefault("portrait", {}))["span"] = span
         records[fmt] = record
         if fmt == "landscape":
             setup["screen"] = record["screen"]
@@ -153,14 +177,14 @@ def resolve(guide, analysis, shot, text, setup, marks, lookup):
     return refs
 
 
-def checks(rows):
+def checks(rows, field="composition"):
     """Expose the final per-format delivery checks beside the authored cues."""
     report = {}
     for row in rows:
         views = {
-            name: lens["composition"]
+            name: lens[field]
             for fmt, name in (("16x9", "landscape"), ("9x16", "portrait"))
-            if "composition" in (lens := row["lenses"][fmt])
+            if field in (lens := row["lenses"][fmt])
         }
         if views:
             report[row["shot"]] = views

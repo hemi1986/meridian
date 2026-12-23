@@ -124,6 +124,10 @@ class Adviser:
             },
         )
         self.subjects = {t.target.partition(":")[0] for t in brief.takes}
+        for take in brief.takes:
+            for framing in (take, take.portrait):
+                if framing and framing.span:
+                    self.subjects.update(key.partition(":")[0] for key in framing.span.anchors)
 
     def unchanged_neighbours(self, before, changes):
         moved = {(change["surface"], change["object"]) for change in changes if change["field"] == "at"}
@@ -166,11 +170,14 @@ class Adviser:
         if eligible is None or self.remaining < 1:
             self.details.append(dict(**summary, adjustable=False))
             return
-        count = self._rays(search, lens, note["target"], key, eligible, note["frame"])
+        rays = dict(self._targets(search, intent))
+        count = self._rays(
+            search, lens, note["target"], key, eligible, note["frame"], only=rays.get(note["target"])
+        )
         extra = 0
-        for target in intent.must_see:
+        for target, only in rays.items():
             if target != note["target"] and target.partition(":")[0] != key:
-                extra += self._rays(search, lens, target, key, eligible, note["frame"])
+                extra += self._rays(search, lens, target, key, eligible, note["frame"], only=only)
         self.details.append(dict(**summary, adjustable=True, rays=count, other_rays=extra))
 
     def reserve(self, search, lens, intent):
@@ -180,15 +187,27 @@ class Adviser:
                 continue
             key = note["blocker"]
             eligible = self.eligible(key)
-            for target in intent.must_see:
+            for target, only in self._targets(search, intent):
                 if target.partition(":")[0] != key:
-                    note["other_rays"] += self._rays(search, lens, target, key, eligible, note["frame"])
+                    note["other_rays"] += self._rays(
+                        search, lens, target, key, eligible, note["frame"], only=only
+                    )
 
-    def _rays(self, search, lens, target, key, eligible, observed):
+    @staticmethod
+    def _targets(search, intent):
+        for target in intent.must_see:
+            yield target, None
+        if intent.span:
+            frame = search.start + intent.span.index(search.stop - search.start)
+            for target in intent.span.anchors:
+                if target not in intent.must_see:
+                    yield target, frame
+
+    def _rays(self, search, lens, target, key, eligible, observed, *, only=None):
         if self.remaining == 0:
             return 0
         group, anchor, origin = eligible
-        frames = range(search.start, search.stop)
+        frames = range(search.start, search.stop) if only is None else [only]
         if len(frames) > self.remaining:
             # Always keep the observed obstruction even for very long takes.
             frames = sorted(

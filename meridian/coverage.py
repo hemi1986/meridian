@@ -11,13 +11,14 @@ from typing import Literal
 import numpy as np
 from pydantic import Field, model_validator
 
+from . import image_span
 from .director import Move, compose, direct, read_layout
 from .effects import transmittance
 from .io import checksum, digest, local, log, read, write_json, write_yaml
-from .motion import Lens, Rig
+from .motion import BehindLens, Lens, Rig
 from .project import Project
 from .scout import Scout, trace
-from .spec import Anchor, Name, Point, Portrait, Record, Scene
+from .spec import Anchor, Name, Point, Portrait, Record, Scene, ScreenPath, ScreenSpan
 
 
 class Intent(Move):
@@ -36,11 +37,16 @@ class Intent(Move):
     frames: int | None = Field(None, ge=2, le=1000000, strict=True)
     note: str | None = Field(None, min_length=3)
     portrait: Portrait | None = Field(None, exclude_if=lambda x: x is None)
+    span: ScreenSpan | None = Field(None, exclude_if=lambda x: x is None)
 
     def framing(self, tall):
-        if not tall or self.portrait is None:
+        if not tall:
             return self
+        # A length as a fraction of image width belongs to a single aspect.
+        if self.portrait is None:
+            return self if self.span is None else self.model_copy(update={"span": None})
         overrides = self.portrait.model_dump(exclude_none=True)
+        overrides["span"] = self.portrait.span
         if self.portrait.screen:
             overrides["screen"] = self.portrait.screen
         overrides["must_see"] = list(dict.fromkeys([*self.must_see, *self.portrait.must_see]))
@@ -59,6 +65,8 @@ class Intent(Move):
             radius = estimate
         kwargs = self.model_dump(include=set(Move.model_fields))
         kwargs.update(radius=radius, bias=center or (0, 0, 0))
+        if self.span and self.screen is None:
+            kwargs["screen"] = ScreenPath(at=(0.5, 0.5))
         return Move.model_validate(kwargs)
 
 
@@ -150,6 +158,14 @@ def survey(search, intent, portrait, bounds=None, *, fixed=None, adviser=None):
     def cloud(frame):
         return search.p.rig.fx.all(frame) if search.p.rig.fx else None
 
+    measure = fit = None
+    if intent.span:
+        measure = search.start + intent.span.index(search.stop - search.start)
+        for key in intent.span.anchors:
+            if key not in search.pose[search.start]:
+                raise ValueError(f"{intent.shot}: unknown span anchor {key}")
+        if fixed is None:
+            fit = image_span.fitter(search, portrait, intent.span, measure)
     for key in intent.must_see:
         if key not in search.pose[search.start]:
             raise ValueError(f"{intent.shot}: unknown landmark {key}")
@@ -188,9 +204,19 @@ def survey(search, intent, portrait, bounds=None, *, fixed=None, adviser=None):
                 offset = c.eye - target[:3, 3]
                 if offset @ target[:3, 2] < limit * np.linalg.norm(offset):
                     return reject(frame, "front_deg", target=intent.target)
-            if intent.must_see:
-                points = [poses[k][:3, 3] for k in intent.must_see]
-                for key, point in zip(intent.must_see, points, strict=True):
+            landmarks = intent.must_see
+            if frame == measure:
+                span = intent.span
+                try:
+                    actual, _ = image_span.project(c, poses, span, aspect)
+                except BehindLens:
+                    return reject(frame, "span_depth", anchors=span.anchors)
+                if abs(actual - span.width) > image_span.EPS:
+                    return reject(frame, "span_width", expected=span.width, actual=actual)
+                landmarks = list(dict.fromkeys([*landmarks, *span.anchors]))
+            if landmarks:
+                points = [poses[k][:3, 3] for k in landmarks]
+                for key, point in zip(landmarks, points, strict=True):
                     u, v, depth = c.project(point, aspect)
                     if depth <= 0.079 or min(u, v, 1 - u, 1 - v) < intent.safe_margin:
                         return reject(frame, "safe_margin", target=key)
@@ -208,7 +234,7 @@ def survey(search, intent, portrait, bounds=None, *, fixed=None, adviser=None):
                             return False
                         i = int(np.argmax(mask))
                         note = dict(
-                            target=intent.must_see[i],
+                            target=landmarks[i],
                             blocker=search.occluder(name, frame, c.eye, rays[i], hit[i]),
                             point_m=(c.eye + rays[i] * hit[i]).round(6).tolist(),
                         )
@@ -218,7 +244,7 @@ def survey(search, intent, portrait, bounds=None, *, fixed=None, adviser=None):
                     transmission = transmittance(cloud(frame), c.eye, points, haze)
                     if min(transmission) < intent.min_transmission:
                         return reject(
-                            frame, "min_transmission", target=intent.must_see[int(np.argmin(transmission))]
+                            frame, "min_transmission", target=landmarks[int(np.argmin(transmission))]
                         )
             x, y, z = c.project(poses[intent.target][:3, 3], aspect)
             if z <= 0.079 or min(x, 1 - x, y, 1 - y) < 0.01:
@@ -238,7 +264,13 @@ def survey(search, intent, portrait, bounds=None, *, fixed=None, adviser=None):
             result["failure"] = failure or dict(reason=next(iter(result["rejected"]), "unavailable"))
     else:
         result = search.search(
-            intent.motion(search), intent.arc, portrait, limit=5, accepts=obeys, pitch_arc=intent.pitch_arc
+            intent.motion(search),
+            intent.arc,
+            portrait,
+            limit=5,
+            accepts=obeys,
+            pitch_arc=intent.pitch_arc,
+            fit=fit,
         )
     if adviser is not None and not result["ranked"] and obstruction is not None:
         lens, note = obstruction
@@ -333,7 +365,7 @@ def solve(p, brief, *, bounds=None, fixed=None, adviser=None):
             message=(
                 "A camera from --cameras-from is blocked. Inspect the rejected checks or allow a new search."
                 if fixed is not None
-                else "No feasible camera pair. Inspect obstruction, bounds, front_deg, must_see, left_of, radius and arc."
+                else "No feasible camera pair. Inspect obstruction, bounds, front_deg, must_see, left_of, span, radius and arc."
             ),
         )
     ranks = best_path(groups, subjects)

@@ -145,7 +145,7 @@ class Lens:
         aim = apply(look, p[3:6]) if look is not None else p[3:6]
         d = aim - eye
         if np.linalg.norm(d) < 0.01:
-            raise ValueError(f"{shot} camera aim coincides with eye at {frame}")
+            raise BehindLens(f"{shot} camera aim coincides with eye at {frame}")
         if not 3 < p[6] < 125:
             raise ValueError(f"{shot} lens spline out of bounds at {frame}")
         ahead = unit(d)
