@@ -3,7 +3,10 @@
 import argparse
 import hashlib
 import json
+import posixpath
+import re
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 from meridian.io import HOME, checksum, local, publish, read
@@ -78,6 +81,7 @@ CODE = (
     "fixtures/nah/Storyboard.md",
     "fixtures/nah/Automatik.md",
     "fixtures/nah/Akte.md",
+    "fixtures/nah/Lesesaal.md",
     "fixtures/nah/Leuchtflaechen.yaml",
     "fixtures/nordkai/studio/prefabs/*.yaml",
     "fixtures/studio/prefabs/*.yaml",
@@ -136,6 +140,21 @@ def check_media(items):
             raise ValueError(f"unverified sample asset: {key}")
 
 
+def check_links(items):
+    """Check simple local links in the guide, manuals and skills against the pack list."""
+    for key, path in items.items():
+        if key not in ("README.md", "AGENTS.md") and not key.startswith(("docs/", ".agents/skills/")):
+            continue
+        if key.endswith(".md"):
+            for link in re.findall(r"\]\(([^\s()]+)\)", path.read_text("utf-8-sig")):
+                url = urlsplit(link)
+                if url.scheme or url.netloc or not url.path:
+                    continue
+                target = posixpath.normpath(posixpath.join(posixpath.dirname(key), unquote(url.path)))
+                if target not in items and not any(p.startswith(target + "/") for p in items):
+                    raise ValueError(f"{key} links to missing file in studio package: {target}")
+
+
 def studio_files():
     items = {}
     for name in BASE:
@@ -155,6 +174,7 @@ def studio_files():
                     raise ValueError("unexpected pilot reference")
                 add(items, HOME, local(folder, ref["file"]))
     check_media(items)
+    check_links(items)
     return items
 
 

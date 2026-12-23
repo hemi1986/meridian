@@ -6,7 +6,7 @@ from zipfile import ZipFile
 from test_engine import Sandbox
 
 from meridian.io import checksum, read, write, write_json, write_yaml
-from tools.package import PUBLIC_MEDIA, check_media, cs_files, pack, studio_files
+from tools.package import PUBLIC_MEDIA, check_links, check_media, cs_files, pack, studio_files
 
 
 class Distribution(Sandbox):
@@ -137,6 +137,19 @@ class Distribution(Sandbox):
         self.assertFalse(any(".work/" in name or ".meridian/" in name for name in files))
         self.assertIn("LICENSE", files)
         self.assertIn("schemas/coreslopper/LICENSE", files)
+
+    def test_storyboards_linked_from_the_manual_are_packaged(self):
+        items = studio_files()
+        items.pop("fixtures/nah/Lesesaal.md")
+        with self.assertRaisesRegex(ValueError, "fixtures/nah/Lesesaal.md"):
+            check_links(items)
+        # Relative paths in a skill or a nested manual must resolve inside
+        # the portable set, including links to a directory of examples.
+        doc = self.root / "manual.md"
+        write(doc, "[files](../fixtures) [details](../fixtures/test%20story.md#scene)")
+        check_links({"docs/manual.md": doc, "fixtures/test story.md": doc})
+        with self.assertRaisesRegex(ValueError, "test story.md"):
+            check_links({"docs/manual.md": doc, "fixtures/test.md": doc})
 
     def test_public_archive_roundtrip(self):
         items = studio_files()
