@@ -306,7 +306,9 @@ class Transport:
         faces = []
         env = project.scene.environment
         self.channels = {c.id: i for i, c in enumerate(env.circuits, 1)}
-        surface_tags = bool(env.light_slots) or env.reflected_lights
+        surface_tags = (
+            bool(env.light_slots) or env.reflected_lights or any(m.translucency for m in project.materials)
+        )
         cutouts = Cutouts(project.materials, surface_tags)
         need_order = bool(cutouts.masks) or surface_tags
         for name, mesh in project.draws.items():

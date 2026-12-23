@@ -137,6 +137,7 @@ Ein Material in der GLB kann unter `extras.meridian` weitere optische Eigenschaf
 | Feld | Bereich | Verwendung |
 |---|---|---|
 | `scatter_mm` | 0 bis 20 oder drei Werte | Als einzelne Zahl der bisherige Radius in Millimetern. Ein Array `[R, G, B]` wählt das [metrische Profil](Streuung.md) mit drei Streulängen. Je Kanal 0 oder 0,001 bis 20 mm. |
+| `translucency` | Objekt mit `length_mm` und `strength` | [Gegenlicht](Streuung.md#gegenlicht-durch-einen-geschlossenen-körper) für geschlossene Körper. Drei Weglängen je 0 oder 0,001 bis 100 mm und ein Anteil von 0 bis 1. Erfordert `OPAQUE`. |
 | `fiber` | 0 bis 1 | Gewicht gerichteter Glanzlichter. Die U-Achse der ersten UV-Koordinaten muss in Faserrichtung verlaufen. |
 | `coat` | 0 bis 1 | Stärke einer glatten, spiegelnden Deckschicht für die rechteckigen Lichtquellen. |
 

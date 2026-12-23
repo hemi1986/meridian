@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 from scipy.spatial.transform import Rotation
 
-from . import geo
+from . import geo, translucency
 from .diffusion import profile as diffusion_profile
 
 FIRST = 32
@@ -82,6 +82,8 @@ class Material:
             mode in ("OPAQUE", "MASK"), "use OPAQUE or MASK materials. Continuous BLEND is not supported"
         )
         self.masked = mode == "MASK"
+        self.translucency = translucency.profile(optics.get("translucency"))
+        require(not self.masked or self.translucency is None, "translucency requires an opaque shell")
         self.cutoff = float(mat.get("alphaCutoff", 0.5))
         require(0.0 <= self.cutoff <= 1e6, "invalid alphaCutoff")
         extensions = mat.get("extensions", {})
@@ -444,6 +446,8 @@ class Model:
         xyz = xyz @ A.T + m[:3, 3]
         if np.linalg.det(A) < 0:
             faces = faces[:, ::-1]
+        if mat.translucency:
+            translucency.closed_shell(xyz, faces)
         if "NORMAL" in attrs:
             normals = geo.unit(self.array(attrs["NORMAL"], (3,)) @ np.linalg.inv(A))
             require(len(normals) == n, "normal count mismatch")
@@ -483,6 +487,7 @@ class Model:
             masked_materials=sum(m.masked for m in self.materials),
             clearcoat_materials=sum(m.varnish > 0 for m in self.materials),
             spectral_materials=sum(bool(m.diffusion_mm) for m in self.materials),
+            translucent_materials=sum(bool(m.translucency) for m in self.materials),
             lower=self.low,
             upper=self.high,
             size_m=self.high - self.low,
@@ -526,7 +531,8 @@ def gpu_layers(ctx, materials, limit):
     import moderngl as gl
 
     layers = max(1, len(materials))
-    metadata = np.zeros((4, layers, 4), np.float32)
+    rows = 5 if any(m.translucency for m in materials) else 4
+    metadata = np.zeros((rows, layers, 4), np.float32)
     textures = {}
     for pool, (n, indices) in enumerate(layer_plan(materials, limit)):
         size = (n, n, len(indices)) if indices else (1, 1, 1)
@@ -550,11 +556,13 @@ def gpu_layers(ctx, materials, limit):
                 m.varnish_scale if "top_normal" in m.maps else 0,
                 float(packed),
             ]
+            if m.translucency:
+                metadata[4, index] = m.translucency
             for t, arr in zip(arrays, m.film_maps(n, packed), strict=True):
                 t.write(np.ascontiguousarray(arr), viewport=(0, 0, slot, n, n, 1), alignment=1)
     for t in textures.values():
         t.build_mipmaps()
         t.filter = (gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR)
         t.anisotropy = min(4.0, ctx.max_anisotropy)
-    textures["propLayers"] = ctx.texture((layers, 4), 4, metadata, dtype="f4")
+    textures["propLayers"] = ctx.texture((layers, rows), 4, metadata, dtype="f4")
     return textures

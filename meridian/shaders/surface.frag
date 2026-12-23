@@ -198,6 +198,9 @@ vec3 interior(vec2 q,float cosV,vec2 lateral) {
 #ifdef GLTF_VARNISH
 #include "varnish.glsl"
 #endif
+#ifdef TRANSLUCENCY
+#include "translucency.glsl"
+#endif
 void main(){
     if(hasMasks && imported(kind) && removed(kind-32,uv,opacity))discard;
     vec3 V=normalize(eye-p);
@@ -209,6 +212,9 @@ void main(){
     float emit=0.;
     float cavity=1.;
     vec3 optics=vec3(0.);
+#ifdef TRANSLUCENCY
+    vec4 medium=vec4(0.);
+#endif
 #ifdef SPECTRAL_DIFFUSION
     outSupport=vec4(0.);
     bool hasProfile=false;
@@ -439,6 +445,9 @@ void main(){
         vec4 secondary=texelFetch(propLayers,ivec2(layer,1),0);
         vec4 appearance=texelFetch(propLayers,ivec2(layer,2),0);
         optics=appearance.xyz;
+#ifdef TRANSLUCENCY
+        medium=texelFetch(propLayers,ivec2(layer,4),0);
+#endif
 #ifdef SPECTRAL_DIFFUSION
         hasProfile=appearance.w>.5;
 #endif
@@ -554,10 +563,30 @@ void main(){
     float pigment=clearLayer*(kind==LACQUER?.061:.027);
     vec3 baseDiffuse=diffuse;
     diffuse*=1.-pigment;
+#ifdef TRANSLUCENCY
+    vec3 throughWeight=vec3(0.),front=Ng;
+    bool translucent=medium.w>0.&&metal<1.;
+    if(translucent){
+        // Use the physical triangle slope for the ray side, not a normal
+        // map that can put the light on the wrong side of a thin object.
+        vec3 face=cross(du,dv);
+        if(dot(face,face)>1.e-32)front=normalize(face)*sign(dot(face,V));
+        vec3 share=medium.w*vec3(greaterThan(medium.xyz,vec3(0.)));
+        throughWeight=share*diffuse*(.961*(1.-pow5(1.-clamp(dot(front,V),0.,1.))));
+        diffuse*=1.-share;
+    }
+#endif
     vec3 spec=F*D*G;
     if(optics.y>0.)spec=mix(spec,filament(T,h,diffuse,rough),optics.y);
     vec3 direct=((1.-F)*diffuse+spec)*sunlight*nl*shadow;
     vec3 diffusePart=(1.-F)*diffuse*sunlight*nl*shadow;
+#ifdef TRANSLUCENCY
+    if(translucent){
+        vec3 light=transmittedLight(p,front,L,1024.,sunlight,medium.xyz,throughWeight);
+        direct+=light;
+        diffusePart+=light;
+    }
+#endif
     if(pigment>0.&&shadow>0.)direct+=sunlight*shadow*baseLobe(N,V,L,baseDiffuse,pigment,rough);
     if((kind==29||kind==CANOPY||kind==WASHI) && dot(Ng,L)<-.001){
         // Sunlight transmitted through one blade. Probe the opposite
@@ -609,6 +638,15 @@ void main(){
         vec2 xi=fract(stratum+vec2(rand(),rand()));
         float dist,areaWeight;int inst;vec3 ln;
         vec3 incoming=cardDraw(root,i,xi,ln,dist,areaWeight);
+#ifdef TRANSLUCENCY
+        if(translucent){
+            vec3 ray;float lengthToLight,pdf;
+            vec3 light=cardDraw(p,i,xi,ray,lengthToLight,pdf);
+            vec3 back=transmittedLight(p,front,ray,lengthToLight,light,medium.xyz,throughWeight);
+            direct+=back;
+            diffusePart+=back;
+        }
+#endif
         float scale=(1.-film)*specularScale(cards[i]);
         vec3 offset=cards[i].anchor.xyz-root;
         bool combine=useLobe&&scale>0.&&areaWeight!=0.&&cards[i].anchor.w>.25*alpha2*dot(offset,offset);
@@ -622,6 +660,15 @@ void main(){
     for(int i=0;i<sparkCount;i++){
         vec3 ln;float dist,spread;int inst;
         vec3 flux=sparkSample(i,root,ln,dist,spread);
+#ifdef TRANSLUCENCY
+        if(translucent){
+            vec3 ray;float lengthToLight,width;
+            vec3 light=sparkSample(i,p,ray,lengthToLight,width);
+            vec3 back=transmittedLight(p,front,ray,lengthToLight,light,medium.xyz,throughWeight);
+            direct+=back;
+            diffusePart+=back;
+        }
+#endif
         if(dot(N,ln)<=0.||intersectAll(root,ln,true,dist,inst)>=0)continue;
         flux*=lightThrough(root,ln,dist);
         direct+=directEmitter(flux,ln,N,V,diffuse,F0,min(1.,alpha2+.39*spread),nv,T,optics.y,rough,1.,0.,diffusePart);

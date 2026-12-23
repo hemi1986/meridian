@@ -76,6 +76,8 @@ class Profile:
             files.append("instances.py")
         if p.materials:
             files.extend(["glb.py", "diffusion.py"])
+            if any(m.translucency for m in p.materials):
+                files.append("translucency.py")
         if p.rig.actors or p.rig.plates:
             files.append("deformation.py")
         if p.rig.actors:
@@ -379,6 +381,8 @@ class Renderer:
                 fragment = fragment.replace("\n", "\n#define IMPRESSIONS\n", 1)
             if name == "surface" and self.spectral:
                 fragment = fragment.replace("\n", "\n#define SPECTRAL_DIFFUSION\n", 1)
+            if name == "surface" and any(m.translucency for m in project.materials):
+                fragment = fragment.replace("\n", "\n#define TRANSLUCENCY\n", 1)
             if name == "surface" and any(m.varnish for m in project.materials):
                 fragment = fragment.replace("\n", "\n#define GLTF_VARNISH\n", 1)
             if film_mask is not None and name in ("surface", "depth"):

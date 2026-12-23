@@ -47,6 +47,8 @@ Prüfe bei einer gelieferten GLB den Eintrag `clearcoat_materials` im Modellberi
 
 Verwende an einer maßstäblichen GLB `extras.meridian.scatter_mm` als Array dreier Längen nur bei einem passenden durchscheinenden Material. Prüfe [Streuung](../../../docs/Streuung.md) an einer scharfen Lichtkante und an einem farbigen Nachbarteil in zwei Entfernungen. In `passes` zeigt der signierte Kanal `diffusion` die Änderung. Schalte ihn im Mischer auf null, um die Grundbeleuchtung mit demselben Bild zu prüfen.
 
+Soll Gegenlicht durch das Material scheinen, prüfe die Richtungen und die tatsächliche Wandstärke. Wähle für eine geschlossene GLB-Fläche [`extras.meridian.translucency`](../../../docs/Streuung.md#gegenlicht-durch-einen-geschlossenen-körper) mit `length_mm` für RGB und `strength`. Prüfe mit unveränderter Kamera die leuchtende und die verdeckte Seite einer Probe. Kontrolliere bei Bewegung auch das Bild nach der stärksten Verformung und die Wiederholung der Ausgangslage. Beschreibe `scatter_mm` und den Lichtdurchgang getrennt.
+
 ## Probe unter identischen Bedingungen
 
 ```powershell

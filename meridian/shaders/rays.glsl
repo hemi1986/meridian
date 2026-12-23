@@ -24,18 +24,18 @@ bool inBox(vec3 o,vec3 inv,vec3 low,vec3 high,float best){
     vec3 b=max(t0,t1);
     return max(0.,max(max(a.x,a.y),a.z))<=min(best,min(min(b.x,b.y),b.z));
 }
-float test(vec3 o,vec3 rd,Primitive t,int idx){
+float test(vec3 o,vec3 rd,Primitive t,int idx,float nearT){
     vec3 h=cross(rd,t.f.xyz);
     float dv=dot(t.e.xyz,h);
     vec3 a=o-t.a.xyz;
     vec3 q=cross(a,t.e.xyz);
     vec3 p=vec3(dot(a,h),dot(rd,q),dot(t.f.xyz,q))/dv;
-    if(abs(dv)<1e-10||p.x<0.||p.y<0.||p.x+p.y>1.||p.z<.00028)return 1e5;
+    if(abs(dv)<1e-10||p.x<0.||p.y<0.||p.x+p.y>1.||p.z<nearT)return 1e5;
     if(hasMasks && hole(idx,p.xy))return 1e5;
     return p.z;
 }
 
-int traceMesh(int at,int size,vec3 o,vec3 rd,bool anyHit,inout float best) {
+int traceRange(int at,int size,vec3 o,vec3 rd,bool anyHit,inout float best,float nearT) {
     vec3 inv=1./(rd+vec3(1.e-12));
     int hit=-1;
     while(at<size){
@@ -49,7 +49,7 @@ int traceMesh(int at,int size,vec3 o,vec3 rd,bool anyHit,inout float best) {
             if(!testNode)continue;
             int idx=int(n.lo.w);
             for(int j=idx;j<idx-end;++j){
-                float t=test(o,rd,faces[j],j);
+                float t=test(o,rd,faces[j],j,nearT);
                 if(t<best){
                     best=t;hit=j;
                     if(anyHit)return j;
@@ -60,6 +60,9 @@ int traceMesh(int at,int size,vec3 o,vec3 rd,bool anyHit,inout float best) {
     return hit;
 }
 
+int traceMesh(int at,int size,vec3 o,vec3 rd,bool anyHit,inout float best) {
+    return traceRange(at,size,o,rd,anyHit,best,.00028);
+}
 vec3 faceNormal(Primitive face) {return normalize(cross(face.e.xyz,face.f.xyz));}
 vec3 coating(Primitive face) {return vec3(face.a.w,face.e.w,face.f.w);}
 uniform int channelOffset;
