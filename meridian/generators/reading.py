@@ -8,8 +8,9 @@ from dataclasses import dataclass
 
 from ..geo import *
 from .archive import glyph, typeset
-from .finishes import BRASS, CARDSTOCK, DIAL, ENAMEL, LEATHER, PHENOLIC, SHIKKUI, TEXTILE
-from .hardware import LIGHT, WALNUT
+from .finishes import BRASS, CARDSTOCK, DIAL, ENAMEL, LEATHER, LINING, PHENOLIC, SHIKKUI, TEXTILE
+from .fittings import torus
+from .hardware import LIGHT, WALNUT, drum
 
 
 @dataclass(frozen=True)
@@ -318,6 +319,52 @@ def moulding(x, y, z, w, h, gauge, color):
         box([x + side * (w - gauge) * 0.5, y, z], [gauge, h - 2 * gauge, gauge], WALNUT, color)
 
 
+def index_board(wood, paper):
+    """Framed schedules with ruled sheets, pins and a small key rail."""
+    box([0, 0, 0.026], [0.933, 0.758, 0.052], WALNUT, tint(wood, 0.91))
+    sheet([0, 0, 0.0525], 0.887, 0.711, TEXTILE, "51483b")
+    moulding(0, 0, 0.058, 0.94, 0.768, 0.037, wood)
+    moulding(0, 0, 0.070, 0.872, 0.701, 0.009, GILT)
+    for j in range(3):
+        with tr([(j - 1) * 0.271, 0.107 + (0.027 if j == 2 else 0), 0.0531], RZ((0.031, -0.017, 0.064)[j])):
+            sheet(O, 0.21, 0.297, CARDSTOCK, tint(paper, (0.89, 1.036, 0.93)[j]))
+            sheet([0, 0.111, 0.00035], 0.178, 0.023, DIAL, "385550" if j < 2 else "963c29")
+            for n in range(17):
+                y = 0.082 - n * 0.0121
+                sheet([0, y, 0.00032], 0.18, 0.00081, DIAL, "746b63")
+                if n == 16 or j == 2 and n > 10:
+                    continue
+                for x in (-0.085, 0.008):
+                    w = rr(0.031, 0.080)
+                    sheet([x + w * 0.5, y - 0.0061, 0.0004], w, 0.0026, DIAL, "615754")
+            for x in (-0.09, 0, 0.09):
+                sheet([x, -0.0148, 0.00054], 0.00093, 0.1936, DIAL, "8d4a3c")
+            rod([0, 0.138, 0], [0, 0.138, 0.006], 0.0058, BRASS, GILT, 10, caps=True)
+    box([0, -0.163, 0.067], [0.759, 0.108, 0.029], WALNUT, wood)
+    for n in range(5):
+        x = 0.146 * (n - 2)
+        ticket(x, -0.151, 0.0815, 0.079, 0.036, paper, str(n + 1))
+        rod([x, -0.194, 0.078], [x, -0.182, 0.128], 0.005, BRASS, GILT, 8, caps=True)
+        if n in (1, 3):
+            with tr([x, -0.217, 0.101]):
+                torus(0.026, 0, 0.0021, BRASS, GILT, 19, 6)
+                box([0, -0.060, 0], [0.006, 0.071, 0.006], BRASS, GILT)
+                box([0.009, -0.09, 0], [0.017, 0.011, 0.006], BRASS, GILT)
+
+
+def switch_bank(height):
+    # Rigid conduit inside the wall rail, three rotary porcelain switches.
+    rod([0, 1.347, 0.018], [0, height - 0.192, 0.018], 0.013, ENAMEL, "5f5c50", 10)
+    for y in np.arange(1.47, height - 0.243, 0.584):
+        box([0, y, 0.018], [0.079, 0.018, 0.037], BRASS, "735534")
+    box([0, 1.297, 0.022], [0.328, 0.151, 0.044], WALNUT, "453325")
+    for x in (-0.101, 0, 0.101):
+        with tr([x, 1.297, 0.044]):
+            drum(0.041, 0, 0.029, ENAMEL, "cdbd99", 22, caps=True)
+            drum(0.028, 0.029, 0.041, PHENOLIC, "271e1d", 18, caps=True)
+            box([0, 0, 0.053], [0.017, 0.047, 0.026], PHENOLIC, "382e26")
+
+
 def door(wood, frame):
     box([0, 1.179, 0.092], [1.946, 2.358, 0.179], PHENOLIC, "221c19", step=0.416)
     for s in (-1, 1):
@@ -432,7 +479,7 @@ def boards(width, depth, timber, wear):
                 [(x + stop) * 0.5, 0, z],
                 -(pitch - 0.00132) * Z,
                 -(stop - x - 0.00142) * X,
-                WALNUT,
+                LINING,
                 tint(timber, value),
                 uv=(rr(0.11, 1.0), rr(0.21, 1.0), pitch, stop - x),
                 step=0.531,
@@ -453,6 +500,11 @@ def hall(width, depth, height, wall, frame, stripe, windows, timber, paper, wear
     with tr([0, 0, d], RY(pi)):
         box([0, height / 2, -0.126], [2 * w + 0.504, height, 0.252], SHIKKUI, wall, step=0.423)
         door(wood, frame)
+        with separate_stock(518):
+            with tr([-1.381, 0, 0]):
+                switch_bank(height)
+            with tr([1.98, 1.538, 0]):
+                index_board(wood, paper)
         for s in (-1, 1):
             with tr(X * s * (w + 1.134) * 0.5):
                 wall_panels(w - 1.134, wood, stripe)

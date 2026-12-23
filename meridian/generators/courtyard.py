@@ -35,6 +35,12 @@ def windows(v, bays, floors, night, seed):
             ] + 0.5
 
 
+def row(bays, levels, wall, trim, roof, night):
+    house = template(civic.block, bays, levels, colorvar(wall, 0.16), trim, roof, False)
+    windows(house[0], bays, levels, night, random.getrandbits(64))
+    world.reuse(house)
+
+
 def court(length, distance, floors, leaf, wall, roof, trim, trees, night):
     # A full row with a varying skyline. Recess adjacent blocks slightly to
     # keep their gutters from cutting each other.
@@ -44,12 +50,10 @@ def court(length, distance, floors, leaf, wall, roof, trim, trees, night):
     for i in range(blocks):
         n = bays // blocks + int(i < bays % blocks)
         levels = floors - int(i % 2 == 0)
-        house = template(civic.block, n, levels, colorvar(wall, 0.16), trim, roof, False)
-        windows(house[0], n, levels, night, random.getrandbits(64))
         with tr([x + n * 1.43, 0, -distance - (i % 2) * 0.871]):
-            world.reuse(house)
+            row(n, levels, wall, trim, roof, night)
         x += n * 2.86
-    span = 2.86 * bays + 0.25
+    span = 2.86 * bays + 1.27
     box([0, -0.084, -distance / 2 - 0.65], [span, 0.168, distance + 1.3], PAVER, "877565", step=1.392)
     for s in (-1, 1):
         z = -distance / 2 + s * 2.041
@@ -60,6 +64,16 @@ def court(length, distance, floors, leaf, wall, roof, trim, trees, night):
         for x, z, h, r, count in (
             (-3.81, -distance * 0.5 + 2.996, 7.6, 2.5, 1940),
             (2.31, -distance * 0.5 - 2.993, 8.734, 2.794, 2050),
+            (8.3, -5.68, 8.29, 2.61, 1840),
+            (-9.21, -6.21, 7.83, 2.41, 1760),
         ):
             with tr([x, 0, z], RY(rr(0, tau))):
                 grove.tree(h, r, 2.23, count, leaf, "564536", False)
+    # A raking view along a casement must see the returns across the
+    # court. Allow room for the balconies and for the street at each end.
+    length_bays = floor((distance - 3.74) / 2.86)
+    for s in (-1, 1):
+        x = s * (span / 2 - 0.163)
+        z = -distance + 2.01 + length_bays * 1.43
+        with tr([x, 0, z], RY(-s * pi / 2)):
+            row(length_bays, floors - (1 if s < 0 else 0), wall, trim, roof, night)

@@ -49,6 +49,8 @@ Verwende für eine einzelne beschriftete Akte die [Formulierungen zum Aufdruck](
 
 Für eine [Gruppe auf derselben Ablage](../../../docs/Anordnung.md) prüfe in `stage.json` unter `sets.<ID>.surfaces.<Ablage>.items` die tatsächlichen Positionen. Kontrolliere `light.axis_hit.target`, `light.probe` und `neighbour.matched`. Erhalte Bildmessungen und feste Punkte. Gib bei `unavailable_light` die Ursache und bei einem bewegten Set die fehlende Filmprobe an.
 
+Für zwei Möbel auf dem Boden prüfe in `sets.<ID>.placements` die Hüllen und `neighbour.matched`. Die Regie erlaubt `beside` mit `left`, `right`, `front` und `back` in den Achsen der Standfläche. Bei `off_target` prüfe feste Positionen und freie Wege in `Design.html#surface`. Im [Lesesaal](../../../docs/Lesesaal.md) gehören die Katalogschubladen zur Rückwand. Bestelle einen losen Schrank nur für eine eigene Aufgabe.
+
 ```powershell
 .\studio.cmd stage fixtures\pump-story.yaml --plan-only --json
 .\studio.cmd stage fixtures\pump-story.yaml --out .work\akt-1 --json

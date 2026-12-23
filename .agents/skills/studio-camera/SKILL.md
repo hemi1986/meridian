@@ -40,6 +40,8 @@ Bei `auto` berechnet der Compiler eine eigene Hochformatlinse. Überschreibe sie
 
 Für den [Aufdruck einer Akte](../../../docs/Beschriftung.md) verwende `dossier:label` und kontrolliere auch `label_left` und `label_right`. Eine Nahaufnahme bei `design` schützt diese Punkte automatisch. Prüfe `print_checks` im Quer- und Hochformat. Sichte mindestens Anfang, Mitte und Ende der Einstellung auf Kontrast und Bewegungsunschärfe. Die Spitze eines Bleistifts erreichst du über `pencil:tip`.
 
+Nutze im [Lesesaal](../../../docs/Lesesaal.md) die Ziele `hall:center`, `hall:shelves`, `hall:index`, `hall:left_window`, `hall:right_window` und `hall:entrance`. Für die Details prüfe in `room_checks` je Format die schwächste Stelle `weakest` und am Fenster `court_minimum`. Bei `room_visibility` kontrolliere das genannte Filmbild. Der Test misst die geometrische Sicht durch die Öffnung. Sichte die Spiegelung in der Scheibe gesondert.
+
 ## Vergleich nach einer Änderung am Set
 
 Bei gleicher Fahrt und geändertem Material oder Modell verwende `design` oder `stage` mit `--cameras-from` und dem vorherigen `stage.json`. Behalte Bildrate, Ziele und Zeitplan bei. Für Berichte aus Meridian 0.6.0 muss der frühere Ordner `sets` neben dem Bericht liegen.

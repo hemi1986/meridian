@@ -52,9 +52,13 @@ Die Koordinaten beziehen sich auf das aufrecht angezeigte Bild. Links oben ist `
 
 Für eine Messung markierst du eine Strecke bekannter Länge (`baseline`, `baseline_m`) und eine zweite Strecke (`span`) möglichst in derselben Bildebene. Beschreibe in `assumption`, wie du den Maßstab bestimmt hast. Bei schrägem Blick auf eine Ebene nutze die [Vierpunktmessung mit Gegenprobe](Bildmasse.md). `measure` prüft die Beobachtung vor dem Setbau. Für eine genauere Rekonstruktion gibt es [camera-fit](Kameraprobe.md) und [blockout](Rohbau.md).
 
+## Einen Lesesaal einrichten
+
+Der [Lesesaal](Lesesaal.md) bringt mit `setting: archive` eine Regalwand, Sprossenfenster, einen Holzboden und zwei Außenhöfe mit. Beschreibe Ansichten des Raums in eigenen Einstellungen. Stelle die wichtigen Gegenstände in kurzen Sätzen zueinander und sieh in `Design.html#surface` nach, wo der Sitz steht. Prüfe `room_checks` getrennt nach Bildformat. Für frühere Aufträge mit der Werkhalle gib zusätzlich `architecture: works` an.
+
 ## Objekte in der Nahaufnahme
 
-Bei zusammengehörigen Requisiten beschreibt ein kurzer Satz die [Anordnung auf der Ablage](Anordnung.md). Die Gruppe aus Lampe, Buch und Tasse lässt sich in `Design.html#surface` vermessen. Prüfe `prop_lighting` und `prop_neighbours`, bevor du die Kamera festlegst.
+Bei zusammengehörigen Requisiten beschreibt ein kurzer Satz die [Anordnung auf der Ablage oder im Raum](Anordnung.md). Die Gruppe aus Lampe, Buch und Tasse lässt sich in `Design.html#surface` vermessen. Prüfe `prop_lighting` und `prop_neighbours`, bevor du die Kamera festlegst.
 
 `design` prüft vor der Einrichtung, welche Einstellungen feine Geometrie brauchen. [Die Kamera am Tisch](Nahaufnahmen.md) zeigt die Auswahl bei Geschirr, Büchern und Arbeitsplatten, die Grenzen der Texterkennung und einen Vergleich bei unveränderter Kamerafahrt. Unter `analysis.close_detail_shots` steht, aus welcher Zeile eine Anforderung stammt. Im Haus kann die Nahaufnahme einer Schale auch die zugehörige Tischplatte ändern. Überprüfe nach einem Wechsel die Auflagen erneut.
 
