@@ -263,15 +263,34 @@ def survey(search, intent, portrait, bounds=None, *, fixed=None, adviser=None):
         if not result["ranked"]:
             result["failure"] = failure or dict(reason=next(iter(result["rejected"]), "unavailable"))
     else:
-        result = search.search(
-            intent.motion(search),
-            intent.arc,
-            portrait,
-            limit=5,
-            accepts=obeys,
-            pitch_arc=intent.pitch_arc,
-            fit=fit,
-        )
+        base = intent.motion(search)
+        adaptive = intent.span and intent.span.adapt_lens
+        angles = image_span.angles(base.fov, portrait) if adaptive else [base.fov]
+        trials = []
+        for fov in angles:
+            move = base if fov == base.fov else base.model_copy(update={"fov": fov})
+            result = search.search(
+                move,
+                intent.arc,
+                portrait,
+                limit=5,
+                accepts=obeys,
+                pitch_arc=intent.pitch_arc,
+                fit=fit,
+            )
+            if adaptive:
+                trials.append(
+                    dict(
+                        fov_deg=compose(move, portrait).keys[0].fov,
+                        probed=result["probed"],
+                        rejected=result["rejected"],
+                        accepted=len(result["ranked"]),
+                    )
+                )
+            if result["ranked"]:
+                break
+        if adaptive:
+            result["lens_trials"] = trials
     if adviser is not None and not result["ranked"] and obstruction is not None:
         lens, note = obstruction
         result["failure"] = note

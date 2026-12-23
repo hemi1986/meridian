@@ -184,6 +184,10 @@ function show(index){
         link.href="shoot/Plan.html#view-"+span.frame+"-"+format;
         add("dt",$("detail"),"Messpunkte");
         add("dd",$("detail"),span.anchors.join(" – "));
+        if(span.lens_trials?.length>1){
+            add("dt",$("detail"),"Objektivwahl");
+            add("dd",$("detail"),span.lens_trials.map(t=>fmt(t.fov_deg,1)+"°").join(" → "));
+        }
     }
     const room=plan.room_checks?.[s.id];
     if(room){

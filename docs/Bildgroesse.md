@@ -1,10 +1,10 @@
 # Motivgröße aus einer Bildvorlage
 
-Meridian kann beim Dreh die sichtbare Länge einer Schriftzeile aus einem früheren Bild übernehmen. Die Kamera darf die Perspektive wechseln. Die Größe der Mappe und des Aufdrucks in der Welt bleibt gleich.
+Meridian kann beim Dreh die sichtbare Länge einer Schriftzeile aus einem früheren Bild übernehmen. Die Kamera darf die Perspektive wechseln. Die Größe der Mappe und des Aufdrucks in der Welt bleibt gleich. Liegt das frühere Set vollständig vor, übernimmt [shot-guide](Anschluss.md) diese Messung automatisch.
 
 ## Ohne Bilddatei ausprobieren
 
-Kopiere den folgenden Auftrag nach `Breite.yaml`. Die Strecke von `label_left` bis `label_right` bezeichnet den gedruckten Text. Für das weiße Papier darum wären andere Messpunkte nötig.
+Kopiere den folgenden Auftrag nach `Breite.yaml`. Die Strecke von `label_left` bis `label_right` bezeichnet den gedruckten Text. Für einen [Anschluss auf den Rahmen](Anschluss.md#was-soll-gleich-groß-bleiben) verwende `border_left` und `border_right`. Für die nominelle Höhe der Großbuchstaben stehen `cap_top` und `cap_bottom` bereit.
 
 ```yaml
 version: 1

@@ -548,6 +548,8 @@ def build_world(
                 row["lenses"][aspect]["composition"] = floorplan.composition(p, row, tall, screen)
             if framing.span:
                 row["lenses"][aspect]["span"] = image_span.verify(p.rig, row, tall, framing.span)
+                if trials := decision[view].get("lens_trials"):
+                    row["lenses"][aspect]["span"]["lens_trials"] = trials
             if dest:
                 paths[aspect] = floorplan.view(p, row, aspect == "9x16")
         floorplan.landmarks(p, row)

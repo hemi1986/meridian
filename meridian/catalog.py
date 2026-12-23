@@ -955,6 +955,27 @@ def solid(shape, size, surface, color):
         hw.torus(w / 2, 0, d / 2, m, color, 80, 16)
 
 
+def dossier_anchors(p):
+    """Separate the type measures from the printed rules on the physical slip."""
+    marks = archive.label_anchors(p.inscription)
+    center, _, cap = archive.title_box(p.inscription)
+    # The paper border is a thin sheet above the nominal slip at its midpoints.
+    y = archive.COVER + (0.00043 if p.close_detail else 0.00032) + 0.000071
+    x, z = center[0], -center[1]
+    marks.update(
+        border_left=(x - 0.077, y, z),
+        border_right=(x + 0.077, y, z),
+        border_top=(x, y, z - 0.026),
+        border_bottom=(x, y, z + 0.026),
+    )
+    if p.inscription:
+        marks.update(
+            cap_top=(x, center[2], z - cap * 0.5),
+            cap_bottom=(x, center[2], z + cap * 0.5),
+        )
+    return fixed(**marks)(p)
+
+
 def fixed(**kwargs):
     return lambda config: {k: Pose(pos=p) for k, p in kwargs.items()}
 
@@ -1203,7 +1224,7 @@ ASSETS = {
         "Case file with a curled cover, cloth spine and a printable label. Coordinates in metres.",
         archive.Dossier,
         archive.dossier,
-        lambda p: fixed(**archive.label_anchors(p.inscription))(p),
+        dossier_anchors,
     ),
     "set.pencil@1": Recipe(
         "Sharpened hexagonal pencil with a ridged ferrule. The graphite tip points towards +Z.",

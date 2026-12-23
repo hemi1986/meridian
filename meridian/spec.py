@@ -660,6 +660,7 @@ class ScreenSpan(Record):
 
     anchors: tuple[Anchor, Anchor]
     width: float = Field(ge=0.005, le=2.04, strict=True)
+    adapt_lens: bool = Field(False, strict=True, exclude_if=lambda enabled: not enabled)
     frame: Annotated[int, Field(ge=0, le=999999, strict=True)] | Literal["start", "middle", "end"] = (
         "middle"
     )

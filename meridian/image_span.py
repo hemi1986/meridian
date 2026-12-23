@@ -28,6 +28,23 @@ def project(camera, poses, span, aspect):
     return length(points, aspect), points
 
 
+def angles(requested, portrait):
+    """Offer progressively larger changes in projected field, not linear FOV steps."""
+    yield requested
+    # Compose scales portrait angles before the cap. Use actual optical
+    # angles for the search, then return to the stored move convention.
+    ratio = 1.35 if portrait else 1.0
+    upper = 82.0 if portrait else 91.0
+    original = min(upper, requested * ratio)
+    spread = math.tan(math.radians(original) / 2)
+    seen = {original}
+    for scale in (math.sqrt(0.5), math.sqrt(2), 0.5, 2.0, 0.25, 4.0):
+        angle = min(upper, max(8.0 * ratio, math.degrees(2 * math.atan(spread * scale))))
+        if all(abs(angle - v) > 1e-8 for v in seen):
+            seen.add(angle)
+            yield max(8.0, min(91.0, angle / ratio))
+
+
 def fitter(search, portrait, span, frame):
     """Find a working distance on the far branch for each camera direction.
 

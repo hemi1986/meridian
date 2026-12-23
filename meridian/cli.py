@@ -34,6 +34,7 @@ PROJECTS = {
     "ref-add": "Copy a local reference into the project. Return the typed role entry.",
     "compile": "Generate and cache geometry, an expanded scene, hashes and bounds.",
     "inspect": "Sample transforms, lens, docking and optional material picks at an absolute frame.",
+    "shot-guide": "Measure a visible anchor and optional length on both source cameras for another design.",
     "coverage": "Choose a sequence of camera pairs from staged geometry and shot intentions.",
     "reframe": "Apply saved camera keys to a shot in a separate, resolved set snapshot.",
     "tour": "Export a self-contained offline 3D rehearsal of a rigid set, its lights and camera keys.",
@@ -435,6 +436,21 @@ def parser():
             c.add_argument("--far", type=float, default=60.0, help="dark depth in metres")
             c.add_argument("--shots", help="comma-separated shot IDs")
             c.add_argument("--frames", help="frame selection such as 0:12,48:60")
+        if k == "shot-guide":
+            c.add_argument("--frame", required=True, type=int, help="absolute frame in this set")
+            c.add_argument("--target", required=True, help="visible anchor for the centre of interest")
+            c.add_argument(
+                "--span",
+                nargs=2,
+                metavar=("A", "B"),
+                help="two additional visible landmarks for screen length",
+            )
+            c.add_argument(
+                "--into", help="destination storyboard shot, e.g. shot-002. Defaults to the source ordinal."
+            )
+            c.add_argument(
+                "--out", type=Path, help="optional new directory for guide.yaml and capture.json"
+            )
         if k == "reframe":
             c.add_argument("camera", type=Path, help="Camera YAML or JSON saved from tour or camera-fit")
             c.add_argument("--shot", required=True, help="set-local shot ID")
@@ -948,6 +964,10 @@ def execute(a):
                 far=a.far,
             )
     p = Project(a.project, a.cache)
+    if k == "shot-guide":
+        from .shot_guide import shot_guide
+
+        return shot_guide(p, a.frame, a.target, a.span, into=a.into, out=a.out)
     if k == "reframe":
         from .tour import reframe
 
