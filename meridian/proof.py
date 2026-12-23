@@ -12,6 +12,7 @@ from pydantic import Field, model_validator
 
 from . import guides
 from .animatic import source
+from .contact import Contact, Pin, Surfaces
 from .io import checksum, local, read, write, write_json
 from .mirror import Reflector, footprint
 from .motion import pose
@@ -101,6 +102,27 @@ class PoseTest(Expectation):
     target: Name
     expected: Pose
     metric: Literal["translation_error_m", "rotation_error_deg"]
+
+
+class ContactTest(Expectation):
+    """Measure two marked surfaces in the local frame of the support triangle."""
+
+    kind: Literal["contact"]
+    point: Pin
+    support: Pin
+    metric: Literal["distance_m", "gap_m", "penetration_m", "slip_m"]
+
+    @model_validator(mode="after")
+    def distinct(self):
+        if self.metric == "slip_m" and self.stop - self.start < 2:
+            raise ValueError(f"{self.id}: slip needs at least two frames")
+        if (self.point.object, self.point.triangle, self.point.weights) == (
+            self.support.object,
+            self.support.triangle,
+            self.support.weights,
+        ):
+            raise ValueError(f"{self.id}: use two different contact marks")
+        return self
 
 
 class PassageTest(PassageSpec, Expectation):
@@ -193,7 +215,15 @@ class ResponseTest(PixelRegion):
 
 
 Test = Annotated[
-    MotionTest | PoseTest | FocusTest | PassageTest | LightTest | RainTest | PictureTest | ResponseTest,
+    MotionTest
+    | PoseTest
+    | ContactTest
+    | FocusTest
+    | PassageTest
+    | LightTest
+    | RainTest
+    | PictureTest
+    | ResponseTest,
     Field(discriminator="kind"),
 ]
 
@@ -375,6 +405,8 @@ def summarize(rule, values, frames=None):
             advice = (
                 "Inspect the sky paths in the exposure map, roof gaps, moving objects and wind direction."
             )
+        elif isinstance(rule, ContactTest):
+            advice = "Check the pin locations, support side and stance interval. Adjust the clip, root motion or support pose at the marked frames."
         elif isinstance(rule, PassageTest):
             advice = "Check intersecting triangle IDs and the swept path against the named obstacles."
         elif isinstance(rule, PoseTest):
@@ -471,6 +503,8 @@ def simulation(p, rules, values, maps=None):
     bodies = {}
     rain_runs = {}
     rain_trees = {}
+    surfaces = {}
+    contacts = {}
     if not rules:
         return {}
     for i in range(min(r.start for r in rules), max(r.stop for r in rules)):
@@ -496,6 +530,14 @@ def simulation(p, rules, values, maps=None):
                 if poses is None:
                     poses = scene.rig.matrices(t)
                 x = rain_runs[rule.id].measure(poses)
+            elif isinstance(rule, ContactTest):
+                if rule.id not in contacts:
+                    if key not in surfaces:
+                        surfaces[key] = Surfaces(scene)
+                    contacts[rule.id] = Contact(surfaces[key], rule)
+                if poses is None:
+                    poses = scene.rig.matrices(t)
+                x = contacts[rule.id].measure(i, t, poses)
             elif isinstance(rule, PassageTest):
                 if rule.id not in runs:
                     runs[rule.id] = Passage(scene, rule, bodies)
@@ -533,7 +575,7 @@ def simulation(p, rules, values, maps=None):
 
         for number, (name, run) in enumerate(runs.items()):
             maps[name] = pathmap(run, number)
-    return {name: run.report() for name, run in {**runs, **rain_runs}.items()}
+    return {name: run.report() for name, run in {**runs, **rain_runs, **contacts}.items()}
 
 
 def measure(rule, frame, mask):
@@ -855,6 +897,14 @@ def page(doc, maps=None):
             info = f"{rain['cells']} Messpunkte · {rain['always_dry']} geschützt · {rain['always_open']} immer offen · {rain['texels']} Tiefenwerte"
             if not test["timing_ok"]:
                 info += " · Soll " + " ".join(f"F{i}" for i in b["changes"][:20])
+        elif b["kind"] == "contact":
+            marks = test["contact"]
+            point, support = b["point"], b["support"]
+            info = (
+                f"{escape(point['object'])} #{point['triangle']} · {escape(support['object'])} #{support['triangle']}"
+                f" · {info} m · Höhe zur Auflage {1000 * marks['back']['signed_gap_m']:.3g}"
+                f" bis {1000 * marks['front']['signed_gap_m']:.3g} mm"
+            )
         elif b["kind"] == "passage":
             route = test["passage"]
             style = "Geraden" if b["mode"] == "sweep" else "Einzellagen"
@@ -964,6 +1014,12 @@ def review(
                 result["rain"] = routes[r.id]
                 if maps is not None:
                     maps[r.id] = chart(result)
+            if isinstance(r, ContactTest):
+                result["contact"] = routes[r.id]
+                if maps is not None:
+                    from .contact import chart as contact_chart
+
+                    maps[r.id] = contact_chart(result)
             if isinstance(r, PassageTest):
                 result["passage"] = routes[r.id]
                 if r.mode == "sweep" and result["inspect"]:

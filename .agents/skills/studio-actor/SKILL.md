@@ -67,6 +67,8 @@ Für Makrodetails prüfe die [Materialwerte](../../../docs/Vertraege.md#optional
 
 ## Prüfe die Bewegung
 
+Miss wichtige Kontakte mit [zwei Oberflächenmarken](../../../docs/Kontakt.md). Prüfe auf dem unverzerrten Bild mit `inspect SET --frame N --height H --pixel X Y --json` die genaue Objektkennung. Sichere `surfaces.samples[].pin` an Sohle und Standfläche. Miss `gap_m` und `slip_m` in getrennten `contact`-Regeln für die jeweilige Standphase. Bei Zehen, Fingern und drehenden Teilen passe die Zeiträume an. Eine freie Bewegung gehört außerhalb dieser Intervalle.
+
 1. Nutze `validate`, `compile`, `inspect --frame` und `check --strict` jeweils mit Projektpfad und `--json`. Kontrolliere unter `actors` aktive Clipzeit, Übergang und wirksame Morph-Gewichte. Die AABB aus `study` beschreibt die Quelldaten. Für die Aufnahme zählt die aktuelle verformte Pose.
 2. Rendere zusätzlich zu Front, Profil und Gegenansicht kurze Folgen vor, während und nach dem Übergang. Kontrolliere Augenlider, Blick, Lippe und Zahnkontakt in Originalauflösung, dazu Schulter, Hände, Gelenke, Stoff und Kontakt zum Boden. Vergleiche Figur, Schatten und Spiegelbild am selben Zeitpunkt. Prüfe beide Formate separat.
 3. Benenne konkret, welche Bewegung aus dem Modell stammt und welche Kurven die Regie gesetzt hat. Beurteile Fotorealismus anhand des gerenderten Films. Ein bestandener Import belegt nur die technische Lesbarkeit. Bei fehlendem hochwertigen Rig und festgelegter Darbietung kann `studio-plate` eine geeignete Alternative sein.

@@ -147,6 +147,8 @@ checks:
 - **Bildregion** · `region` ist `[links, oben, rechts, unten]` in Bildanteilen mit Ursprung links oben. `luma` gewichtet R′, G′, B′ mit 0,2126, 0,7152 und 0,0722. `contrast` ist die Differenz der 95. und 5. Perzentile. `red` misst den positiven Überschuss von Rot über den größeren der anderen Kanäle. `green` und `blue` folgen derselben Regel. Ohne `percentile` wird bei Farbe und Helligkeit gemittelt. Die Werte beziehen sich auf kodierte Pixel in 0 bis 1.
 - **Zeit** · `minimum` und `maximum` sind inklusive. Bei einer `sequence` definiert `threshold` die Schwelle für den Wert 1. `changes` gibt optional die exakten Wechsel nach dem Anfangszustand an. Ohne Wechselzeiten lässt sich eine mehrstufige Folge erst am vollständigen Verlauf belegen. Bei stark wandernden Bildteilen verwende die Maske oder kürzere feste Intervalle.
 
+Mit [Kontaktmarken](Kontakt.md) lässt sich schon in der Phase `motion` beobachten, ob ein Schuh auf einer bewegten Trittfläche wegrutscht oder ein Finger durch den Griff dringt. Die Prüfung folgt auch Dreiecken einer verformten GLB-Figur.
+
 ## Eine Einfahrt vor dem Render prüfen
 
 Im ersten Entwurf von Last Stop verlief ein Zaun durch den Pickup. Aus der tiefen Straßenkamera war er kaum zu erkennen. Der Agent änderte daraufhin die Einfahrt. Der [Fahrwegtest](../fixtures/laststop/passage.yaml) lässt sich an beiden Modellen wiederholen. Er vergleicht Karosserie, Vorderachse und Hinterachse mit sechs getrennten Festkörpern.

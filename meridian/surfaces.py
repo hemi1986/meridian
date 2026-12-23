@@ -52,13 +52,13 @@ def label(kind):
     return SLOTS.get(kind) or PROTECTED.get(kind) or f"material[{kind}]"
 
 
-def setup(p, frame, portrait, height):
+def setup(p, frame, portrait, height, *, allow_actors=False):
     from .render import Profile
 
-    if p.rig.actors or p.rig.plates:
-        raise ValueError(
-            "surface inspection requires a rigid set. Use proxy --guides and probe for deformed geometry"
-        )
+    if p.rig.plates:
+        raise ValueError("use proxy --guides and probe for scenes with film plates")
+    if p.rig.actors and not allow_actors:
+        raise ValueError("materialmap requires a rigid set. Use inspect --pixel for skinned meshes")
     w, h = Profile(height=height, portrait=portrait).size
     poses = p.rig.matrices(frame)
     camera = p.rig.camera(frame, portrait, matrices=poses)
@@ -88,10 +88,12 @@ def slot_mesh(p, key, mesh):
 
 def query(p, frame, portrait, height, pixels):
     """Pinhole measurement at integer frame time. Exclude ink and printed overlays like the GI BVH."""
+    from .contact import fingerprint, pick
+    from .deformation import Deformed
     from .light import accel
-    from .scout import intersect
+    from .studyprint import Imported, trace_cutouts
 
-    w, h, poses, camera = setup(p, frame, portrait, height)
+    w, h, poses, camera = setup(p, frame, portrait, height, allow_actors=True)
     if not 1 <= len(pixels) <= 256:
         raise ValueError("choose 1 to 256 pixels per inspection")
     if any(type(x) is not int or type(y) is not int or not (0 <= x < w and 0 <= y < h) for x, y in pixels):
@@ -106,6 +108,7 @@ def query(p, frame, portrait, height, pixels):
     models = defaultdict(list)
     for k, m in instances(p):
         models[m.key].append((k, m))
+    masked = any(material.masked for material in p.materials)
     for copies in models.values():
         mesh = copies[0][1]
         # The acceleration structure drops printed faces and reorders the others.
@@ -115,12 +118,19 @@ def query(p, frame, portrait, height, pixels):
         if not len(solid):
             continue
         nodes, tris, order = accel(mesh, p.cache, p.materials, ordered=True)
+        imported = Imported(mesh, mesh.f[solid[order]], p.materials) if masked else None
+        signature = None
         for key, item in copies:
+            vertices = item.v
+            if key in p.rig.actors:
+                skin = Deformed(p.rig.actors[key], item, order, nodes, tris)
+                skin.update(frame)
+                vertices = skin.v
             pose = poses[key]
             rot = pose[:3, :3]
             eye = (camera.eye - pose[:3, 3]) @ rot
             info = np.full((len(rays), 3), -1.0)
-            distance, normals = intersect(eye.reshape(1, 3), rays @ rot, nodes, tris, info)
+            distance, normals = trace_cutouts(eye.reshape(1, 3), rays @ rot, nodes, tris, imported, info)
             mask = (info[:, 0] >= 0) & (distance < best) & (distance * (rays @ camera.ahead) <= 1600)
             if not np.any(mask):
                 continue
@@ -131,7 +141,16 @@ def query(p, frame, portrait, height, pixels):
                 corner = int(item.f[face, 0])
                 kind = int(item.v[corner, 11])
                 weights = np.array([1 - u - v, u, v])
-                local = weights @ item.v[item.f[face], :3]
+                corners = vertices[item.f[face], :3]
+                local = weights @ corners
+                if key in p.nodes:
+                    if signature is None:
+                        signature = fingerprint(p, key)
+                    result[i]["pin"] = pick(key, face, weights, corners, normals[i], signature)
+                else:
+                    # An automatically generated instance may have replaced
+                    # a prior, farther hit on an authored object.
+                    result[i].pop("pin", None)
                 best[i] = distance[i]
                 result[i].update(
                     object=key,
@@ -150,6 +169,6 @@ def query(p, frame, portrait, height, pixels):
         frame=frame,
         shot=camera.shot,
         geometry=p.geometry,
-        method="rigid-substrate",
+        method="posed-substrate" if p.rig.actors else "rigid-substrate",
         samples=result,
     )

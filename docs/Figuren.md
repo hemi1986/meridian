@@ -145,6 +145,8 @@ Eine Aufnahme enthält das Licht des Drehorts. Der Shader kennt die Farbe, die T
 
 ## Ein bewegliches 3D-Modell steuern
 
+Verfolge [Kontaktpunkte](Kontakt.md) am verformten Modell mit `inspect --pixel` und `proof --phase motion`. Setze getrennte Regeln für die Standphase und die Phase des Abrollens.
+
 Arbeite mit den tatsächlichen Daten aus `study`. Für den folgenden Ausschnitt benötigt die GLB zwei benannte Animationen, einen eindeutigen Knoten `Head` und ein Ziel `Blink` auf dem Knoten `Face`. Die GLB gehört zum Projekt. Ein Agent darf fehlende Gelenke und Gesichtsformen beim Schreiben der Szene nicht voraussetzen.
 
 ```powershell

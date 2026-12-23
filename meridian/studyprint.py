@@ -92,6 +92,28 @@ class Markings:
             base[hits[~ink]] = tint[~ink] * sample(self.label, uv[~ink]) ** 2.2
 
 
+def trace_cutouts(origin, rays, nodes, tris, imported, info=None):
+    rays = np.ascontiguousarray(rays)
+    if imported is None or imported.cutouts is None:
+        return intersect(origin, rays, nodes, tris, info)
+    if info is None:
+        info = np.full((len(rays), 3), -1.0)
+    depth, normal = intersect(origin, rays, nodes, tris, info)
+    # A hole reveals the next actual surface. Accumulate distance from the
+    # original eye so fog, shadow ranges and depth comparisons still agree.
+    pending = imported.holes(info)
+    while len(pending):
+        eye = origin if len(origin) == 1 else origin[pending]
+        start = eye + rays[pending] * depth[pending, None]
+        extra = np.full((len(pending), 3), -1.0)
+        step, n = intersect(start, rays[pending], nodes, tris, extra)
+        depth[pending] += step
+        normal[pending] = n
+        info[pending] = extra
+        pending = pending[imported.holes(extra)]
+    return depth, normal
+
+
 class Imported:
     """Bounded, per-scene CPU sampler for rigid self-contained GLBs."""
 

@@ -401,7 +401,7 @@ def parser():
                 nargs=2,
                 action="append",
                 metavar=("X", "Y"),
-                help="rigid surface under pixel centre, repeat for more. Zero-based from top left, excludes print and post effects",
+                help="surface pin on a rigid or skinned mesh, repeat for more. Zero-based from top left, excludes print and post effects",
             )
             c.add_argument(
                 "--height", type=int, help="even short edge for --pixel or --surface-map, defaults to 1080"

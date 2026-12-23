@@ -105,7 +105,9 @@ with np.load(".work/materialprobe/139.npz", allow_pickle=False) as data:
 
 `object_id` ist eine vorzeichenlose 16-Bit-Zahl. 0 bedeutet Hintergrund. `material_id` und `finish_slot` verwenden jeweils acht Bit. Material 0 ist eine gültige Farbe. Bei `finish_slot` bedeutet 255, dass die Fläche geschützt ist. Vergleiche zwischen zwei Builds über die Objektnamen. Die numerische Objektkennung gilt nur zusammen mit der Tabelle in `metadata`.
 
-Die Messung verwendet die erste starre Oberfläche im Pixelzentrum zum ganzzahligen Bildzeitpunkt. Sie überspringt Druckauflagen, separate Fensterscheiben, Wetter und Partikel. In der Spiegelung einer Leuchtreklame triffst du auf den nassen Boden. Maskierte Fremdmodelle zählen als vollständige Dreiecke. Bei Unschärfe, Bewegung und schmalen Kanten können mehrere sichtbare Oberflächen zum endgültigen Farbwert beitragen. Prüfe deshalb Nachbarpunkte und vergleiche die fertige Aufnahme. Bei verformbaren Figuren oder bewegten Videoebenen nutze `proxy --guides` und `probe` für die Objektkennung.
+Die Messung verwendet die erste Oberfläche im Pixelzentrum zum ganzzahligen Bildzeitpunkt. Sie überspringt Druckauflagen, separate Fensterscheiben, Wetter und Partikel. In der Spiegelung einer Leuchtreklame triffst du auf den nassen Boden. Bei Unschärfe, Bewegung und schmalen Kanten können mehrere sichtbare Oberflächen zum endgültigen Farbwert beitragen. Prüfe deshalb Nachbarpunkte und vergleiche die fertige Aufnahme.
+
+`--pixel` berücksichtigt auch Skelett, Morph-Ziele und ausgeschnittene GLB-Texturen. Treffer auf benannten Objekten enthalten eine [Kontaktmarke](Kontakt.md) unter `pin`. `--surface-map` ist auf starre Sets beschränkt und behandelt maskierte Dreiecke als geschlossen. Bei bewegten Videoebenen nutze `proxy --guides` und `probe` für die Objektkennung.
 
 ## Formen aus Maßen
 

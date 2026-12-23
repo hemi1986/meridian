@@ -2,6 +2,8 @@
 
 ## Vom Auftrag zum Dreh
 
+Bei `inspect --pixel` enthält `surfaces.samples[].pin` die [Kontaktmarke](Kontakt.md) eines getroffenen Szenenobjekts. `proof` übernimmt diese Daten als `point` und `support` für `kind: contact`. Messungen verwenden Meter und nullbasierte Bildnummern.
+
 - `brief` übernimmt ein [zeitlich gegliedertes Markdown-Storyboard](LastStop.md) und prüft lokale Standbilder. `schema credit` bezieht sich auf einen Bildnachweis. Die ganze Eingabedatei ordnet diese Nachweise den Dateinamen zu. `schema brief` beschreibt `brief.json`. Der Dreh kann das Dokument mit `brief: brief.json` an den ursprünglichen Auftrag binden.
 - `blockout` liest `brief.json` und die [Bildmarken](Rohbau.md) nach `schema blockout`. Der Bericht hält Höhenbezug, Kontrollfehler und Überschneidungen getrennt fest. Bei erfolgreicher Prüfung erhältst du zusätzlich `board.yaml` und `venue.yaml` für einen eigenen Probedreh.
 - `tour` übergibt das starre Set als [lokale WebGL-Probe](Setbesuch.md). `reframe` übernimmt eine Kamera mit `keys` oder ein Paar fester Blicke und gibt eine separate, aufgelöste Szenenkopie aus. Die Bildnummern beziehen sich auf das einzelne Set.
