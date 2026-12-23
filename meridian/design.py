@@ -415,6 +415,20 @@ def design(
             if trial["ok"]:
                 ledger = read(root / "shoot" / "stage.json")["sets"]["set"]
                 report["stage"] = {k: ledger[k] for k in ("objects", "triangles", "signature")}
+                if "lightning" in ledger:
+                    result["lightning"] = report["lightning"] = ledger["lightning"]
+                    for change in ledger["lightning"]:
+                        if not change["applied"]:
+                            report["analysis"]["review"].append(
+                                dict(
+                                    issue="lightning",
+                                    shot=change.get("shot", "set"),
+                                    text="Kein gemeinsamer freier Himmelsausschnitt. Der Lichtimpuls bleibt erhalten."
+                                    if change["status"] == "no_common_sky"
+                                    else "Der Blitz liegt außerhalb der Aufnahme.",
+                                )
+                            )
+                    result["review"] = report["analysis"]["review"]
                 result.update(
                     staged=True,
                     production=out / "shoot" / "production.yaml",

@@ -1,0 +1,54 @@
+version: 1
+id: mirror
+title: Gewitter über dem Prüfspiegel
+seed: 4382
+fps: 24
+environment:
+  sun: [-0.06, 0.32, -1]
+  sun_rgb: [0.028, 0.032, 0.045]
+  fill: [0.018, 0.026, 0.047]
+  ambient: [0.01, 0.015, 0.017]
+  sky: "34405A"
+  exposure: -1.05
+  bloom: 0.051
+  grain: 0.004
+  weather:
+    clouds: 1
+    flashes:
+    - at_s: 0.5
+      strength: 0.19
+      decay_s: 0.057
+      bolt:
+        cloud_m: [-114, 538, -1720]
+        ground_m: [42, -24, -1520]
+        branches: 12
+        radius_m: 0.68
+        radiance: 248
+        seed: 138
+  panes:
+  - size: [255, 290]
+    reflectance: 0.26
+    roughness: 0.01
+    pos: [0, 0, -117]
+    rot: [-90, 0, 0]
+objects:
+- id: bed
+  asset: kit.solid@1
+  pos: [0, -0.8, -24]
+  params: {size: [100, 1, 100], surface: cedar, color: "18221C"}
+- id: post
+  asset: kit.solid@1
+  pos: [3, 0.7, -4]
+  params: {size: [0.18, 2.4, 0.18], surface: cedar, color: "52341C"}
+shots:
+- id: lake
+  frames: 48
+  note: Verzweigter Blitz und Spiegelbild an der horizontalen Prüfscheibe.
+  camera:
+    keys:
+    - {t: 0, eye: [0, 1.15, 2], aim: [0, 1.15, -28], fov: 40}
+    - {t: 1, eye: [0, 1.15, 2], aim: [0, 1.15, -28], fov: 40}
+  portrait:
+    keys:
+    - {t: 0, eye: [0, 1.15, 2], aim: [0, 1.15, -28], fov: 52}
+    - {t: 1, eye: [0, 1.15, 2], aim: [0, 1.15, -28], fov: 52}

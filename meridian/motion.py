@@ -437,6 +437,11 @@ class Rig:
             plates={k: p.state(frame) for k, p in self.plates.items()},
             effects=self.fx.inspect(frame) if self.fx else {},
         )
+        env = self.scene.environment
+        if env.weather and any(f.bolt for f in env.weather.flashes):
+            from .bolts import brief
+
+            result["bolts"] = brief(env, self.scene.seed, frame / self.scene.fps, cam, portrait)
         glass = []
         for i, (pane, local) in enumerate(self.panes):
             if not pane.thickness_mm:

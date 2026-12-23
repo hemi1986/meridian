@@ -9,7 +9,7 @@ import math
 import random
 import re
 
-from .artdirection import STOCK, Request, Stock, matches, plain, prop_targets, seen
+from .artdirection import STOCK, Request, Stock, clauses, matches, plain, prop_targets
 from .catalog import recipe
 from .generators import landscape, rural
 from .io import digest
@@ -280,6 +280,30 @@ def reserve_terrace(plot, occupied, extent):
     if choice is None:
         raise ValueError("no open terrace. Use fewer houses or increase ground.params.extent")
     return (*choice[1:], h, w, d)
+
+
+def visible_bolt(text):
+    """Distinguish a lit landscape from a request for the discharge itself."""
+    line = plain(text)
+    if re.search(
+        r"\b(?:ohne|kein\w*|no|without)\s+(?:(?:a|any|the|einen?|den)\s+)?"
+        r"(?:(?:sichtbar\w*|verzweigt\w*|gezackt\w*|visible|branching|jagged|forked)\s+)*"
+        r"(?:lightning(?:\s+bolt\w*)?|bolt\w*|blitz\w*|gabelblitz\w*)\b",
+        line,
+    ):
+        return False
+    if re.search(
+        r"\b(?:nicht sichtbar|not visible|off[- ]screen|ausserhalb des bildes|off camera)\b", line
+    ):
+        return False
+    return bool(
+        re.search(
+            r"\b(?:gabelblitz\w*|blitzschlag\w*|(?:sichtbar\w*|verzweigt\w*|gezackt\w*)\s+blitz\w*"
+            r"|blitz(?:e)?\s+(?:(?:ist |wird )?sichtbar|schlaegt|am himmel|ueber dem|zuckt|zerreisst|durchzuckt)"
+            r"|(?:forked|branching|visible|jagged)\s+lightning|lightning\s+(?:bolt\w*|forks|streaks))\b",
+            line,
+        )
+    )
 
 
 class Arrangement:
@@ -816,17 +840,17 @@ class Arrangement:
                 raise ValueError(f"give the support {host} a single identity before placing props on it")
 
     def weather(self):
+        self.visible_flashes = []
         if self.guide.weather:
             return self.guide.weather.model_dump()
         storm = self.condition["storm"]
         wind = self.condition["wind"]
         strikes = []
         for b in self.doc.shots:
-            if not seen(b.text, "blitz blitze blitzt lightning"):
+            cues = [word for _, word, negated in clauses(b.text) if not negated]
+            if not any(matches(k, "blitz blitze blitzt lightning gabelblitz* blitzschlag*") for k in cues):
                 continue
             line = plain(b.text)
-            if re.search(r"\b(?:kein\w*|ohne|no|without)\s+(?:blitz\w*|lightning)", line):
-                continue
             a, end = [f / self.doc.fps for f in b.frames]
             timestamp = re.search(r"\b(?:sekunde|second)\s+([0-9]+(?:[.,][0-9]+)?)\b", line)
             if not timestamp:
@@ -835,6 +859,8 @@ class Arrangement:
             if not a <= at < end:
                 raise ValueError(f"line {b.line}: lightning time outside shot. Use absolute seconds")
             strikes.append(dict(at_s=at))
+            if visible_bolt(line):
+                self.visible_flashes.append(at)
         return dict(
             wind=(2.84, -0.75) if storm else (1.14, 0.26) if wind else (0, 0),
             gust=0.82 if storm else 0.45,
@@ -965,7 +991,13 @@ class Arrangement:
                         )
                     )
         weather = self.weather()
-        if self.guide.weather or self.condition["wind"] or self.condition["storm"] or weather["mist"]:
+        if (
+            self.guide.weather
+            or self.condition["wind"]
+            or self.condition["storm"]
+            or weather["mist"]
+            or weather["flashes"]
+        ):
             env["weather"] = weather
         if weather["mist"] or light == "storm":
             env["haze"] = dict(
@@ -998,4 +1030,8 @@ class Arrangement:
             surfaces={k: v for k, v in self.shelves.items() if v["items"]},
             **params,
         )
+        if self.visible_flashes:
+            venue = Venue.model_validate(
+                {**venue.model_dump(exclude_unset=True), "visible_flashes": self.visible_flashes}
+            )
         return venue

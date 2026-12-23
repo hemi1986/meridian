@@ -20,6 +20,7 @@ Das ist am Pilotprojekt prüfbar. Die erste Inszenierung steuert die Kamera übe
 | [Requisiten](Requisiten.md) | `forge.py`, `dressing.py`, `workspace.py` | Geprüfte starre Modelle, Auflagen und belegte Räume, Übertragung ohne das Bauprogramm |
 | [Sichtprüfung](Abnahme.md) | `checklist.py`, `mirror.py`, `proof.py` | Prüfentwurf, Sollwerte, Spiegelflächen, Bildfolgen an Schaltzeiten, auffällige Frames und betroffene Quelldateien |
 | [Regenschutz](Abnahme.md#regenschutz-geometrisch-kontrollieren) | `shelter.py` | Wind, Dach, Scheiben und bewegte Abschattung im Grundriss |
+| [Gewitter](Blitz.md) | `weather.py`, `skyline.py`, `bolts.py`, `shaders/bolts.glsl` | Wetteruhr, Sichtlinien beider Kameras und Verlauf einer Entladung in Himmel und Reflexion |
 | [Fahrweg](Abnahme.md#eine-einfahrt-vor-dem-render-prüfen) | `passage.py`, `clearance.py`, `pathmap.py` | Dreieckskontakt bei Fahrten, Zwischenlagen gedrehter Teile, maßstäblicher Grundriss |
 | [Regen und Licht](Renderer.md) | `rain.py`, `light.py`, `shaders/wet.glsl` | Abschirmung im Wind, Reifenspuren, Tropfen und getrennte Lichtanteile |
 | Projekt und Vorlagen | `project.py`, `workspace.py`, `studies.py`, `glb.py` | Medienprüfung, SHA-256, Kontaktbogen, Import eingebetteter Oberflächen, portable Momentaufnahme |

@@ -28,7 +28,13 @@ vec3 reflectedLocal(vec3 x,vec3 N){
 vec3 pathRadiance(vec3 origin,vec3 D,float rough,float backGain){
     float t=740.;int inst;
     int j=intersectAll(origin,D,false,t,inst);
-    if(j==-1)return reflectedSky(D,rough);
+    if(j==-1){
+        vec3 radiance=reflectedSky(D,rough);
+#ifdef LIGHTNING
+        radiance+=discharge(origin,D);
+#endif
+        return radiance;
+    }
     Primitive face=faces[j];
     vec3 nn=faceNormal(face)*mat3(models[inst].inv);
     bool back=dot(nn,D)>0.;

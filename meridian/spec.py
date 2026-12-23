@@ -356,6 +356,26 @@ class Rain(Record):
         return self
 
 
+class Bolt(Record):
+    """Distant channel in set metres. Its shape stays fixed through the secondary pulse."""
+
+    cloud_m: Point
+    ground_m: Point
+    seed: int = Field(0, ge=0, le=2**32 - 1, strict=True)
+    branches: int = Field(11, ge=0, le=24, strict=True)
+    radius_m: float = Field(0.52, ge=0.01, le=8.0)
+    radiance: float = Field(82.0, gt=0.0, le=800.0)
+    wander: float = Field(0.115, ge=0.0, le=0.38)
+
+    @model_validator(mode="after")
+    def span(self):
+        if self.cloud_m[1] - self.ground_m[1] < 5.0:
+            raise ValueError("use a lightning cloud at least 5 m above the lower end")
+        if any(abs(x) > 100000 for x in (*self.cloud_m, *self.ground_m)):
+            raise ValueError("use a distant bolt within 100 km of the set origin per axis")
+        return self
+
+
 class Flash(Record):
     """Time of the main return stroke on the local weather clock."""
 
@@ -363,6 +383,7 @@ class Flash(Record):
     strength: float = Field(1, gt=0, le=8)
     decay_s: float = Field(0.074, ge=0.018, le=0.42)
     echo_s: float = Field(0.128, ge=0.05, le=0.52)
+    bolt: Bolt | None = Field(None, exclude_if=lambda x: x is None)
 
 
 class Weather(Record):

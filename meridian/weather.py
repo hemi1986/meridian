@@ -7,27 +7,25 @@ import numpy as np
 from .geo import rgb
 
 
-def lightning(spec, seconds):
-    def stroke(t, decay):
-        if t < -0.016 or t > decay * 12:
-            return 0
-        if t < 0:
-            return (t / 0.016 + 1) ** 2
-        return math.exp(-t / decay)
+def stroke(t, decay):
+    if t < -0.016 or t > decay * 12:
+        return 0
+    if t < 0:
+        return (t / 0.016 + 1) ** 2
+    return math.exp(-t / decay)
 
+
+def energy(flash, seconds):
+    return flash.strength * (
+        stroke(seconds - flash.at_s, flash.decay_s)
+        + 0.51 * stroke(seconds - flash.at_s - flash.echo_s, flash.decay_s * 0.57)
+    )
+
+
+def lightning(spec, seconds):
     if not spec:
         return 0.0
-    return min(
-        8.0,
-        sum(
-            f.strength
-            * (
-                stroke(seconds - f.at_s, f.decay_s)
-                + 0.51 * stroke(seconds - f.at_s - f.echo_s, f.decay_s * 0.57)
-            )
-            for f in spec.flashes
-        ),
-    )
+    return min(8.0, sum(energy(f, seconds) for f in spec.flashes))
 
 
 def state(env, seconds):

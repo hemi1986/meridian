@@ -5,7 +5,7 @@ const settings={valley:"Bergtal",glasshouse:"Gewächshaus",interior:"Innenraum",
 const slots={wood:"Holz",plaster:"Putz",paper:"Papier",roof:"Dach",moss:"Moos",leaf:"Blatt",soil:"Erde",stone:"Stein",water:"Wasser",frame:"Rahmen",paint:"Lack",clay:"Ton",metal:"Metall",leather:"Leder",sky:"Himmel"};
 const methods={region:"Ausschnitt",nearest:"Farbannäherung",guide:"Regievorgabe",default:"Grundton"};
 const modes={orbit:"Bogen",hold:"Stativ",approach:"Annäherung",depart:"Rückfahrt",cross:"Querfahrt",crane:"Hub"};
-const issues={no_subject_word:"Kein bekanntes Motiv erkannt. Ziel kontrollieren.",confirm_action:"Ablauf und Zeitpunkt der Bewegung prüfen.",performance_requires_asset:"Für eine Figur wird eine eigene Aufnahme oder ein Modell benötigt.",outside_setting:"Das Motiv passt nicht zum gewählten Ort.",unsupported_count:"Menge außerhalb des unterstützten Bereichs.",implicit_fallback:"Vorgeschlagenes Ziel prüfen."};
+const issues={lightning:"Blitzkanal prüfen.",no_subject_word:"Kein bekanntes Motiv erkannt. Ziel kontrollieren.",confirm_action:"Ablauf und Zeitpunkt der Bewegung prüfen.",performance_requires_asset:"Für eine Figur wird eine eigene Aufnahme oder ein Modell benötigt.",outside_setting:"Das Motiv passt nicht zum gewählten Ort.",unsupported_count:"Menge außerhalb des unterstützten Bereichs.",implicit_fallback:"Vorgeschlagenes Ziel prüfen."};
 const sourceLabels={storyboard:"Storyboard",context:"Ausstattung",guide:"Regie",setting:"Ort",observation:"Bildstudie",support:"Unterbau",camera:"Kameraziel"};
 function add(tag, box, text, cls){
     const node=document.createElement(tag);
@@ -169,6 +169,12 @@ if(doc.studies.length)inspect(Math.max(0,doc.studies.findIndex(m=>m.id===plan.ob
 const cond=plan.analysis.condition;
 for(const s of ["Alterung "+pc(cond.wear),"Bewuchs "+pc(cond.growth),"Nässe "+pc(cond.wet),cond.rain?"Regen":null,plan.weather?.wind?"Wind "+fmt(Math.hypot(...plan.weather.wind))+" m/s":null,...(plan.weather?.flashes||[]).map(v=>"Blitz bei "+fmt(v.at_s,3)+" s")]){
     if(s)add("span",$("conditions"),s);
+}
+for(const item of plan.lightning||[]){
+    if(item.applied){
+        const m=item.probes[0];
+        add("span",$("conditions"),"Blitz sichtbar · "+m["16x9"].clear+" / "+m["9x16"].clear+" von "+m["16x9"].samples+" Punkten");
+    }
 }
 for(const [k,c] of Object.entries(plan.palette)){
     const index=doc.studies.findIndex(m=>m.id===c.source);

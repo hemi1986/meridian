@@ -575,7 +575,9 @@ def condition(text, guide):
         age = 0.81
     if has("makellos* fabrikneu* nagelneu* spotless pristine brand-new unbenutzt*"):
         age = 0.025
-    storm = has("gewitter* sommergewitter* sturm* thunderstorm* storm stormy lightning blitz blitze")
+    storm = has(
+        "gewitter* sommergewitter* sturm* thunderstorm* storm stormy lightning blitz blitze gabelblitz* blitzschlag*"
+    )
     rain_terms = "regen regnet regnerisch* regenwetter* rain raining rainfall downpour"
     rain = has(rain_terms)
     dry_storm = not rain and any(matches(t, rain_terms) for t in denied)

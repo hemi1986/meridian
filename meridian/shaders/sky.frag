@@ -8,5 +8,9 @@ out vec4 outColor;
 void main(){
     vec2 loc=st*2.-1.+pixel;
     vec3 dir=normalize(axisZ+loc.x*axisX+loc.y*axisY);
-    outColor=vec4(earth(dir,skyMip),1.);
+    vec3 skyLight=earth(dir,skyMip);
+#ifdef LIGHTNING
+    skyLight+=discharge(boltEye,dir);
+#endif
+    outColor=vec4(skyLight,1.);
 }

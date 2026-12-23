@@ -15,7 +15,19 @@ from .geo import RY
 from .io import digest, local, read
 from .layout import EPS, Floor, Footprint, Pair, Zone, arrange, from_pixel, overlap
 from .motion import Rig, pose
-from .spec import Anchor, EdgeRadius, Environment, FinishMap, Name, Object, Point, Record, Reference, RefId
+from .spec import (
+    Anchor,
+    EdgeRadius,
+    Environment,
+    FinishMap,
+    Name,
+    Object,
+    Point,
+    Record,
+    Reference,
+    RefId,
+    WeatherSeconds,
+)
 
 Pixel = Annotated[int, Field(ge=0, strict=True)]
 
@@ -86,6 +98,12 @@ class Venue(Record):
     version: Literal[1]
     seed: Annotated[int, Field(ge=0, le=4294967295, strict=True)]
     environment: Environment
+    visible_flashes: list[WeatherSeconds] = Field(
+        default_factory=list,
+        max_length=128,
+        exclude_if=lambda x: not x,
+        description="Times of distant bolts to place after camera selection, on the weather clock.",
+    )
     references: dict[RefId, Reference] = Field(default_factory=dict)
     swatches: list[Swatch] = Field(default_factory=list, max_length=128)
     floor: Floor | None = None
@@ -100,6 +118,14 @@ class Venue(Record):
 
     @model_validator(mode="after")
     def valid(self):
+        if self.visible_flashes:
+            weather = self.environment.weather
+            requested = set(self.visible_flashes)
+            available = {f.at_s for f in weather.flashes if not f.bolt} if weather else set()
+            if len(requested) != len(self.visible_flashes) or requested - available:
+                raise ValueError(
+                    "use distinct visible_flashes times from weather flashes without a fixed bolt"
+                )
         if any(c.keys for c in self.environment.circuits):
             raise ValueError("put switches in the storyboard. Only set initial circuit levels in a venue")
         if (self.place or self.hall) and not self.floor:

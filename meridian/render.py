@@ -91,6 +91,8 @@ class Profile:
             files.extend(["runoff.py", "water_pass.py"])
         if p.scene.environment.impressions:
             files.extend(["impressions.py", "contact.py"])
+        if (weather := p.scene.environment.weather) and any(f.bolt for f in weather.flashes):
+            files.append("bolts.py")
         if self.hdr:
             files.append("hdr.py")
         from .catalog import builder_sources, recipe
@@ -332,6 +334,14 @@ class Renderer:
         )
         channels = len(self.scene.environment.circuits)
         self.spectral = any(m.diffusion_mm for m in project.materials)
+        weather = self.scene.environment.weather
+        channels_in_sky = bool(weather and any(f.bolt for f in weather.flashes))
+
+        def atmosphere(fragment):
+            if channels_in_sky:
+                return fragment.replace("\n", "\n#define LIGHTNING\n", 1)
+            return fragment
+
         for name in ["sky", "surface", "depth", "combine", "film"]:
             vertex = shader(
                 "surface.vert" if name in ("surface", "depth") else "quad.vert",
@@ -344,6 +354,8 @@ class Renderer:
                 medium_shadows=self.medium_shadows and name == "surface",
                 rain=bool(name == "surface" and self.scene.environment.rain),
             )
+            if name in ("surface", "sky"):
+                fragment = atmosphere(fragment)
             if name == "surface" and prints:
                 vertex = vertex.replace("\n", "\n#define IMPRESSIONS\n", 1)
                 fragment = fragment.replace("\n", "\n#define IMPRESSIONS\n", 1)
@@ -367,7 +379,7 @@ class Renderer:
             self.passes["plate"] = sheet
         thick = any(spec.thickness_mm for spec, _ in project.rig.panes)
         if project.rig.panes:
-            fragment = shader("pane.frag")
+            fragment = atmosphere(shader("pane.frag"))
             if thick:
                 fragment = fragment.replace("\n", "\n#define GLASS_SLAB\n", 1)
             pane = c.program(vertex_shader=shader("pane.vert"), fragment_shader=fragment)
@@ -375,9 +387,16 @@ class Renderer:
             self.vaos["pane"] = c.vertex_array(pane, [])
             self.items.extend([pane, self.vaos["pane"]])
         if self.scene.environment.runoff:
-            water = c.program(vertex_shader=shader("water.vert"), fragment_shader=shader("water.frag"))
+            water = c.program(
+                vertex_shader=shader("water.vert"), fragment_shader=atmosphere(shader("water.frag"))
+            )
             self.passes["water"] = water
             self.items.append(water)
+        self.discharges = None
+        if channels_in_sky:
+            from .bolts import Discharges
+
+            self.discharges = Discharges(self)
         self.transport = transport = Transport(project, c)
         if project.rig.plates:
             uniforms(sheet, **transport.illum, pixels=0, modelCount=len(transport.instances))
@@ -651,6 +670,8 @@ class Renderer:
                 uniforms(self.haze.program, **fields)
         else:
             uniforms(self.passes["surface"], fieldTime=weather_time)
+        if self.discharges:
+            self.discharges.apply(weather_time, eye, 2.0 * math.tan(0.5 * math.radians(cam.fov)) / h)
         planet = env.planet
         lon = (planet.longitude + planet.drift_deg_sec * elapsed) / 360 if planet else 0.0
         # Resolve all opaque and alpha-tested coverage before tracing expensive

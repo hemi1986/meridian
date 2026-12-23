@@ -419,6 +419,8 @@ def preflight(name, folder, board, venue, takes, schedule, tmp, cache, opening, 
         for o in settled
     }
     signature = digest("set-1", venue.seed, fixes, venue.floor, venue.environment, p.textures)
+    if venue.visible_flashes:
+        signature = digest(signature, venue.visible_flashes)
     plan = dict(
         signature=signature,
         seed=venue.seed,
@@ -480,7 +482,12 @@ def build_world(
     p, plan, brief = preflight(
         name, path.parent, board, venue, takes, rows, tmp, cache, opening, inherited, rain_start
     )
-    if match is not None and match != plan["signature"]:
+    frozen = None
+    if venue.visible_flashes and match is not None:
+        from .skyline import locked
+
+        frozen = locked(venue.visible_flashes, match)
+    if not venue.visible_flashes and match is not None and match["signature"] != plan["signature"]:
         raise ValueError(
             f"{name}: physical set differs from --match. Check placement, assets, light and seed"
         )
@@ -489,6 +496,13 @@ def build_world(
     selection = coverage.solve(p, brief, bounds=venue.camera_bounds(), fixed=fixed, adviser=adviser)
     if not selection["ok"]:
         return dict(ok=False, world=name, **{k: v for k, v in selection.items() if k != "ok"})
+    if venue.visible_flashes:
+        from .skyline import directions, place
+
+        plan["lightning"] = place(p, venue.visible_flashes, frozen=frozen)
+        plan["signature"] = digest(plan["signature"], directions(plan["lightning"]))
+        if match is not None and match["signature"] != plan["signature"]:
+            raise ValueError(f"{name}: physical set differs from --match. Check placement, light and sky")
     checks = {key: spatial(p, tall) for key, tall in (("16x9", False), ("9x16", True))}
     for key, check in checks.items():
         if not check["ok"] or check["warnings"]:
@@ -576,7 +590,7 @@ def stage(
             value = record.get("signature") if isinstance(record, dict) else None
             if not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{64}", value):
                 raise ValueError(f"{key}: invalid set signature in --match")
-            previous[key] = value
+            previous[key] = record
             if carry:
                 if "state_out" not in record:
                     raise ValueError(f"{key}: no state_out for --carry")

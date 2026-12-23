@@ -38,3 +38,5 @@ EXR enthält belichtetes lineares RGB vor der Filmkurve. Nutze `--hdr` beim Film
 ## Pumpenhalle und bewegte Lichtquellen
 
 Lies `docs/Wasserwerk.md` und `docs/Partikel.md`. Nimm vor der Lichtabstimmung Blickrichtung, Einfallsseite, Abstand zur Wand und das Motiv auf. Referenzen aus demselben Winkel helfen, Glanz und Schatten zu trennen. Setze `environment.haze` nur in der benötigten Weltbox. Prüfe mit einer Gegenlichtaufnahme und der Gegenrichtung, ob die Konturen erhalten bleiben. Bei `medium_shadows` können Wolken Licht auch außerhalb des Kamerabilds abfangen. Ein Funken mit `light_gain` erzeugt direktes Licht pro Zeitprobe. Prüfe es am Empfänger, etwa am lackierten Schalthebel. Halte den übrigen Aufbau konstant und dokumentiere zusätzliche Lichtkarten für gesonderte Detailaufnahmen.
+
+Bei Gewittern prüfe das Licht zuerst am Gegenstand, dann den sichtbaren [Blitz](../../../docs/Blitz.md) und dessen Reflexion. Für die Stärke der Beleuchtung nutze `strength`, für den Kanal `bolt.radiance`. Bei einer neuen Einstellung hält `stage --match` die einmal gewählte Richtung fest. Prüfe vor und nach dem Hauptimpuls die HDR-Spitzen und die Konturen.

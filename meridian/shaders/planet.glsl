@@ -1,5 +1,6 @@
 // All dimensions here are in planet radii. The foreground stays in metres.
 // Solar irradiance, axis and cloud illumination are shared by all cameras.
+#include "bolts.glsl"
 uniform vec3 sun, sunlight, fillDir, ambient, fill, skyColor;
 uniform float edge;
 uniform bool hasPlanet;
