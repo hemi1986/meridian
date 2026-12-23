@@ -57,3 +57,7 @@ Soll Gegenlicht durch das Material scheinen, prüfe die Richtungen und die tats�
 ```
 
 Öffne beide Bilder. `--no-reflections` schaltet die Geometriestrahlen für Glanz aus, die Umgebungsnäherung bleibt aktiv. Vergleiche Metall und Lack am selben Rand, kontrolliere Flimmern in benachbarten Bildern. Ändere einen Parameter je Vergleich. Prüfe nach einer Korrektur immer auch die Totale und die bewegte Ansicht.
+
+## Gebrauchte Gegenstände
+
+Liefere für eine [Nahaufnahme am Tisch](../../../docs/Nahaufnahmen.md) neben der Aufsicht eine schräge Ansicht bei Streiflicht. Prüfe Kanten und Fugen sowie die Standfläche im selben Maßstab. Nutze `close_detail` gezielt an Hartholz, Buch oder Geschirr. Für eine gefüllte Tasse kontrolliere `liquid` und `drink`, den Meniskus an der Wand und den Blick über den Henkel. Am Modell kann `mug:water` die Mitte der Flüssigkeit markieren. Verwende für die Füllung ein aufrechtes Gefäß. Bei verdächtigen Flecken vergleiche an derselben Stelle eine Aufnahme mit 128 und eine mit 1.024 Lichtpfaden. Halte die Zahl der Kameraproben fest und prüfe dunkle Fugen getrennt von der freien Fläche.

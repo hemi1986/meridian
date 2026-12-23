@@ -52,6 +52,10 @@ Die Koordinaten beziehen sich auf das aufrecht angezeigte Bild. Links oben ist `
 
 Für eine Messung markierst du eine Strecke bekannter Länge (`baseline`, `baseline_m`) und eine zweite Strecke (`span`) möglichst in derselben Bildebene. Beschreibe in `assumption`, wie du den Maßstab bestimmt hast. Bei schrägem Blick auf eine Ebene nutze die [Vierpunktmessung mit Gegenprobe](Bildmasse.md). `measure` prüft die Beobachtung vor dem Setbau. Für eine genauere Rekonstruktion gibt es [camera-fit](Kameraprobe.md) und [blockout](Rohbau.md).
 
+## Objekte in der Nahaufnahme
+
+`design` prüft vor der Einrichtung, welche Einstellungen feine Geometrie brauchen. [Die Kamera am Tisch](Nahaufnahmen.md) zeigt die Auswahl bei Geschirr, Büchern und Arbeitsplatten, die Grenzen der Texterkennung und einen Vergleich bei unveränderter Kamerafahrt. Unter `analysis.close_detail_shots` steht, aus welcher Zeile eine Anforderung stammt. Im Haus kann die Nahaufnahme einer Schale auch die zugehörige Tischplatte ändern. Überprüfe nach einem Wechsel die Auflagen erneut.
+
 ## Die Kamera im Haus
 
 Enthält ein Auftrag im Bergtal die Wörter `Tatami`, `Washitsu`, `Komai` oder `Igusa`, verfeinert `design` den Innenraum des Haupthauses. `design.json` führt unter `analysis.washitsu` die auslösenden Einstellungen auf. `brief` zeigt, ob die Beschreibung vor der Tabelle bereits einen Hinweis enthält. Bei verneinten Begriffen bleibt diese Automatik aus. Das Motiv bleibt für sämtliche Einstellungen erhalten, auch beim Blick durch die Tür. Die entfernten Häuser behalten ihre einfache Bauweise.

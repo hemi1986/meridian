@@ -222,8 +222,17 @@ def accel(mesh, cache, materials=(), ordered=False):
     return (nodes, tris, index) if ordered else (nodes, tris)
 
 
+def packed_directions(n):
+    """Octahedral unit vectors. Each 12+12 bit pair fits exactly in float32."""
+    uv = n[:, :, :2] / np.maximum(np.abs(n).sum(2, keepdims=True), 1.0e-12)
+    fold = (1.0 - np.abs(uv[:, :, ::-1])) * np.where(uv < 0, -1.0, 1.0)
+    uv = np.where(n[:, :, 2:] < 0, fold, uv)
+    xy = np.rint((np.clip(uv, -1.0, 1.0) + 1.0) * 2047)
+    return xy[:, :, 0] + 4096 * xy[:, :, 1]
+
+
 class Cutouts:
-    """Store material coverage once and address only masked triangles in BVH order."""
+    """Keep alpha and optional secondary-hit data in the same BVH order."""
 
     def __init__(self, materials, circuits=False):
         self.materials = materials
@@ -232,37 +241,50 @@ class Cutouts:
         self.entries = []
         self.indirect = []
         self.offset = 0
+        self.smooth = False
+        self.masked = False
 
     def index(self, mesh, order):
+        # -1 is an ordinary opaque face. A positive/zero index holds mask
+        # corners. Values <= -2 address three packed normals in one vec4.
         selected = np.full(len(order), -1, np.int32)
         self.indirect.append(selected)
+        vertex = mesh.f[:, 0]
+        kinds = mesh.v[vertex, 11].astype(np.int32)
+        keep = (kinds != mat.INK) & (kinds != mat.LABEL)
+        idx = np.flatnonzero(keep)[order]
+        layers = kinds[idx]
         if self.channels is not None:
-            vertex = mesh.f[:, 0]
-            kinds = mesh.v[vertex, 11].astype(np.int32)
-            keep = (kinds != mat.INK) & (kinds != mat.LABEL)
-            # High bits identify the actual light material to mirror.
-            # Low three bits index the optional runtime circuit.
-            tags = kinds[keep][order] << 3
+            tags = layers << 3
             if mesh.circuits is not None:
-                tags |= mesh.circuits[vertex[keep][order]]
+                tags |= mesh.circuits[vertex[idx]]
             self.channels.append(tags)
-        if mesh.auxiliary is None:
+        smooth = np.flatnonzero(layers == finishes.GLAZE)
+        if len(smooth):
+            out = np.zeros((len(smooth), 4), np.float32)
+            for start in range(0, len(smooth), 32768):
+                batch = slice(start, start + 32768)
+                tri = mesh.f[idx[smooth[batch]]]
+                out[batch, :3] = packed_directions(mesh.v[tri, 3:6])
+            selected[smooth] = -2 - self.offset - np.arange(len(smooth), dtype=np.int32)
+            self.offset += len(smooth)
+            self.entries.append(out)
+            self.smooth = True
+        if mesh.auxiliary is None or not self.masks:
             return
-        kinds = mesh.v[mesh.f[:, 0], 11].astype(np.int32)
-        use = (kinds != mat.INK) & (kinds != mat.LABEL)
-        faces = mesh.f[use][order]
-        layers = kinds[use][order] - 32
+        layers -= 32
         rows = np.flatnonzero(np.isin(layers, [i for i, m in self.masks]))
         if not len(rows):
             return
-        tri = faces[rows]
+        tri = mesh.f[idx[rows]]
         out = np.empty((len(rows), 3, 4), dtype=np.float32)
         out[:, :, :2] = mesh.v[tri, 6:8]
         out[:, :, 2] = mesh.auxiliary[tri, 2]
         out[:, :, 3] = layers[rows, None]
         selected[rows] = self.offset + np.arange(len(rows), dtype=np.int32) * 3
         self.offset += len(rows) * 3
-        self.entries.append(out)
+        self.entries.append(out.reshape(-1, 4))
+        self.masked = True
 
     def upload(self, ctx):
         self.channel_offset = sum(map(len, self.indirect)) if self.channels else 0
@@ -272,10 +294,14 @@ class Cutouts:
         # One optional int per primitive in the same BVH order as the alpha
         # table. Keeping both here fits the minimum of eight GL 4.3 SSBO slots.
         addresses = np.concatenate(self.indirect + (self.channels or [])).tobytes()
-        if not self.entries:
+        if not self.masked:
             indices = ctx.buffer(metadata.tobytes() + addresses)
             indices.bind_to_storage_buffer(6)
-            return [indices]
+            if not self.entries:
+                return [indices]
+            corners = ctx.buffer(np.concatenate(self.entries))
+            corners.bind_to_storage_buffer(7)
+            return [indices, corners]
         layers = len(self.masks)
         n = max([4] + [max(m.model.image_sizes[m.maps["base"]]) for _, m in self.masks if "base" in m.maps])
         n = min(4096, n)
@@ -311,7 +337,11 @@ class Transport:
             bool(env.light_slots) or env.reflected_lights or any(m.translucency for m in project.materials)
         )
         cutouts = Cutouts(project.materials, surface_tags)
-        need_order = bool(cutouts.masks) or surface_tags
+        need_order = (
+            bool(cutouts.masks)
+            or surface_tags
+            or any(np.any(mesh.v[:, 11] == finishes.GLAZE) for mesh in project.meshes.values())
+        )
         for name, mesh in project.draws.items():
             if mesh.key not in self.ranges:
                 if name in project.rig.plates:
@@ -364,7 +394,9 @@ class Transport:
         self.emitters.bind_to_storage_buffer(5)
         self.mask_data = cutouts.upload(ctx)
         self.illum = lights(project.scene.environment)
-        self.illum["hasMasks"] = bool(cutouts.entries)
+        self.illum["hasMasks"] = cutouts.masked
+        if cutouts.smooth:
+            self.illum["smoothHits"] = True
         self.illum["channelOffset"] = cutouts.channel_offset
         self.illum["reflectedLights"] = env.reflected_lights
         self.illum["cardCount"] = len(self.panels)

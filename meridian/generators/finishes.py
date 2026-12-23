@@ -63,7 +63,13 @@ START = FIRST + MAX_MATERIALS
     SHIKKUI,
     EARTH,
     LINING,
-) = range(START, START + 54)
+    JOINERY,
+    GLAZE,
+    BISCUIT,
+    DRINK,
+    LEAVES_EDGE,
+    BOOKCLOTH,
+) = range(START, START + 60)
 
 DIFFUSE = (
     0.74,
@@ -120,6 +126,12 @@ DIFFUSE = (
     0.81,  # interior lime finish
     0.66,  # broken earth and straw
     0.74,  # interior sawn boards
+    0.71,  # planed wood, rings and abrasions
+    0.74,  # glazed tableware
+    0.81,  # exposed ceramic body
+    0.44,  # opaque return from a liquid, before tint
+    0.81,  # trimmed sheets
+    0.69,  # book binding
 )
 
 SURFACES = {

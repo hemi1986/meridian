@@ -49,6 +49,10 @@ Eine [3D-Probe](../../../docs/Setbesuch.md) lässt dich den Gegenblick frei unte
 
 Gib an die Kamera die Objekt-IDs, Zielanker, ungefähren Motivradien, freie Richtungen und Aktionsfenster weiter.
 
+## Vom Raum zum Gegenstand
+
+Lies bei einer Nahaufnahme am Tisch [Die Kamera am Tisch](../../../docs/Nahaufnahmen.md). Benenne das Hauptmotiv und bei Gefäßen den Inhalt in der betreffenden Storyboardzeile. Nutze bei mehreren Gegenständen `shots.<ID>.target`. Prüfe `analysis.close_detail_shots`, `analysis.drinks`, den endgültigen Inhalt unter `objects.<ID>.params` und die Auflagen nach dem Bau. Behandle `conflicting_drinks` als offene Anschlussfrage. Eine andere Füllung in derselben Tasse erfordert einen bewussten Wechsel im Dreh. Mache eine Filmprobe unter seitlichem Licht und kontrolliere das Set am Anfang und Ende der Fahrt.
+
 ## Tatami und Lehmwände
 
 Bei einer Fahrt in ein verlassenes Bergdorf prüfe, ob die Vorlage im Haus Tatami, Einfassungen aus Stoff oder ein freiliegendes Bambusgeflecht zeigt. Liefere dem Studio eine Ansicht vom Eingang und nach Möglichkeit eine schräge Aufnahme der Schadstelle. Dokumentiere angenommene Maße getrennt von beobachteten Verhältnissen. In `valley` setzt `design` für passende Raumbegriffe `house.params.washitsu`. [Die Kamera im Haus](../../../docs/Weltenbau.md#die-kamera-im-haus) beschreibt die Einstellung. Prüfe Bodenfugen, Möbelkontakt und Verdeckungen über die ganze Fahrt. Behalte dafür die ursprüngliche Kamera auch im Hochformat bei. Prüfe bei Möbeln auf Matten die `joints` in `stage.json`. Eine Auflage über einer Fuge erfordert beidseitige Unterstützung. Kontrolliere schmale Füße im Detail.

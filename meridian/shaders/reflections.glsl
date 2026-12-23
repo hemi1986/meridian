@@ -61,7 +61,11 @@ vec3 pathRadiance(vec3 origin,vec3 D,float rough,float backGain){
         return throughAir(origin,D,1600.,radiance);
     }
     Primitive face=faces[j];
+#ifdef INSERTS
+    vec3 nn=hitDirection(j,inst,origin+D*t);
+#else
     vec3 nn=faceNormal(face)*mat3(models[inst].inv);
+#endif
     bool back=dot(nn,D)>0.;
     if(back)nn=-nn;
     vec3 base=coating(face);

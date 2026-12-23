@@ -481,6 +481,7 @@ class Guide(Record):
     light: Light | None = None
     weather: Weather | None = None
     density: Literal["bare", "sparse", "normal", "rich"] = "normal"
+    auto_closeups: bool = Field(True, strict=True, exclude_if=lambda enabled: enabled)
     palette: dict[Slot, Color] = Field(default_factory=dict)
     observations: list[Observation] = Field(default_factory=list, max_length=128)
     exclude: list[Name] = Field(default_factory=list, max_length=100)
@@ -819,11 +820,109 @@ def shore_words(hits, hints):
 
 def close_view(text):
     """Match actual detail shots in either language, including explicit negation."""
-    return any(
-        matches(word, "nah nahaufnahme* detail* macro* makro* close-up* closeup* close insert*")
-        for _, word, negated in clauses(text)
-        if not negated
-    )
+    for before, word, negated in clauses(text):
+        if negated or "not" in before or "nicht" in before:
+            continue
+        if matches(
+            word,
+            "nah nahaufnahme* detail detailfahrt* detailaufnahme* macro* makro* close-up* closeup* insert*",
+        ):
+            return True
+        if before[-1:] == ["close"] and word in ("up", "on"):
+            return True
+    return False
+
+
+def drink_cue(text):
+    """A positive filling phrase must refer directly to the cup in its own clause."""
+    terms = words(text)
+    cup = STOCK["mug"].words
+    result = set()
+    stop = {".", ",", ";", ":", "!", "?", "\n", "but", "aber", "and", "und", "sondern"}
+    negative = {
+        "no",
+        "not",
+        "without",
+        "empty",
+        "ohne",
+        "nicht",
+        "kein",
+        "keine",
+        "keinen",
+        "keinem",
+        "keiner",
+        "leer",
+        "leere",
+        "leeren",
+        "leerer",
+        "leeres",
+    }
+    start = 0
+    for i, word in enumerate(terms):
+        if word in stop:
+            start = i + 1
+            continue
+        if word not in ("kaffee", "coffee", "tee", "tea", "schwarztee", "gruentee"):
+            continue
+        before = terms[max(start, i - 6) : i]
+        if negative.intersection(before):
+            continue
+        after = terms[i + 1 : i + 4]
+        # A coffee mug may be empty. A cup on a tray with tea need not hold it.
+        if before and matches(
+            before[-1], "hot cold black fresh green heissem kaltem schwarzem frischem gruenem"
+        ):
+            before.pop()
+        forward = (
+            len(before) >= 2 and before[-1] in {"mit", "voll", "of", "with"} and matches(before[-2], cup)
+        )
+        backward = False
+        if after and after[0] in {"in", "im"}:
+            tail = after[1:]
+            if tail and matches(tail[0], "der einer dem einem the a this"):
+                tail.pop(0)
+            backward = bool(tail and matches(tail[0], cup))
+        if forward or backward:
+            result.add("coffee" if word in ("kaffee", "coffee") else "tea")
+    return next(iter(result)) if len(result) == 1 else None
+
+
+def insert_targets(guide, shot, text, signals, omitted, suppress):
+    """Follow an insert to its immediate support. Ignore unrelated props."""
+    if not guide.auto_closeups:
+        return {}
+    if not close_view(text) and not any(
+        matches(w, "nahdetail* grossaufnahme*") or w == "an" and context[-1:] == ["nahe"]
+        for context, w, neg in clauses(text)
+        if not neg
+    ):
+        return {}
+    aim = guide.shots.get(shot)
+    candidates = [aim.target.partition(":")[0]] if aim and aim.target else signals
+    targets = {}
+    for key in candidates:
+        if key in suppress or key in guide.props or key in omitted and key not in signals:
+            continue
+        opt = guide.objects.get(key, Request())
+        kind = opt.kind or key
+        if opt.asset or kind not in {"crock", "pot", "jar", "bottle", "mug", "ledger", "table"}:
+            continue
+        if opt.params.get("close_detail") is False:
+            continue
+        targets[key] = kind
+        if opt.pos is not None or kind == "table":
+            continue
+        host = opt.on or STOCK[kind].support
+        spec = guide.objects.get(host, Request())
+        if (
+            (spec.kind or host) == "table"
+            and not spec.asset
+            and host not in guide.props
+            and host not in suppress
+            and spec.params.get("close_detail") is not False
+        ):
+            targets[host] = "table"
+    return targets
 
 
 def japanese_room(text):
@@ -887,10 +986,16 @@ def describe(doc, text, guide):
     rows, review = [], []
     yarn = []
     interior = []
+    inserts = {}
+    drinks = {}
     room = setting == "valley" and "house" in cues and "house" not in suppress
     for i, b in enumerate(doc.shots, 1):
         key = f"shot-{i:03}"
         signals, omitted, _ = mentions(b.text, lookup)
+        for label, kind in insert_targets(guide, key, b.text, signals, omitted, suppress).items():
+            inserts.setdefault(label, []).append(key)
+            if kind == "mug" and (drink := drink_cue(b.text)):
+                drinks.setdefault(label, {})[key] = drink
         if room and japanese_room(b.text):
             interior.append(key)
         if setting == "shore":
@@ -913,8 +1018,18 @@ def describe(doc, text, guide):
         if seen(b.text, "tropfen* droplet* trifft* loest bewegt* zerbricht* faehrt* opens* oeffnet*"):
             review.append(dict(shot=key, issue="confirm_action", text=b.text))
         rows.append(dict(shot=key, words=signals, absent=list(omitted)))
+    beverages = {}
+    for label, choices in drinks.items():
+        if len(set(choices.values())) == 1:
+            beverages[label] = next(iter(choices.values()))
+        else:
+            review.append(
+                dict(shot=next(iter(choices)), issue="conflicting_drinks", object=label, choices=choices)
+            )
     return dict(
         setting=setting,
+        **({"close_detail_shots": inserts} if inserts else {}),
+        **({"drinks": beverages} if beverages else {}),
         **({"pier_hitch": True} if setting == "shore" and "pier" in found and mooring(story) else {}),
         **({"fibre_detail_shots": yarn} if yarn else {}),
         **(

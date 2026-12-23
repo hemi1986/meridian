@@ -7,7 +7,7 @@ packing tolerance and never change the silhouette used to place another item.
 
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from ..geo import *
 from ..spec import Color, Record
@@ -34,6 +34,7 @@ class Stock(Record):
 
 
 class Table(Stock):
+    close_detail: bool = Field(False, strict=True, exclude_if=lambda v: not v)
     width: float = Field(2.16, ge=1.1, le=4.2)
     depth: float = Field(0.84, ge=0.56, le=1.5)
     height: float = Field(0.89, ge=0.25, le=1.35)
@@ -67,17 +68,30 @@ class Crate(Stock):
 
 
 class Ledger(Stock):
+    close_detail: bool = Field(False, strict=True, exclude_if=lambda v: not v)
     color: Color = "763e2e"
     count: int = Field(2, ge=1, le=7, strict=True)
     surface: Literal["leather", "textile", "cardstock"] = "leather"
 
 
 class Crock(Stock):
+    close_detail: bool = Field(False, strict=True, exclude_if=lambda v: not v)
+    drink: Literal["water", "coffee", "tea"] = Field("water", exclude_if=lambda v: v == "water")
     shape: Literal["bowl", "mug", "jar", "pot", "bottle"] = "bowl"
     surface: Literal["porcelain", "ceramic", "enamel", "tinplate", "copper", "brass"] = "ceramic"
     color: Color = "b4734b"
     scale: float = Field(1.0, ge=0.4, le=2.4)
     liquid: bool = False
+
+    @model_validator(mode="after")
+    def beverage(self):
+        if self.drink != "water":
+            if "liquid" in self.model_fields_set and not self.liquid:
+                raise ValueError("drink requires liquid")
+            if "close_detail" in self.model_fields_set and not self.close_detail:
+                raise ValueError("drink requires close_detail")
+            self.liquid = self.close_detail = True
+        return self
 
 
 class Tap(Stock):
@@ -139,12 +153,20 @@ def timber_frame(w, d, h, frame, wear):
             )
 
 
-def table(width, depth, height, surface, color, frame, wear, wet, joinery):
+def table(width, depth, height, surface, color, frame, wear, wet, joinery, close_detail=False):
     w, d, h = width / 2, depth / 2, height
     m = material(surface)
     # Continuous top. The ends and apron are separate stock. Recessed lines
     # run over the top, just inside the two long edge lippings.
-    if joinery == "timber":
+    detailed = close_detail and m == HARDWOOD
+    if detailed:
+        from .closeups import worktop
+
+        worktop(width, depth, h, color, wear, wet, joinery)
+        if joinery == "timber":
+            timber_frame(w, d, h, frame, wear)
+            return
+    elif joinery == "timber":
         for i in (-1, 0, 1):
             center = i * depth / 3
             c = colorvar(color, 0.047)
@@ -171,11 +193,14 @@ def table(width, depth, height, surface, color, frame, wear, wet, joinery):
         box((0, h - 0.123, s * (d - 0.105)), (width - 0.24, 0.11, 0.052), ENAMEL, frame)
         box((s * (w - 0.104), h - 0.115, 0), (0.063, 0.092, depth - 0.21), ENAMEL, frame)
         box((s * (w - 0.104), 0.187, 0), (0.068, 0.06, depth - 0.21), ENAMEL, frame)
-        box((0, h + 0.00009, s * (d - 0.04)), (width - 0.02, 0.00014, 0.001), m, tint(color, 0.42))
-        with tr(V(0, h - 0.011, s * d), RY(0 if s > 0 else pi)):
-            patina(O, w - 0.04, wear, m)
+        if not detailed:
+            box((0, h + 0.00009, s * (d - 0.04)), (width - 0.02, 0.00014, 0.001), m, tint(color, 0.42))
+            with tr(V(0, h - 0.011, s * d), RY(0 if s > 0 else pi)):
+                patina(O, w - 0.04, wear, m)
     if joinery == "metal":
         box((0, 0.186, 0), (width - 0.215, 0.051, 0.07), ENAMEL, frame)
+    if detailed:
+        return
     for _ in range(round(74 * wear)):
         origin = V(rr(-w + 0.11, w - 0.11), h + rr(0.00012, 0.00027), rr(-d * 0.96, d * 0.96))
         scar(
@@ -292,7 +317,11 @@ def crate(width, color, bands, wear):
                 patina(O, 0.27, wear, HARDWOOD)
 
 
-def ledger(color, count, wear, surface):
+def ledger(color, count, wear, surface, close_detail=False):
+    if close_detail:
+        from .closeups import folios
+
+        return folios(color, count, wear, surface)
     h = 0
     m = material(surface)
     for i in range(count):
@@ -334,7 +363,11 @@ CROCKS = {
 }
 
 
-def crock(shape, surface, color, scale, liquid, wear):
+def crock(shape, surface, color, scale, liquid, wear, close_detail=False, drink="water"):
+    if close_detail or drink != "water":
+        from .closeups import pottery
+
+        return pottery(CROCKS[shape], shape, surface, color, scale, liquid, wear, drink)
     r, h, foot, neck = CROCKS[shape]
     m, lip = STONEWARE if surface == "ceramic" else material(surface), r * neck
     with tr(scale=scale):

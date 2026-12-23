@@ -466,6 +466,16 @@ class Arrangement:
             if name not in fields or fields[name].annotation is not float:
                 raise ValueError(f"{key}.{name}: expected a metric float parameter on {stock.asset}")
             params[name] = value
+        label = source or key
+        inserts = self.analysis.get("close_detail_shots", {})
+        if label in inserts and "close_detail" in fields:
+            surface = opt.params.get("surface", params.get("surface", "hardwood"))
+            if kind != "table" or surface == "hardwood":
+                params["close_detail"] = True
+            beverage = self.analysis.get("drinks", {}).get(label)
+            if beverage and opt.params.get("liquid", True):
+                params["liquid"] = True
+                params["drink"] = beverage
         params.update(opt.params)
         if source == "house":
             # Room dimensions and front door apply only to the lead building.

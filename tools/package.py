@@ -74,6 +74,8 @@ CODE = (
     "fixtures/shore/Credits.json",
     "fixtures/fundus/Regie.yaml",
     "fixtures/fundus/Storyboard.md",
+    "fixtures/nah/Regie.yaml",
+    "fixtures/nah/Storyboard.md",
     "fixtures/nordkai/studio/prefabs/*.yaml",
     "fixtures/studio/prefabs/*.yaml",
 )

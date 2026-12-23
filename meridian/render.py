@@ -68,6 +68,7 @@ class Profile:
             "exposure.py",
             "catalog.py",
             "light.py",
+            "irradiance_filter.py",
             "weather.py",
             "lake.py",
             "textures.py",
@@ -329,6 +330,10 @@ class Renderer:
                 self.layout = layout
         # A portable prop can contain the very same surface as the built-in generator.
         project.compile()
+        inserts = any(
+            np.any((m.v[:, 11] >= finishes.JOINERY) & (m.v[:, 11] <= finishes.BOOKCLOTH))
+            for m in project.meshes.values()
+        )
         self.waves = project.wave_chop is not None
         self.wave_bound = 0.0
         if self.waves:
@@ -385,6 +390,8 @@ class Renderer:
                 vertex = vertex.replace("\n", "\n" + wave_table, 1)
                 if name == "surface":
                     fragment = fragment.replace("\n", "\n" + wave_table, 1)
+            if name == "surface" and inserts:
+                fragment = fragment.replace("\n", "\n#define INSERTS\n", 1)
             if name == "surface" and prints:
                 vertex = vertex.replace("\n", "\n#define IMPRESSIONS\n", 1)
                 fragment = fragment.replace("\n", "\n#define IMPRESSIONS\n", 1)
@@ -514,7 +521,12 @@ class Renderer:
             self.depth_mesh[key] = pre
             self.items.extend([vbo, ibo, pre])
             for artifact in sorted({transport.bakes[n] for n, m in project.draws.items() if m.key == key}):
-                lights = c.buffer(transport.lightmaps[artifact])
+                raw = transport.lightmaps[artifact]
+                if inserts:
+                    from .irradiance_filter import resolve
+
+                    raw = resolve(mesh, raw, profile.rays)
+                lights = c.buffer(raw)
                 if shared:
                     lights.bind_to_storage_buffer(9)
                 vao = c.vertex_array(

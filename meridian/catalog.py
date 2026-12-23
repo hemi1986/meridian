@@ -950,6 +950,8 @@ def builder_sources(draw):
         files.append("generators/finishes.py")
     if source in ("generators/rural.py", "generators/landscape.py"):
         files.extend(("generators/finishes.py", "generators/grove.py"))
+    if draw in (atelier.table, atelier.ledger, atelier.crock):
+        files.append("generators/closeups.py")
     if source == "generators/rural.py":
         if draw is rural.house:
             files.append("generators/washitsu.py")
@@ -1157,7 +1159,7 @@ ASSETS = {
         atelier.ledger,
     ),
     "set.crock@1": Recipe(
-        "Pottery and enamelware with shaped inner walls and chipped lip. Optionally filled with water.",
+        "Pottery and enamelware with shaped inner walls and chipped lip. Fills include water, coffee and tea.",
         atelier.Crock,
         atelier.crock,
         lambda p: fixed(

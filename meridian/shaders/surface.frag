@@ -68,10 +68,16 @@ float hash2(vec2 v){
     a+=dot(a,a.yzx+33.33);
     return fract((a.x+a.y)*a.z);
 }
+#ifdef INSERTS
+#include "hit_normal.glsl"
+#endif
 #include "reflections.glsl"
 #include "industrial.glsl"
 #include "coatings.glsl"
 #include "landscape.glsl"
+#ifdef INSERTS
+#include "closeups.glsl"
+#endif
 #ifdef LAKE_WATER
 #include "waves.glsl"
 #include "waterline.glsl"
@@ -431,6 +437,11 @@ void main(){
     }
     float water=0.;
     float clearLayer=0.;
+#ifdef INSERTS
+    if(kind>=JOINERY&&kind<=BOOKCLOTH){
+        insertFinish(a,N,rough,metal,microN,patina,cavity,clearLayer,water);
+    }else
+#endif
     if(kind>=CEDAR){
         landscapeFinish(a,N,rough,metal,microN,patina,cavity,water);
     }else if(kind==SEALER){
@@ -571,6 +582,13 @@ void main(){
     if(nl>.001&&dot(Ng,L)>-.068)shadow=visible(root,L);
     if(shadow>0.)shadow*=lightThrough(root,L,1.e8);
     vec3 diffuse=a*(1.-metal);
+#ifdef INSERTS
+    vec3 vesselBounce=vec3(0.),vesselSun=vec3(0.);
+    if(kind==DRINK){
+        mat3 orientation=vesselSpace(du,dv,dFdx(localPoint),dFdy(localPoint));
+        vesselSun=insideVessel(V,N,Ng,L,orientation,diffuse,vesselBounce);
+    }
+#endif
     float pigment=clearLayer*(kind==LACQUER?.061:.027);
     vec3 baseDiffuse=diffuse;
     diffuse*=1.-pigment;
@@ -591,6 +609,9 @@ void main(){
     if(optics.y>0.)spec=mix(spec,filament(T,h,diffuse,rough),optics.y);
     vec3 direct=((1.-F)*diffuse+spec)*sunlight*nl*shadow;
     vec3 diffusePart=(1.-F)*diffuse*sunlight*nl*shadow;
+#ifdef INSERTS
+    if(kind==DRINK)direct+=vesselSun;
+#endif
 #ifdef TRANSLUCENCY
     if(translucent){
         vec3 light=transmittedLight(p,front,L,1024.,sunlight,medium.xyz,throughWeight);
@@ -619,6 +640,9 @@ void main(){
 #endif
 #ifdef LAKE_WATER
     if(kind==LAKE&&reflectMode>0)film=1.;
+#endif
+#ifdef INSERTS
+    if((kind==JOINERY||kind==DRINK)&&reflectMode>0)film=water*(1.-smoothstep(.14,.37,rough));
 #endif
     // Integrate small reflections of rectangular light sources along the
     // same ray as the surroundings. Cross-fade out the direct estimator.
@@ -685,6 +709,9 @@ void main(){
         direct+=directEmitter(flux,ln,N,V,diffuse,F0,min(1.,alpha2+.39*spread),nv,T,optics.y,rough,1.,0.,diffusePart);
     }
     vec3 bounce=indirect(root,Ng,L,pixelSeed);
+#ifdef INSERTS
+    if(kind==DRINK)diffuse+=vesselBounce;
+#endif
     vec3 outLight=direct+cavity*(bounce*diffuse+envF*specEnv*(1.-.31*rough))+emit*a+behind;
     vec3 clearLight=vec3(0.);
     float coatShare=0.;

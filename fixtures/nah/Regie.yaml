@@ -1,0 +1,25 @@
+seed: 421162
+setting: archive
+light: night
+density: bare
+wear: 0.63
+wet: 0.08
+objects:
+  lamp:
+    at: [-0.126, -0.158]
+    yaw: 0
+    params: {lit: true}
+  table:
+    params: {width: 1.65, depth: 0.81, joinery: timber}
+  ledger:
+    at: [-0.102, 0.215]
+    yaw: -8
+    params: {count: 1}
+  mug:
+    at: [0.124, 0.096]
+    yaw: -24
+    color: eddaba
+shots:
+  shot-001: {target: "table:top", mode: approach, radius: 0.64, fill: 0.63, yaw: 19, pitch: 19, bias: [0, 0.057, 0]}
+  shot-002: {target: ledger, mode: cross, radius: 0.157, yaw: -22, pitch: 26, fill: 0.51, iris_mm: 4.2}
+  shot-003: {target: mug, mode: orbit, radius: 0.078, yaw: 20, pitch: 27, sweep: 22, fill: 0.54, iris_mm: 3.4}

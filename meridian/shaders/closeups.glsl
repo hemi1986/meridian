@@ -1,0 +1,264 @@
+// Metric finishes for insert shots. Coordinates are local to the prop,
+// even after static batching, instancing or a rigid transformation.
+const int JOINERY=214, GLAZE=215, BISCUIT=216, DRINK=217;
+const int LEAVES_EDGE=218, BOOKCLOTH=219;
+
+// A mark narrower than the footprint fades to its fractional coverage.
+float fineLine(float dist, float radius, float footprint){
+    float px=max(footprint,.000002);
+    return (1.-smoothstep(max(0.,radius-.5*px),radius+.5*px,abs(dist)))*min(1.,2.*radius/px);
+}
+
+// Map world direction vectors to the untransformed prop, including
+// instances. Form the basis before any fragment-specific early return.
+mat3 vesselSpace(vec3 dx,vec3 dy,vec3 sx,vec3 sy){
+    vec3 a=normalize(dx),c=normalize(cross(dx,dy));
+    vec3 b=normalize(sx),d=normalize(cross(sx,sy));
+    return mat3(b,cross(d,b),d)*transpose(mat3(a,cross(c,a),c));
+}
+
+// A camera ray travels through the actual inner contour. The direct sun
+// path returns through a locally planar free surface. The baked hemisphere
+// remains a diffuse approximation for the bottom and submerged walls.
+vec3 insideVessel(vec3 V,vec3 N,vec3 Ng,vec3 L,mat3 orientation,inout vec3 diffuse,out vec3 submerged){
+    vec3 up=vec3(0.,1.,0.)*orientation;
+    submerged=vec3(0.);
+    if(uv.y>2.5||dot(Ng,V)<=0.)return vec3(0.);
+    vec3 ray=refract(-V,N,1./1.333);
+    if(dot(ray,up)>=-.005)return vec3(0.);
+    vec3 origin=p-.00012*Ng;
+    float t=.82;
+    int inst;
+    int j=intersectAll(origin,ray,false,t,inst);
+    if(j<0||inst!=selfIndex)return vec3(0.);
+    Primitive hit=faces[j];
+    vec3 albedo=coating(hit);
+    if(albedo.r<0.)return vec3(0.);
+    vec3 nn=hitDirection(j,inst,origin+t*ray);
+    if(dot(nn,ray)>0.)nn=-nn;
+    vec3 bottom=origin+t*ray;
+    // Art-directed attenuation in inverse metres, separate from tint.
+    vec3 sigma=uv.y<.5?vec3(2.4,1.9,1.55):uv.y<1.5?vec3(278.,436.,674.):vec3(14.,42.,88.);
+    vec3 tr=exp(-sigma*t);
+    vec3 passView=vec3(1.)-fresnel(vec3(.0204),sat(dot(N,V)));
+    vec3 bed=albedo*tr*passView;
+    diffuse*=vec3(1.)-tr;
+    submerged=bed*(.34+.48*sat(dot(nn,up)));
+    float entry=sat(dot(up,L));
+    if(entry<.001||max(max(bed.r,bed.g),bed.b)<.00001)return vec3(0.);
+    vec3 beam=-refract(-L,up,1./1.333);
+    float travel=dot(p-bottom,up)/max(.001,dot(up,beam));
+    float nd=sat(dot(nn,beam));
+    if(travel<=0.||nd<=0.)return vec3(0.);
+    // The projected entry must be inside the circular opening. Reaching
+    // the same height outside the vessel is not an unoccluded light path.
+    vec3 q=bottom+beam*travel;
+    vec3 shift=q-p;
+    vec3 translated=localPoint+orientation*shift;
+    if(length(translated.xz)>uv.x)return vec3(0.);
+    float reach=travel-.0019;
+    if(reach>.0003&&intersectAll(bottom+nn*.00022,beam,true,reach,inst)>=0)return vec3(0.);
+    q+=up*.00185;
+    float exposure=visible(q,L)*lightThrough(q,L,1.e8);
+    return bed*sunlight*exp(-sigma*travel)*(1.-fresnel(vec3(.0204),entry))*entry*nd*exposure;
+}
+
+float incisions(vec2 p,float px,vec2 origin,float slope){
+    vec2 s=mat2(1.,slope,-slope,1.)*p+origin;
+    vec2 pitch=vec2(.219,.057);
+    vec2 k=floor(s/pitch);
+    vec2 d=s-(k+.5)*pitch;
+    float pick=hash2(k+origin);
+    float len=.018+.072*pick;
+    float t=d.x/len;
+    float along=1.-smoothstep(.57,1.,abs(t));
+    float lean=(hash2(k+.47)-.5)*.24;
+    float g=d.y-lean*d.x-.022*(hash2(k+.68)-.5)-.00133*t*t;
+    float groove=fineLine(g,.000067+.00029*pick,px);
+    float pair=fineLine(g+.0019+.00033*t,.0001,px);
+    return along*(groove+.51*pair)*(.25+.75*pick);
+}
+
+// White haze in worn finish, dark tannin in open grain and an incomplete
+// tide line from a wet foot. The film changes the existing wood lobe.
+// There is no coplanar liquid mesh or independent oval of dark albedo.
+vec4 cupMarks(vec2 p,float px,float seed,float use,float damp,vec4 dirt,vec4 fleck){
+    vec2 origin=vec2(hash2(vec2(seed,.17)),hash2(vec2(seed,.8)));
+    vec2 x=mat2(.981,.194,-.194,.981)*p+origin;
+    vec2 stepM=vec2(.367,.293);
+    vec2 id=floor(x/stepM);
+    vec2 local=x-stepM*(id+.5);
+    float selector=hash2(id+seed);
+    float angle=hash2(id+.21+origin)*TAU;
+    vec2 dir=vec2(cos(angle),sin(angle));
+    vec2 center=vec2(.157,.085)*(vec2(hash2(id+.74),hash2(id+.82))-.5);
+    vec2 d=local-center;
+    float ringRadius=.027+.029*hash2(id+.61);
+    float edge=length(d)-ringRadius+.0031*(dirt.x-.5)+.00104*(fleck.w-.5);
+    float deposit=smoothstep(.04,.48,.61*dirt.x+.34*fleck.z+.22*dot(d,dir)/ringRadius);
+    float trace=use*smoothstep(.35,.76,selector+.24*use);
+    float pale=fineLine(edge,.0028+.0016*dirt.w,px)*deposit*trace;
+    float dark=fineLine(edge+.00077,.00068,px)*trace*deposit;
+    float white=smoothstep(.42,.81,hash2(id+origin+.23)+.114*fleck.w);
+    // Offset, noncircular spill. Its shoreline is continuous across the
+    // planks; the local grain still influences where it soaks in.
+    float extent=.024+.031*hash2(id+origin+.76);
+    float along=dot(d,dir),across=dot(d,vec2(-dir.y,dir.x));
+    float shoreline=length(vec2(along*.82,across*1.23))-extent;
+    shoreline+=.024*(dirt.a-.5)+.0031*(fleck.x-.5)+.009*(dirt.x-.5);
+    float halo=fineLine(shoreline,.0022,px);
+    float pool=1.-smoothstep(-.0014-px,.0016+px,shoreline);
+    float fresh=smoothstep(.0,.118,damp)*smoothstep(.93-.68*damp,1.03-.42*damp,selector+.08);
+    return vec4(pale*white,pale*(1.-white)*.46+dark*.82,halo*fresh,pool*fresh);
+}
+
+void timberInsert(inout vec3 base,inout float rough,inout float patina,inout float water,
+                  inout float height,out vec3 slope,vec3 w,float px){
+    // Each constant lane consists of an integer registration and a 0..1
+    // setting. Padding covers the floating point error of the interpolator.
+    vec2 id=floor(uv*.25);
+    vec2 control=clamp(uv-4.*id-1.,0.,1.);
+    float top=floor(id.y/3.)/64.;
+    id.y=mod(id.y,3.);
+    float age=control.x;
+    float ply=hash2(id+.243);
+    vec3 pos=localPoint;
+    vec2 xy=pos.xz;
+    float z=pos.z-.278*(id.y-1.);
+    vec2 source=vec2(ply,hash2(id+.61));
+    vec4 dust=texture(randomMap,xy*.69+.1313);
+    vec4 tooth=texture(randomMap,xy*5.918+.2392);
+    // An eccentric radial cut through a tapering log. The earlywood
+    // loops back on itself on flat grain, and continues through end grain.
+    vec2 roughCut=vec2(pos.x,z+.34*pos.y);
+    vec4 slow=texture(randomMap,roughCut*vec2(.074,.312)+source);
+    float taper=.008*(source.x-.5)*pos.x+.024*(slow.w-.5);
+    vec2 knotUV=vec2(pos.x-(source.x-.5)*1.48,z-(source.y-.5)*.22);
+    knotUV.y+=.125*knotUV.x;
+    float knot=length(knotUV*vec2(.39,1.));
+    float swirl=exp(-1060.*knot*knot);
+    float bow=.007*(slow.x-.5)+.81*knotUV.y*swirl;
+    float radial=length(vec2(z+.24*(ply-.5)+bow,.162+.098*source.y+pos.y-top+taper));
+    vec2 fibre=vec2(pos.x+.8*ply,z+bow+.31*pos.y+.13*radial);
+    vec4 streak=texture(randomMap,fibre*vec2(.218,3.763)+source);
+    vec4 pores=texture(randomMap,fibre*vec2(1.13,15.77)+.25*source);
+    float phase=radial*(239.+92.*ply)+2.05*slow.x+.32*streak.w;
+    float resolved=1.-smoothstep(.22,.64,fwidth(phase));
+    float band=cos(TAU*phase);
+    float late=resolved*(smoothstep(.22,1.,band)-.27);
+    float grainLine=sin(TAU*phase*.528)*(1.-smoothstep(.28,.92,fwidth(phase)));
+    float openPore=smoothstep(.613,.863,.59*pores.x+.41*streak.x+.085*late);
+    float burl=(1.-smoothstep(.006,.010+px,knot+.0017*streak.w))*.694;
+    float comb=cos(1790.*knot+streak.x*4.)*(1.-smoothstep(.00052,.0016,px));
+    float marks=incisions(xy,px,vec2(ply,.046),-.69)+incisions(xy,px,vec2(.716,ply),.264);
+    marks*=age*smoothstep(.21,.62,tooth.r*.4+dust.x*.6)*w.y;
+    vec4 stain=cupMarks(xy,px,id.x,age,control.y,dust,tooth)*w.y;
+    float sealed=1.-smoothstep(.21,.865,age*.48+.48*dust.w+.41*streak.x-.23);
+    base=mix(base,vec3(.456,.284,.154),.34*marks);
+    base+=vec3(.12,.084,.048)*stain.x;
+    base*=1.-.327*stain.y-.219*stain.z;
+    base*=mix(vec3(1.),vec3(.64,.57,.49),stain.w);
+    patina=.81*(streak.x-.5)+.39*(pores.a-.5)-.32*late+.076*grainLine-.28*openPore;
+    patina+=.61*(slow.w-.5)+.42*(dust.r-.5)-burl+.102*swirl*comb;
+    rough=.59-.234*sealed+.15*openPore+.143*marks+.095*stain.y+.12*(streak.w-.5);
+    water=stain.w;
+    rough=mix(rough,.125+.043*tooth.w,water);
+    height=(-.000037*late-.000078*openPore+.000036*pores.x-.000051*marks)*(1.-.82*water);
+    height+=.00016*water+.000041*stain.z;
+    slope=vec3(.0051*(streak.y-.5),0.,.042*(streak.z-.5))*(1.-.85*water);
+}
+
+
+void insertFinish(inout vec3 base,inout vec3 normal,inout float rough,inout float metal,
+                  inout vec2 micro,inout float patina,inout float cavity,
+                  inout float clearLayer,inout float water){
+    vec3 dpdx=dFdx(localPoint),dpdy=dFdy(localPoint);
+    float px=max(1.e-6,max(length(dpdx),length(dpdy)));
+    vec3 w=abs(cross(dpdx,dpdy));
+    w/=max(max(w.x,max(w.y,w.z)),1.e-18);
+    w=w*w;w/=max(dot(w,vec3(1)),1.e-12);
+    micro=vec2(0.);cavity=1.;patina=0.;metal=0.;
+    float height=0.;
+    vec3 slope=vec3(0.);
+    vec3 x=localPoint;
+    if(kind==JOINERY){
+        timberInsert(base,rough,patina,water,height,slope,w,px);
+    }else if(kind==DRINK){
+        // The meniscus and the crowns of the larger bubbles are geometry.
+        // Leave the central liquid quiet even when the street outside is wet.
+        float rim=max(0.,uv.x-length(x.xz));
+        vec4 bloom=texture(randomMap,x.xz*4.77);
+        float tide=exp(-320.*rim);
+        bool bubble=uv.y>2.5;
+        float soluble=smoothstep(.35,.91,bloom.x+.16*bloom.w)*tide;
+        rough=bubble?.099:.086+.019*bloom.x+.046*soluble;
+        water=1.;
+        base*=.91+.26*bloom.a+.73*tide;
+        if(!bubble&&uv.y>.5)base+=soluble*vec3(.113,.038,.007);
+        slope=vec3(bloom.y-.5,0.,bloom.z-.5)*.0031;
+    }else if(kind==GLAZE||kind==BISCUIT){
+        float age=sat(uv.y);
+        float raw=kind==BISCUIT?1.:sat(uv.x);
+        vec2 st=vec2(x.x+.69*x.z,x.y-.23*x.x+.28*x.z);
+        vec4 haze=texture(randomMap,st*.92+.173);
+        vec4 spec=texture(randomMap,st*4.352+.293);
+        Stock dust=stockAt(x*7.11,w);
+        float foot=1.-smoothstep(.004,.012,x.y+.0027*(haze.a-.5));
+        float soot=foot*smoothstep(.21,.72,haze.x+.39*(spec.x-.5))*age;
+        float grain=smoothstep(.733,.924,.69*spec.r+.31*dust.corrosion);
+        // Subtle striations follow the turning axis.
+        float ring=sin(2240.*x.y+3.55*haze.w+.21*spec.x)*(1.-smoothstep(.00054,.0019,px));
+        float blemish=sat(.71*haze.a+.23*spec.r+.21*dust.scar);
+        // Fine, interrupted crazing. A contour on continuous 3D noise
+        // does not acquire a seam at the back of the handle.
+        float contour=abs(.74*haze.x+.26*spec.w-.44);
+        float crack=(1.-smoothstep(.004,.013+.57*fwidth(contour),contour));
+        crack*=age*smoothstep(.59,.82,haze.a+.12*spec.x)*min(1.,.00024/px);
+        float abrasion=sat(.74*raw+.4*soot+.13*grain+.36*crack);
+        base*=1.-.56*soot-.39*crack-.38*grain;
+        base=mix(base,vec3(.124,.087,.046),.23*raw*blemish);
+        patina=.135*(haze.x-.5)+.063*(spec.x-.5)+.018*ring;
+        rough=mix(.157+.118*blemish+.027*age,.795+.074*(spec.w-.5),raw);
+        rough+=.103*soot+.087*crack;
+        clearLayer=(1.-raw)*(.879-.42*abrasion);
+        height=.000011*ring-.00004*grain-.000044*crack-.000052*raw;
+        slope=dust.slope*(.021+.153*raw)+.008*vec3(haze.yz-.5,.0);
+    }else if(kind==LEAVES_EDGE){
+        vec2 page=vec2(x.x+.621*x.z,x.y);
+        vec4 mote=texture(randomMap,page*vec2(3.13,18.3)+.36);
+        float layer=(x.y-uv.x)/max(.00008,uv.y)+.123*mote.w;
+        float edge=1.-smoothstep(.019,.204,abs(fract(layer)-.5));
+        float resolve=1.-smoothstep(.16,.76,fwidth(layer));
+        vec4 foxing=texture(randomMap,page*.699+.47);
+        patina=-.238*edge*resolve+.344*(mote.r-.5)+.257*(foxing.x-.5);
+        base*=1.-vec3(.105,.229,.366)*smoothstep(.62,.87,foxing.r+.27*(mote.x-.5));
+        rough=.764;
+        height=-.000018*edge*resolve;
+        slope=vec3(.018*mote.y,.081*(mote.z-.5),.016*mote.a);
+    }else{
+        Stock skin=stockAt(x*8.371,w);
+        vec2 st=x.xz+vec2(.33,-.74)*x.y;
+        vec4 hide=texture(randomMap,st*5.961+.374);
+        vec4 press=texture(randomMap,st*.532+.157);
+        float age=sat(uv.y);
+        bool leather=uv.x<.5;
+        bool cloth=uv.x>=.5&&uv.x<1.5;
+        float dirt=smoothstep(.32,.868,press.x+.23*(hide.w-.5));
+        float grain=abs(2.*skin.corrosion-1.);
+        float old=smoothstep(.65,.94,.52*press.w+.26*hide.x+.31*skin.scar+.184*age);
+        float scuffed=age*old;
+        float crease=1.-smoothstep(.009,.058+.126*fwidth(hide.r),abs(hide.r-.47));
+        float pitch=cloth?1712.:1065.;
+        float warp=sin(TAU*st.x*pitch)*sin(TAU*st.y*pitch);
+        float weave=cloth?warp*(1.-smoothstep(.00019,.00041,px)):0.;
+        base=mix(base,vec3(.34,.17,.071),scuffed*.71);
+        patina=.491*(press.x-.5)+.37*(hide.a-.5)-.16*grain+.16*weave-.107*crease;
+        rough=(leather?.407:cloth?.762:.673)+.12*dirt+.17*scuffed;
+        height=.000041*weave-.000037*crease-.000042*scuffed;
+        slope=skin.slope*(leather?.133:.069);
+    }
+    vec2 change=vec2(dot(dpdx,slope),dot(dpdy,slope))-vec2(dFdx(height),dFdy(height));
+    normal=normalize(normal+slopeFrame(normal,change));
+    patina=clamp(patina,-.77,.84);
+    rough=clamp(rough,.084,.942);
+}

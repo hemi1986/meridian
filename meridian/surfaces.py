@@ -52,6 +52,12 @@ PROTECTED = {
     ft.SHIKKUI: "lime_finish",
     ft.EARTH: "earth_plaster",
     ft.LINING: "wood_lining",
+    ft.JOINERY: "planed_wood",
+    ft.GLAZE: "ceramic_glaze",
+    ft.BISCUIT: "unglazed_clay",
+    ft.DRINK: "drink",
+    ft.LEAVES_EDGE: "page_edges",
+    ft.BOOKCLOTH: "book_cover",
 }
 SLOTS = {number: name for name, number in ft.slots(range(ft.START + len(ft.DIFFUSE))).items()}
 
