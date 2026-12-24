@@ -19,6 +19,7 @@ Das ist am Pilotprojekt prüfbar. Die erste Inszenierung steuert die Kamera übe
 | [Szenenauftrag](LastStop.md) | `briefing.py` | Zeitplan in ganzen Bildern, lokale Bildstudien mit Herkunft und Kontrolle ihrer Verwendung |
 | [Raumplanung](Grundriss.md) | `scene_reading.py`, `room_plan.py`, `generators/architecture.py` | Textbelege, Wandanschlüsse, Öffnungen, Ausbau und Kameraziele |
 | [Raumausstattung](Ausstattung.md) | `decor.py`, `decor_layout.py`, `generators/decor.py` | Nutzung, Zustand, belegte Flächen und zusätzliche Requisiten |
+| [Glas und Flüssigkeit](Glas.md) | `generators/glassware.py`, `glass.py`, `shaders/optical.frag`, `shaders/pane.frag` | Brechung und Absorption an geformten Grenzflächen, Streuung und Schäden an Scheiben |
 | [Requisiten](Requisiten.md) | `forge.py`, `dressing.py`, `workspace.py` | Geprüfte starre Modelle, Auflagen und belegte Räume, Übertragung ohne das Bauprogramm |
 | [Sichtprüfung](Abnahme.md) | `checklist.py`, `mirror.py`, `proof.py` | Prüfentwurf, Sollwerte, Spiegelflächen, Bildfolgen an Schaltzeiten, auffällige Frames und betroffene Quelldateien |
 | [Regenschutz](Abnahme.md#regenschutz-geometrisch-kontrollieren) | `shelter.py` | Wind, Dach, Scheiben und bewegte Abschattung im Grundriss |

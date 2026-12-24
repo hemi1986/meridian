@@ -213,6 +213,7 @@ vec3 interior(vec2 q,float cosV,vec2 lateral) {
 #include "translucency.glsl"
 #endif
 void main(){
+    if(opticalKind(kind))discard;
     if(hasMasks && imported(kind) && removed(kind-32,uv,opacity))discard;
     vec3 V=normalize(eye-p);
     vec3 N=normalize(n);
@@ -626,7 +627,10 @@ void main(){
 #endif
     float occlusion=clamp(gi.a,0.,1.);
     float shadow=0.;
+    filterRay(1024.);
     if(nl>.001&&dot(Ng,L)>-.068)shadow=visible(root,L);
+    vec3 filteredSun=sunlight*lightFilter;
+    filterRay(0.);
     if(shadow>0.)shadow*=lightThrough(root,L,1.e8);
     vec3 diffuse=a*(1.-metal);
 #ifdef INSERTS
@@ -654,8 +658,8 @@ void main(){
 #endif
     vec3 spec=F*D*G;
     if(optics.y>0.)spec=mix(spec,filament(T,h,diffuse,rough),optics.y);
-    vec3 direct=((1.-F)*diffuse+spec)*sunlight*nl*shadow;
-    vec3 diffusePart=(1.-F)*diffuse*sunlight*nl*shadow;
+    vec3 direct=((1.-F)*diffuse+spec)*filteredSun*nl*shadow;
+    vec3 diffusePart=(1.-F)*diffuse*filteredSun*nl*shadow;
 #ifdef INSERTS
     if(kind==DRINK)direct+=vesselSun;
 #endif
@@ -666,7 +670,7 @@ void main(){
         diffusePart+=light;
     }
 #endif
-    if(pigment>0.&&shadow>0.)direct+=sunlight*shadow*baseLobe(N,V,L,baseDiffuse,pigment,rough);
+    if(pigment>0.&&shadow>0.)direct+=filteredSun*shadow*baseLobe(N,V,L,baseDiffuse,pigment,rough);
     if((kind==29||kind==CANOPY||kind==WASHI) && dot(Ng,L)<-.001){
         // Sunlight transmitted through one blade. Probe the opposite
         // hemisphere for surrounding leaves instead of lighting the shadow.
@@ -733,12 +737,15 @@ void main(){
         vec3 offset=cards[i].anchor.xyz-root;
         bool combine=useLobe&&scale>0.&&areaWeight!=0.&&cards[i].anchor.w>.25*alpha2*dot(offset,offset);
         if(combine&&dot(lobe.dir,N)>0.)direct+=scale*cardGlint(cards[i],root,lobe,areaWeight);
+        filterRay(dist);
         if(dot(N,ln)<=0.||dot(incoming,incoming)==0.||intersectAll(root,ln,true,dist,inst)>=0)continue;
+        incoming*=lightFilter;
         incoming*=lightThrough(root,ln,dist);
         if(pigment>0.)direct+=incoming*specularScale(cards[i])*baseLobe(N,V,ln,baseDiffuse,pigment,rough);
         direct+=directEmitter(incoming,ln,N,V,diffuse,F0,alpha2,nv,T,optics.y,rough,scale,
                               combine?abs(areaWeight):0.,diffusePart);
     }
+    filterRay(0.);
     for(int i=0;i<sparkCount;i++){
         vec3 ln;float dist,spread;int inst;
         vec3 flux=sparkSample(i,root,ln,dist,spread);

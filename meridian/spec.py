@@ -14,6 +14,7 @@ Anchor = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,47}(:[a-z][a-z0-9_-]{
 Point = tuple[float, float, float]
 Frame = Annotated[int, Field(ge=0, le=5000000, strict=True)]
 GlassCount = Annotated[int, Field(ge=1, le=256, strict=True)]
+PaneCoordinate = Annotated[float, Field(ge=0, le=1)]
 Color = Annotated[str, Field(pattern=r"^[0-9a-fA-F]{6}$")]
 
 
@@ -227,12 +228,23 @@ class Pane(Pose):
     beads: float = Field(0, ge=0, le=1, exclude_if=lambda x: not x)
     roughness: float = Field(0.025, ge=0.0, le=0.5)
     residue: float = Field(0.0, ge=0.0, le=1.0)
+    frost: float = Field(0.0, ge=0.0, le=1.0, exclude_if=lambda v: not v)
+    fracture: Literal["cracked", "shattered"] | None = Field(None, exclude_if=lambda v: v is None)
+    impact: tuple[PaneCoordinate, PaneCoordinate] | None = Field(
+        None,
+        exclude_if=lambda v: v is None,
+        description="Normalized impact point on the pane, measured from the lower left.",
+    )
     wired: tuple[GlassCount, GlassCount] | None = Field(
         None, description="Columns and rows of wired factory glass between modelled glazing bars."
     )
 
     @model_validator(mode="after")
     def dimensions(self):
+        if self.impact is not None and not self.fracture:
+            raise ValueError("impact requires a cracked or shattered pane")
+        if self.frost and not self.thickness_mm:
+            self.thickness_mm = 4.0
         if not 0.001 <= min(self.size) <= max(self.size) <= 500 or self.corner * 2 > min(self.size):
             raise ValueError("use a pane of .001–500 m with corner radius up to half its short side")
         if min(self.absorption_m) < 0 or (any(self.absorption_m) and not self.thickness_mm):

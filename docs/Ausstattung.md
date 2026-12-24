@@ -57,6 +57,8 @@ python studio.py describe set.dressing@1 --json
 
 ## Grenzen
 
+Die Flaschengruppen auf Tisch und Regal verwenden das [Glasrezept](Glas.md) mit reduziertem Umfangsdetail. Für einen bestimmten Füllstand oder eine Nahaufnahme gib `bottle` als eigenes Objekt an und verwende bei Bedarf `dressing.omit: [bottles]`.
+
 Die freien Stellflächen stammen von festen Standardtischen und Schränken. Die Platzierung berücksichtigt reservierte Bereiche, belegte Rechtecke und die Öffnungen im Grundriss. Das ist eine Näherung für Hintergrundrequisiten. Kontrolliere ungewöhnliche Geometrie in der Kameraprobe. Die Schmutzschicht betrifft die prozeduralen Raum- und Einrichtungsoberflächen. Importierte Modelle behalten ihren eigenen Materialaufbau.
 
 Alle Zusätze bilden zusammen `room-details` mit dem Rezept `set.dressing@1`. Ein Gegenstand mit eigener Bewegung, Nahaufnahme, Beschriftung oder präziser historischer Form gehört als [eigene Requisite](Requisiten.md) ins Inventar. Entferne sein allgemeines Gegenstück über `omit`. Bei einer Welt mit eigener Formensprache kann der Agent die Ausstattung abschalten und die Werkzeuge aus dem [Architekturbaukasten](Grundriss.md) weiterverwenden.

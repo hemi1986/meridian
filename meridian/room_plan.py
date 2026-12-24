@@ -47,6 +47,10 @@ class Opening(WallItem):
     sill: float = Field(0, ge=0, le=6)
     broken: bool = Field(False, strict=True)
     closed: bool = Field(False, strict=True)
+    glazing: Literal["clear", "frosted", "cracked", "shattered"] = Field(
+        "clear", exclude_if=lambda v: v == "clear"
+    )
+    residue: float | None = Field(None, ge=0, le=1, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
     def check(self):
@@ -54,6 +58,8 @@ class Opening(WallItem):
             raise ValueError("use a floor-level doorway at least 1.8 m high")
         if self.kind != "door" and self.closed:
             raise ValueError("closed requires a door")
+        if (self.glazing != "clear" or self.residue is not None) and (self.kind != "window" or self.broken):
+            raise ValueError("glazing and residue require a window with its pane still present")
         if self.kind == "door" and self.width > 2.6:
             raise ValueError("use a passage for spans over 2.6 m")
         return self

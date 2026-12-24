@@ -275,6 +275,7 @@ class Project:
         keys = []
         self.draws = {}
         self.wave_chop = None
+        self.optical = False
         for obj in self.rig.order:
             seed = obj.seed if obj.seed is not None else int(digest(self.scene.seed, obj.id)[:8], 16)
             params = self.rig.params[obj.id].copy()
@@ -337,6 +338,10 @@ class Project:
                         raise ValueError(f"{obj.id}: invalid open water chop")
                     self.wave_chop = max(self.wave_chop or 0.0, float(amplitude.max()))
             self.nodes[obj.id] = mesh
+            if not self.optical and np.any(
+                (mesh.v[:, 11] >= finishes.OPTICAL_GLASS) & (mesh.v[:, 11] <= finishes.MENISCUS)
+            ):
+                self.optical = True
             if self.rig.static[obj.id]:
                 tr = matrices[obj.id]
                 v = mesh.v.copy()

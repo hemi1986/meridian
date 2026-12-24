@@ -24,6 +24,29 @@ bool inBox(vec3 o,vec3 inv,vec3 low,vec3 high,float best){
     vec3 b=max(t0,t1);
     return max(0.,max(max(a.x,a.y),a.z))<=min(best,min(min(b.x,b.y),b.z));
 }
+#ifdef GLASS_SHADOWS
+// A straight ray to a sampled light can hit several interfaces in arbitrary
+// BVH order. Multiply a thin-wall estimate, never add opaque silhouettes.
+vec3 lightFilter=vec3(1.);
+float filterEnd=0.;
+void filterRay(float end){lightFilter=vec3(1.);filterEnd=end;}
+void filterSurface(Primitive t,int idx,vec3 rd,float distance){
+    int loc=maskedTriangles[idx];
+    if(loc>=-1)return;
+    int boundary=int(-maskCorners[-2-loc].w)>>18;
+    if(boundary==0)return;
+    vec3 n=normalize(cross(t.e.xyz,t.f.xyz));
+    float angle=clamp(abs(dot(n,rd)),.05,1.);
+    vec3 trans=vec3(t.a.w,t.e.w,t.f.w);
+    float path=boundary==1 ? .29 : .58;
+    float edgeLoss=mix(.93,.22,pow(1.-angle,3.));
+    float contact=mix(.62,1.,smoothstep(.0,.009,distance));
+    lightFilter*=contact*edgeLoss*pow(trans,vec3(path/max(.48,angle)));
+}
+#else
+const vec3 lightFilter=vec3(1.);
+void filterRay(float end){}
+#endif
 float test(vec3 o,vec3 rd,Primitive t,int idx,float nearT){
     vec3 h=cross(rd,t.f.xyz);
     float dv=dot(t.e.xyz,h);
@@ -31,7 +54,12 @@ float test(vec3 o,vec3 rd,Primitive t,int idx,float nearT){
     vec3 q=cross(a,t.e.xyz);
     vec3 p=vec3(dot(a,h),dot(rd,q),dot(t.f.xyz,q))/dv;
     if(abs(dv)<1e-10||p.x<0.||p.y<0.||p.x+p.y>1.||p.z<nearT)return 1e5;
-    if(hasMasks && hole(idx,p.xy))return 1e5;
+    if(hasMasks && hole(idx,p.xy)){
+#ifdef GLASS_SHADOWS
+        if(p.z<filterEnd)filterSurface(t,idx,rd,p.z);
+#endif
+        return 1e5;
+    }
     return p.z;
 }
 

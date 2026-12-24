@@ -41,6 +41,7 @@ float support(vec3 point,vec3 dx,vec3 dy){
 }
 #endif
 void main(){
+    if(opticalKind(kind))discard;
 #ifdef FILM_SIGNALS
     float invZ=1./max(1.e-8,futureClip.w);
     vec2 flow=flowPixels(clipStep,invZ,filmSize);

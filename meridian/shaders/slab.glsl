@@ -75,7 +75,26 @@ void polarised(float r,vec3 a,inout vec3 refl,inout vec3 trans){
     trans+=.5*t;
     refl+=.5*F*(1.+a*t);
 }
-vec3 throughSlab(vec3 V,vec3 axis,vec3 reflectedLight,vec3 scatter,float haze,vec2 slope){
+vec3 frosted(vec3 base,vec2 slope,vec2 xi){
+    ivec2 size=textureSize(underColor,0);
+    float front=1./gl_FragCoord.w;
+    float back=sampleZ(ivec2(gl_FragCoord.xy));
+    float spread=frost*frost*.105*float(size.y)*clamp(1.-front/back,0.,1.);
+    vec3 sum=base;
+    float weight=1.;
+    for(int i=0;i<12;i++){
+        float angle=2.39996323*float(i)+TAU*xi.y;
+        float radius=spread*sqrt((float(i)+xi.x)/12.);
+        ivec2 cell=ivec2(gl_FragCoord.xy+radius*vec2(cos(angle),sin(angle)));
+        if(any(lessThan(cell,ivec2(0)))||any(greaterThanEqual(cell,size)))continue;
+        float planeZ=front+dot(vec2(cell)+.5-gl_FragCoord.xy,slope);
+        if(sampleZ(cell)<=planeZ+.0001)continue;
+        sum+=texelFetch(underColor,cell,0).rgb;
+        weight+=1.;
+    }
+    return sum/weight;
+}
+vec3 throughSlab(vec3 V,vec3 axis,vec3 reflectedLight,vec3 scatter,float haze,vec2 slope,vec2 xi){
     // Air -> dielectric -> air. Infer the index ratio from normal reflectance.
     float r=sqrt(reflectance),eta=(1.-r)/(1.+r);
     float c=clamp(dot(axis,V),1.e-5,1.);
@@ -88,5 +107,6 @@ vec3 throughSlab(vec3 V,vec3 axis,vec3 reflectedLight,vec3 scatter,float haze,ve
     polarised((eta*c-k)/(eta*c+k),a,F,T);
     polarised((c-eta*k)/(c+eta*k),a,F,T);
     vec3 bg=glassBackground(direction*distanceInGlass,slope);
+    if(frost>0.)bg=frosted(bg,slope,xi);
     return F*reflectedLight+T*mix(bg,scatter,haze);
 }

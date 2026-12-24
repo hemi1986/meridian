@@ -515,7 +515,21 @@ def frame(a, beat, text, i):
         lens.update(pitch=36, yaw=32, arc=30, pitch_arc=7, iris_mm=2.2, fov=28 if close else 36)
         if close and seen(text, "spitze* bleistiftspitze* point tip"):
             lens.update(target=f"{who}:tip", radius=0.032, pitch=29, yaw=62, sweep=7, travel=0.25, fov=13)
-    elif key in ("ledger", "crock", "mug", "jar", "pot", "tools", "tap", "lamp", "oil", "bottle", "paper"):
+    elif key in (
+        "ledger",
+        "crock",
+        "mug",
+        "jar",
+        "pot",
+        "tools",
+        "tap",
+        "lamp",
+        "oil",
+        "bottle",
+        "tumbler",
+        "glassjar",
+        "paper",
+    ):
         lens.update(pitch=27, yaw=166 if "house" in a.rooms else 17, arc=38, pitch_arc=11)
         if key == "crock" and "house" in a.rooms:
             lens.update(radius=0.142, pitch=22.5, arc=19, pitch_arc=6, iris_mm=7.6, yaw=152)

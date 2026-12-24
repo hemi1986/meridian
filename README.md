@@ -1,5 +1,7 @@
 # Meridian Studio
 
+[Glas und Flüssigkeiten](docs/Glas.md) nutzen geformte Innen- und Außenwände, Lichtbrechung und einen einstellbaren Füllstand. Die [Apotheke](fixtures/glass/studio/scene.yaml) zeigt vier Ansichten von farbigem Glas, Flüssigkeiten, Milchglas und einer eingeschlagenen Scheibe.
+
 Die [automatische Raumausstattung](docs/Ausstattung.md) setzt Requisiten auf freie Flächen und ergänzt auf Wunsch Staub, Papier oder Splitter. Nutzung, Menge, Unordnung, Verschmutzung und lose Reste sind getrennt steuerbar. So kann eine Werkstatt voll und sauber oder ein Büro fast leer und staubig sein.
 
 Der [Architekturbaukasten](docs/Grundriss.md) erzeugt verbundene Räume, ausgesparte Türen und Fenster sowie Installationen. Beim [Beispiel Pförtnerloge](fixtures/rooms/Storyboard.md) reichen Storyboard und [Regie](fixtures/rooms/Regie.yaml) für den Blick vom Flur in die Loge und zurück. `Auftrag.html` zeigt den vorgeschlagenen Grundriss und die Zuordnung von Bauteilen zu Requisiten.

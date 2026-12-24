@@ -2,7 +2,7 @@
 
 from math import ceil, cos, pi, radians, sin, tau
 
-from ..geo import RY, box, colorvar, finish_edges, poly, rod, rr, tint, tr, tube
+from ..geo import RX, RY, box, colorvar, finish_edges, poly, rod, rr, tint, tr, tube
 from ..room_plan import HALF, SIDES, FloorPlan
 from .finishes import (
     BRASS,
@@ -15,6 +15,7 @@ from .finishes import (
     HARDWOOD,
     LIME,
     MASONRY,
+    OPTICAL_GLASS,
     PORCELAIN,
     SCREED,
     STEELWORK,
@@ -209,6 +210,20 @@ def opening(o, frame):
     box([0, h - 0.029, 0], [w - 0.116, 0.058, 0.187], HARDWOOD, frame)
     if o.kind == "window":
         box([0, 0.025, 0], [w + 0.178, 0.05, 0.398], LIME, "bdb49b")
+        if o.glazing == "shattered":
+            # Solid splinters on the reveal, separate from the planar fracture.
+            span = min(w * 0.62, 1.05)
+            for i in range(10):
+                x = w * (-0.09) + (i - 4.5) * span / 10
+                size = span * (0.021 + 0.019 * sin(i * 10.4) ** 2)
+                with tr([x, 0.0501, 0.066 + 0.084 * sin(i * 7.7) ** 2], RY(i * 3.1) @ RX(-pi / 2)):
+                    poly(
+                        [(-size, -size * 0.53), (size * 0.84, -size * 0.29), (0.34 * size, 0.84 * size)],
+                        0.0042,
+                        0.0042,
+                        OPTICAL_GLASS,
+                        "c8ecde",
+                    )
         n = max(1, round(w / 0.56))
         for i in range(1, n):
             if o.broken and i == 1:

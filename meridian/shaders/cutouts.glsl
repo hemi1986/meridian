@@ -19,8 +19,18 @@ bool removed(int index,vec2 point,float opacity){
     vec3 uvw=vec3(maskCoord(point.x,m.z),maskCoord(point.y,m.w),m.x);
     return textureLod(maskAtlas,uvw,0.).r*opacity<m.y;
 }
+#ifdef OPTICAL_PATH
+bool traceInterfaces=false;
+#endif
+bool opticalKind(int kind){return kind>=223 && kind<=225;}
 bool hole(int face,vec2 bary){
     int id=maskedTriangles[face];
+    if(id<-1){
+#ifdef OPTICAL_PATH
+        if(traceInterfaces)return false;
+#endif
+        return maskCorners[-2-id].w<0.;
+    }
     if(id<0)return false;
     vec4 a=maskCorners[id];
     vec3 s=a.xyz*(1.-bary.x-bary.y)+bary.x*maskCorners[id+1].xyz+bary.y*maskCorners[id+2].xyz;

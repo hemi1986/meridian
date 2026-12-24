@@ -215,7 +215,7 @@ STOCK = {
         preset=(("shape", "mug"), ("surface", "porcelain")),
     ),
     "jar": Stock(
-        "krug* dose dosen gefaess* einmachglas* jar* vase* jug*",
+        "krug* dose dosen gefaess* jar* vase* jug*",
         "set.crock@1",
         ("color:clay",),
         "table",
@@ -229,11 +229,21 @@ STOCK = {
         preset=(("shape", "pot"),),
     ),
     "bottle": Stock(
-        "flasche* bottle*",
-        "set.crock@1",
-        ("color:frame",),
-        "table",
-        preset=(("shape", "bottle"), ("surface", "enamel")),
+        "flasche flaschen glasflasche* apothekerflasche* medizinflasche* braunglasflasche* wasserflasche* bottle bottles vial vials",
+        "set.glass@1",
+        support="table",
+    ),
+    "tumbler": Stock(
+        "trinkglas* wasserglas* trinkglaeser* wasserglaeser* tumbler tumblers",
+        "set.glass@1",
+        support="table",
+        preset=(("shape", "tumbler"), ("height", 0.112), ("diameter", 0.078)),
+    ),
+    "glassjar": Stock(
+        "einmachglas* einmachglaeser* marmeladenglas* vorratsglas*",
+        "set.glass@1",
+        support="table",
+        preset=(("shape", "jar"), ("height", 0.152), ("diameter", 0.104)),
     ),
     "tap": Stock(
         "hahn* wasserhahn* armatur* faucet* tap taps spigot*",
@@ -803,6 +813,43 @@ def stock_words(word):
     return choices
 
 
+FILL_TINTS = {
+    "wasser": "f6fdff",
+    "water": "f6fdff",
+    "tee": "d88b41",
+    "tea": "d88b41",
+    "kaffee": "642e13",
+    "coffee": "642e13",
+}
+
+
+def vessel_for(context, word):
+    """Only attach a drink immediately bound to a glass vessel in this clause."""
+    if word not in FILL_TINTS or not context or set(context) & {"ohne", "kein", "without", "no", "not"}:
+        return None
+    for i, noun in enumerate(reversed(context)):
+        if noun in (
+            "samt",
+            "of",
+            "gefuellt",
+            "filled",
+            "mit",
+            "with",
+            "kaltem",
+            "heissem",
+            "cold",
+            "hot",
+            "frischem",
+        ):
+            continue
+        if noun in ("glas", "glass"):
+            return "tumbler"
+        if i or noun == "tumbler":
+            return next((k for k in stock_words(noun) if STOCK[k].asset == "set.glass@1"), None)
+        break
+    return None
+
+
 def mentions(text, lookup=None, *, interior=False):
     hits, negative, modifiers = {}, {}, {}
     for context, word, minus, prop in phrases(text, lookup):
@@ -843,7 +890,19 @@ def mentions(text, lookup=None, *, interior=False):
                 continue
             (negative if minus else hits).setdefault(k, word)
             if not minus:
-                modifiers.setdefault(k, []).append(context[-3:])
+                cue = context[-3:]
+                if not prop and k == "bottle" and word.startswith("braunglas"):
+                    cue = [*cue, "braun"]
+                modifiers.setdefault(k, []).append(cue)
+    if hits.keys() & {"bottle", "tumbler", "glassjar"}:
+        for before, word, negated in clauses(re.sub(r"\b(?:mit|with)\b", "samt", text, flags=re.I)):
+            if (
+                not negated
+                and (target := vessel_for(before, word))
+                and target in hits
+                and target not in (lookup or {}).values()
+            ):
+                modifiers[target].append([word])
     return hits, negative, modifiers
 
 
@@ -1080,6 +1139,8 @@ def insert_targets(guide, shot, text, signals, omitted, suppress):
             "pot",
             "jar",
             "bottle",
+            "tumbler",
+            "glassjar",
             "mug",
             "ledger",
             "dossier",
@@ -1212,7 +1273,7 @@ def building_view(text, hall, shot):
 
 
 def compounds(text, lookup):
-    """Spaced English names in the direction only. Never split a supplied alias."""
+    """Unambiguous compound names in a direction. Never split a supplied alias."""
     protected = {token for key in lookup for token in key}
     variants = {
         ("book", "shelf"): "bookshelf",
@@ -1221,16 +1282,25 @@ def compounds(text, lookup):
         ("card", "catalogue"): "card-catalog",
         ("drawer", "pull"): "drawer-pull",
         ("drawer", "pulls"): "drawer-pulls",
+        ("drinking", "glass"): "tumbler",
+        ("glass", "jar"): "einmachglas",
+        ("glass", "bottle"): "bottle",
     }
 
     def group(match):
         seq = tuple(words(match[0]))
         if protected.intersection(seq):
             return match[0]
+        if seq[0] in ("glas", "glass") and seq[-1] in FILL_TINTS:
+            return "tumbler of " + seq[-1]
         return variants.get(seq, match[0])
 
     return re.sub(
-        r"\b(?:book +shel(?:ves|f)|card +catalog(?:ue)?|drawer +pulls?)\b", group, text, flags=re.I
+        r"\b(?:book +shel(?:ves|f)|card +catalog(?:ue)?|drawer +pulls?|drinking +glass|glass +(?:jar|bottle)|"
+        r"glas +(?:mit +)?(?:wasser|tee|kaffee)|glass +of +(?:water|tea|coffee))\b",
+        group,
+        text,
+        flags=re.I,
     )
 
 

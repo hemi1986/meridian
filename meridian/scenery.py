@@ -68,6 +68,8 @@ ZONES = dict(
     pot="left",
     jar="right",
     bottle="back",
+    tumbler="front-left",
+    glassjar="left",
     paper="left",
     fern="back",
     tyres="back-right",
@@ -462,6 +464,17 @@ class Arrangement:
             if kind not in STOCK:
                 raise ValueError(f"{key}: supply kind or asset in guide.objects")
             stock = WATERGATE if self.setting == "shore" and kind == "gate" else STOCK[kind]
+            if kind == "bottle" and (
+                "surface" in opt.params
+                or "surface" in mentioned_modifiers(kind, self.analysis["modifiers"].get(kind, []))
+            ):
+                stock = Stock(
+                    "",
+                    "set.crock@1",
+                    ("color:frame",),
+                    "table",
+                    preset=(("shape", "bottle"), ("surface", "enamel")),
+                )
             if self.setting == "shore" and kind in ("lantern", "leaves"):
                 stock = Stock(stock.words, stock.asset, stock.colors, "pier")
         if self.setting == "shore" and key in ("lake", "ridge", "gate", "pier"):
@@ -497,6 +510,10 @@ class Arrangement:
         params.update(defaults or {})
         if "wear" in fields and "wear" in hints:
             params["wear"] = hints["wear"]
+        if stock.asset == "set.glass@1":
+            from .generators.glassware import cues
+
+            params.update(cues(self.analysis["modifiers"].get(kind, [])))
         if "surface" in fields and "surface" in hints:
             from typing import get_args
 
@@ -522,7 +539,7 @@ class Arrangement:
         if hints.get("low") and kind == "table":
             params["height"] = 0.37 if self.setting == "valley" else 0.57
         color_field = "color" if stock.asset == "set.dossier@1" else next(iter(channels), "color")
-        if "color" in hints and color_field in fields:
+        if "color" in hints and color_field in fields and stock.asset != "set.glass@1":
             params[color_field] = hints["color"]
         if opt.color:
             params[color_field] = opt.color
@@ -1007,7 +1024,9 @@ class Arrangement:
                         thickness_mm=4.2,
                         absorption_m=(1.72, 0.35, 1.0),
                         roughness=0.024 + 0.04 * plan.damage,
-                        residue=0.08 + 0.39 * plan.damage,
+                        residue=0.08 + 0.39 * plan.damage if o.residue is None else o.residue,
+                        frost=0.78 if o.glazing == "frosted" else 0.0,
+                        fracture=o.glazing if o.glazing in ("cracked", "shattered") else None,
                         beads=0.65 if self.condition["rain"] else 0,
                     )
                 )

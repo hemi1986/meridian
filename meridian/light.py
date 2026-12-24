@@ -212,6 +212,11 @@ def accel(mesh, cache, materials=(), ordered=False):
         hot[idx] = lit
         albedo[idx] = np.where(lit[:, None], np.maximum(glow / 1.38, 0.000001), albedo[idx] * refl)
     albedo[hot] *= -1.38
+    # Optical faces store linear transmission at a reference path length.
+    # They are skipped for diffuse rays. A perfectly clear medium stays white.
+    optical = (kind >= finishes.OPTICAL_GLASS) & (kind <= finishes.MENISCUS)
+    if optical.any():
+        albedo[optical] = np.clip(v[f[optical], 8:11].mean(axis=1), 0.0001, 1.0) ** 2.2
     tris = np.empty((len(f), 3, 4), dtype="f")
     tris[:, :, :3] = pts
     tris[:, :, 3] = albedo
@@ -231,6 +236,13 @@ def packed_directions(n):
     uv = np.where(n[:, :, 2:] < 0, fold, uv)
     xy = np.rint((np.clip(uv, -1.0, 1.0) + 1.0) * 2047)
     return xy[:, :, 0] + 4096 * xy[:, :, 1]
+
+
+def optical_codes(kinds, coords):
+    tagged = (coords[:, 0] >= 1.1) & (coords[:, 0] <= 2.0) & (coords[:, 1] >= 0) & (coords[:, 1] <= 0.5)
+    index = np.rint((np.where(tagged, coords[:, 0], 1.52) - 1) * 1000).astype(np.int32)
+    rough = np.rint(np.where(tagged, coords[:, 1], 0.018) * 500).astype(np.int32)
+    return ((kinds - finishes.OPTICAL_GLASS + 1) << 18) | (index << 8) | rough
 
 
 def payload_id(*arrays):
@@ -266,6 +278,7 @@ class Cutouts:
         self.offset = 0
         self.smooth = False
         self.masked = False
+        self.optical = False
         self.atlas_id = None
 
     def index(self, mesh, order):
@@ -283,13 +296,21 @@ class Cutouts:
             if mesh.circuits is not None:
                 tags |= mesh.circuits[vertex[idx]]
             self.channels.append(tags)
-        smooth = np.flatnonzero(layers == finishes.GLAZE)
+        optical = (layers >= finishes.OPTICAL_GLASS) & (layers <= finishes.MENISCUS)
+        smooth = np.flatnonzero((layers == finishes.GLAZE) | optical)
         if len(smooth):
             out = np.zeros((len(smooth), 4), np.float32)
             for start in range(0, len(smooth), 32768):
                 batch = slice(start, start + 32768)
                 tri = mesh.f[idx[smooth[batch]]]
                 out[batch, :3] = packed_directions(mesh.v[tri, 3:6])
+            if optical.any():
+                # The fourth lane is zero for opaque glazed ceramics. Negative
+                # values identify transmissive boundaries in every BVH traversal.
+                coords = mesh.v[vertex[idx[optical]], 6:8]
+                code = optical_codes(layers[optical], coords)
+                out[optical[smooth], 3] = -code
+                self.optical = True
             selected[smooth] = -2 - self.offset - np.arange(len(smooth), dtype=np.int32)
             self.offset += len(smooth)
             self.entries.append(out)
@@ -370,6 +391,7 @@ class Transport:
         need_order = (
             bool(cutouts.masks)
             or surface_tags
+            or project.optical
             or any(np.any(mesh.v[:, 11] == finishes.GLAZE) for mesh in project.meshes.values())
         )
         for name, mesh in project.draws.items():
@@ -442,7 +464,7 @@ class Transport:
         self.emitters.bind_to_storage_buffer(5)
         self.mask_data = cutouts.upload(ctx)
         self.illum = lights(project.scene.environment)
-        self.illum["hasMasks"] = cutouts.masked
+        self.illum["hasMasks"] = cutouts.masked or cutouts.optical
         if cutouts.smooth:
             self.illum["smoothHits"] = True
         self.illum["channelOffset"] = cutouts.channel_offset

@@ -6,7 +6,7 @@ mesh. Uncertain or independently placed parts remain in the object inventory.
 
 import re
 
-from .artdirection import clauses, matches, phrases, plain, prop_words, stock_words
+from .artdirection import clauses, matches, phrases, plain, prop_words, stock_words, vessel_for
 from .decor import UPKEEP
 
 # Normalised tokens, kept separate from the object catalogue. Only an explicit
@@ -48,6 +48,9 @@ PARTS = {
 }
 STATES = {
     **UPKEEP,
+    "cracked": "gesprungen* rissig* geriss* cracked",
+    "shattered": "eingeschlagen* zersplittert* zerbroch* shattered smashed",
+    "frosted": "mattiert* milchig* frosted",
     "open": "offen* geoeffnet* open opened",
     "closed": "geschloss* verschloss* closed shut",
     "bent": "verbogen* verbeult* eingedrueckt* twisted dented bent",
@@ -187,6 +190,8 @@ def understand(rows, entries, guide):
                 named = explicit or key in declared
                 loc = None if named else place(word, clean, building)
                 state = None if named else category(word, CONTEXT)
+                if not named and vessel_for(before, word):
+                    state = "filling"
                 if key and not named and not state and category(word, STATES):
                     state = "condition"
                 family = (
@@ -321,6 +326,15 @@ def draft(guide, reading, condition, review, story):
             count = int(span / 1.07)
         pitch = span / count
         for i in range(count):
+            glazing = next(
+                (
+                    k
+                    for k in ("shattered", "cracked", "frosted")
+                    if marked("window", k) and (i == 0 or k == "frosted")
+                ),
+                "clear",
+            )
+            broken = glazing == "clear" and marked("window", "broken") and not i
             openings[f"window{i + 1}"] = Opening(
                 kind="window",
                 side=win,
@@ -328,7 +342,15 @@ def draft(guide, reading, condition, review, story):
                 height=min(height - 1.42, 2.44),
                 sill=0.98,
                 offset=round(pitch * (i + 0.5) - span / 2, 4),
-                broken=marked("window", "broken") and not i,
+                broken=broken,
+                glazing=glazing,
+                residue=None
+                if broken
+                else 0.85
+                if marked("window", "dirty")
+                else 0.0
+                if marked("window", "clean")
+                else None,
             )
     for kind, wall, y, w in (
         ("radiator", win, 0.445, 1.66),

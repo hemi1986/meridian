@@ -9,6 +9,9 @@ uniform float beads, seconds;
 uniform vec3 eye;
 uniform mat4 model;
 uniform float corner, reflectance, roughness, residue;
+uniform float frost;
+uniform int fracture;
+uniform vec2 impact;
 uniform int reflectMode;
 uniform vec2 extent, stratum;
 uniform ivec2 wired;
@@ -18,6 +21,43 @@ out vec4 outColor;
 #ifdef GLASS_SLAB
 #include "slab.glsl"
 #endif
+
+// Impact spokes and circumferential fractures meet at the same vertices.
+// Evaluate distances in pane metres so the damage survives a reverse shot.
+vec4 fractureField(vec2 at,float aa){
+    float unitSize=min(extent.x,extent.y);
+    vec2 delta=at-(impact*2.-1.)*extent;
+    float r=length(delta);
+    float radius=min(.095,.165*unitSize);
+    float theta=atan(delta.y,delta.x+.0000001);
+    float a=theta*2.705634+9.13+.185*sin(theta*5.+.3)+.105*sin(theta*3.-.43);
+    // Narrow conchoidal chips along predominantly straight rays.
+    float grain=textureLod(randomMap,at*12.3,0.).x-.5;
+    a+=.006*sin(r*97.+theta*2.)+.0023*sin(r*277.-theta*7.)+.007*grain;
+    float cell=floor(a);
+    vec4 u=fract(textureLod(randomMap,vec2(mod(cell,17.)*.163,.23),0.)*4.67);
+    vec4 v=fract(textureLod(randomMap,vec2(mod(cell+1.,17.)*.163,.23),0.)*4.67);
+    float s=fract(a);
+    // Interpolate inverse radii along the chord to get sharp splinters.
+    vec4 wedge=.985/mix(1./(.31+1.26*u),1./(.31+1.26*v),s);
+    float rim=radius*wedge.x+.00098*grain;
+    float gap=r-rim;
+    float tip=radius*(1.5+1.38*(s<.5?u.z:v.z));
+    float spoke=min(s,1.-s)*r*.36;
+    float bond=abs(r-radius*(.82+.71*wedge.y));
+    float ring=abs(r-radius*(.24+.23*wedge.w));
+    float hair=1.-smoothstep(.00014,.00043+aa,spoke);
+    hair*=1.-smoothstep(tip*.75,tip,r);
+    hair=max(hair,(1.-smoothstep(.00012,.0003+aa,bond))*step(.25,u.w));
+    hair=max(hair,1.-smoothstep(.00017,.00029+aa,ring));
+    float branch=abs(spoke-.32*(r-radius*(1.08+.5*u.y)));
+    hair=max(hair,(1.-smoothstep(.00012,.00036+aa,branch))*(1.-smoothstep(.8*tip,tip,r))*.8);
+    float lip=1.-smoothstep(.00035,.0016+aa,abs(gap));
+    if(fracture==2)hair=max(hair,lip);
+    else hair=max(hair,.63*(1.-smoothstep(.0002,.00052+aa,abs(gap))));
+    float facet=(1.-smoothstep(.48*tip,tip,r))*(.22+.78*u.x);
+    return vec4(gap,hair,u.b+.24*grain,facet);
+}
 
 // Safety glazing. Integrate the wire against the projected pixel interval.
 // The unresolved grid tends towards its true coverage instead of sparkling.
@@ -62,14 +102,18 @@ void main(){
     float edgeDistance=length(max(d,0.))+min(max(d.x,d.y),0.)-corner;
     vec4 veil=texture(randomMap,q*.69);
     vec4 fleck=texture(randomMap,q*1.91);
+    float pixelWidth=max(1.e-6,max(length(dFdx(q)),length(dFdy(q))));
+    vec4 split=vec4(0.);
+    if(fracture>0)split=fractureField(q,pixelWidth*.67);
 #ifdef GLASS_SLAB
     float frontZ=1./gl_FragCoord.w;
     vec2 slope=vec2(dFdx(frontZ),dFdy(frontZ));
 #endif
-    if(edgeDistance>0.)discard;
+    if(edgeDistance>0. || (fracture==2 && split.x<0.))discard;
     vec3 N=model[2].xyz;
     vec3 V=normalize(eye-p);
     if(dot(N,V)<0.)N=-N;
+    if(fracture>0)N=normalize(N+mat3(model)*vec3(split.z-.5,.6-split.z,0.)*split.w*.21);
 #ifdef GLASS_SLAB
     vec3 axis=N;
 #endif
@@ -77,6 +121,13 @@ void main(){
     // reflections onto the backdrop. The rays stay attached to this surface.
     float film=residue*(.26+exp(103.*edgeDistance)*.74);
     float haze=film*(.019+.041*veil.x+.12*pow(max(fleck.y,0.),7.));
+    if(residue>.35){
+        vec4 streak=textureLod(randomMap,q*vec2(2.42,.119)+.048*veil.yz,0.);
+        float rims=1.-smoothstep(.01,.24,extent.y+q.y+.056*(veil.z-.5));
+        float spots=smoothstep(.43,.88,.4*veil.y+.23*fleck.y+.46*streak.z);
+        haze+=smoothstep(.35,1.,residue)*(.071+.53*spots+.215*rims);
+    }
+    haze=min(.97,haze+.17*frost+.22*split.y+.12*split.w);
     N=normalize(N+mat3(model)*vec3((veil.yz-.5)*film*.010,0.));
     float wire=0.,scale=0.,dust=0.;
     if(wired.x>0){
@@ -116,7 +167,7 @@ void main(){
     vec3 reflected=reflect(-V,N);
     seed=hash(uint(gl_FragCoord.x)*59077u+uint(gl_FragCoord.y)*71993u);
     vec2 xi=fract(stratum+vec2(rand(),rand()));
-    float radius=roughness*roughness+.012*haze;
+    float radius=roughness*roughness+.012*haze+.27*frost+.045*split.y;
     vec3 ray=cosineDir(reflected,xi.x*radius*radius,TAU*xi.y);
     vec3 value=reflectMode!=0 ? pathRadiance(p+N*.0009,ray,roughness,.08):reflectedSky(ray,roughness);
     if(drop.z>.01){
@@ -144,7 +195,12 @@ void main(){
     // Fresnel reflection and straight-through transmission in linear light.
     outColor=vec4(f*value+(1.-f)*haze*scatter,f+(1.-f)*haze);
 #ifdef GLASS_SLAB
-    if(thickness>0.)outColor=vec4(throughSlab(V,axis,value,scatter,haze,slope),1.);
+    if(thickness>0.)outColor=vec4(throughSlab(V,axis,value,scatter,haze,slope,xi),1.);
 #endif
+    if(fracture>0){
+        float glint=fract(split.z+.38*dot(V,model[0].xyz));
+        vec3 highlight=vec3(.67,.94,.92)*(.008+1.46*glint*glint)*(skyColor+ambient+fill+.38*value);
+        outColor=mix(outColor,vec4(highlight,1.),split.y*.88);
+    }
     if(wired.x>0)outColor=mix(outColor,vec4(.032,.026,.018,1.),.86*wire);
 }

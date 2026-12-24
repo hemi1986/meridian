@@ -7,6 +7,10 @@ description: "Use when a Meridian object looks synthetic, tiled, overly shiny, w
 
 <!--STUDIO_ROOT-->
 
+## Transparente Materialien
+
+Für Flaschen, Trinkgläser und Vorratsgläser nimm [Glas und Flüssigkeiten](../../../docs/Glas.md) und das Rezept `set.glass@1`. Wähle je eine Referenz für Seitenprofil und Gegenlicht. Schätze Wandstärke und Flüssigkeitshöhe getrennt. Prüfe in einem Filmstandbild die Brechung an einer Kante hinter dem Gefäß. Halte Gefäße mit `fill` aufrecht. Verwende für Scheiben im Grundriss `glazing` und `residue`. Prüfe bei `shattered`, ob Einschlag, Blickrichtung und Rahmen zueinander passen. Die [Apotheke](../../../fixtures/glass/studio/scene.yaml) zeigt die Einstellungen für alle vier Ansichten.
+
 Prüfe zuerst eine große Referenz derselben Oberfläche bei schrägem Lichteinfall. Lege fest, wo Metall freiliegt, wo Lack oder Isolierung darüber liegt und welche Teile regelmäßig angefasst werden.
 
 In der [Selbstkontrolle](../../../docs/Selbstkontrolle.md) bewerte Material und Alterung getrennt. Prüfe Glanz, Kantenlicht, Fugen und Gebrauchsspuren an Griffen und Auflagen. Vergleiche dasselbe Objekt über die Einstellungen. Benenne im Feld `note` die konkrete Stelle. Schlage nur dann `objects.ID.color` oder `objects.ID.wear` vor, wenn das gewählte Rezept sie unterstützt. Wenn der Eindruck aus der Geometrie kommt, dokumentiere den offenen Modellfehler.

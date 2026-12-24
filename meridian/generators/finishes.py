@@ -72,7 +72,10 @@ START = FIRST + MAX_MATERIALS
     FIBRE_PAPER,
     PENCIL_PAINT,
     SHAVED_WOOD,
-) = range(START, START + 63)
+    OPTICAL_GLASS,
+    WET_GLASS,
+    MENISCUS,
+) = range(START, START + 66)
 
 LAST_INSERT = SHAVED_WOOD
 
@@ -140,6 +143,9 @@ DIFFUSE = (
     0.82,  # pressed paper
     0.63,  # lacquer on a wood-cased pencil
     0.77,  # freshly cut wood
+    0.0,  # air / glass, tint stores transmission
+    0.0,  # glass / liquid, tint stores liquid transmission
+    0.0,  # free liquid surface
 )
 
 SURFACES = {

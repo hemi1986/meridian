@@ -37,7 +37,6 @@ from .finishes import (
     LACQUER,
     LIME,
     PHENOLIC,
-    PORCELAIN,
     SPUN,
     STEELWORK,
     STONEWARE,
@@ -195,19 +194,20 @@ def shelf_stock(kind):
                 box([-0.044, t / 2, d / 2 + 0.001], [w * 0.32, 0.005, 0.002], BRASS, BRONZE)
             h += t
     elif kind == "bottles":
+        from .glassware import Vessel, build
+
         for i, x in enumerate((-0.091, 0, 0.088)):
             h = rr(0.102, 0.18)
-            lathe(
-                [x, 0, 0],
-                [(0, 0), (0.032, 0), (0.034, 0.009), (0.034, h * 0.69), (0.017, h * 0.84), (0.017, h)],
-                PORCELAIN,
-                pick(("bcb49a", "6e4629", "4b6759")),
-                16,
-                hard=True,
-            )
-            rod([x, h - 0.017, 0], [x, h + 0.005, 0], 0.019, PHENOLIC, INK, 14, caps=True)
-            rod([x, 0.025, 0], [x, 0.068, 0], 0.0345, CARDSTOCK, pick(STOCK), 16)
-            box([x, 0.057, 0.034], [0.031, 0.005, 0.001], DIAL, "755143")
+            c = pick(("e9fbfc", "d67a34", "7bc78d"))
+            # Low tessellation for grouped shelf stock. The same optical
+            # boundaries are used for hero objects and distant bottles.
+            with tr([x, 0, 0], RY(rr(-0.38, 0.38))):
+                build(
+                    Vessel(
+                        height=h, diameter=0.068, color=c, cap="screw", label=True, fill=(0, 0.57, 0.26)[i]
+                    ),
+                    24,
+                )
     else:
         for i in range(3):
             with tr([0, 0.017, (i - 1) * 0.067], RY(0.12 * i - 0.16)):

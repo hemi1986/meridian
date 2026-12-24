@@ -1,8 +1,9 @@
-"""Opt-in transmission of a parallel glass slab through earlier film passes."""
+"""Planar slabs and dielectric meshes share a scene-linear background buffer."""
 
 import moderngl as gl
 import numpy as np
 
+from .generators import finishes
 from .light import uniforms
 from .particle_pass import depth_parameters
 
@@ -31,7 +32,10 @@ def response(pane, cosine):
 class Glass:
     def __init__(self, renderer):
         self.ctx = c = renderer.ctx
-        self.program = renderer.passes["pane"]
+        self.program = renderer.passes.get("pane")
+        self.meshes = {}
+        if "optical" in renderer.passes:
+            self.prepare(renderer)
         self.color = c.texture(renderer.options.size, 4, dtype="f2")
         self.z = c.depth_texture(renderer.options.size)
         self.z.compare_func = ""
@@ -40,18 +44,56 @@ class Glass:
             t.repeat_x = t.repeat_y = False
         self.copy = c.framebuffer([self.color], self.z)
         renderer.items.extend([self.color, self.z, self.copy])
-        uniforms(self.program, underColor=17, underDepth=18)
+        for key in ("pane", "optical"):
+            if key in renderer.passes:
+                uniforms(renderer.passes[key], underColor=17, underDepth=18)
+        self.color.use(17)
+        self.z.use(18)
+
+    def prepare(self, renderer):
+        # Source from object-space nodes even for merged scenery. The scene
+        # BVH already contains the matching interfaces in world coordinates.
+        assets = {}
+        for name, mesh in renderer.p.nodes.items():
+            if mesh.key not in assets:
+                kinds = mesh.v[mesh.f[:, 0], 11]
+                selected = (kinds == finishes.OPTICAL_GLASS) | (kinds == finishes.MENISCUS)
+                assets[mesh.key] = None
+                if selected.any():
+                    used, indices = np.unique(mesh.f[selected].ravel(), return_inverse=True)
+                    verts = mesh.v[used]
+                    pos = verts[:, :3]
+                    lo, hi = pos.min(0), pos.max(0)
+                    vbo = self.ctx.buffer(verts)
+                    ibo = self.ctx.buffer(indices.astype(np.uint32))
+                    vao = self.ctx.vertex_array(
+                        renderer.passes["optical"],
+                        [(vbo, "3f 3f 2f 3f 1f", "position", "normal", "coords", "color", "material")],
+                        ibo,
+                    )
+                    renderer.items.extend([vbo, ibo, vao])
+                    assets[mesh.key] = (vao, (lo + hi) * 0.5, (hi - lo) * 0.5)
+            if assets[mesh.key]:
+                self.meshes[name] = assets[mesh.key]
+
+    def layers(self, poses, eye, ahead, projection):
+        planes = np.vstack((projection[:3], -projection[:3])) + projection[3]
+        for name, (vao, center, extent) in self.meshes.items():
+            m = poses[name]
+            local = planes @ m
+            if np.any(local[:, :3] @ center + local[:, 3] + np.abs(local[:, :3]) @ extent < 0):
+                continue
+            origin = m[:3, :3] @ center + m[:3, 3]
+            yield (np.dot(origin - eye, ahead), "@glass", vao, m)
+
+    def background(self, target, program, projection, eye, ahead):
+        uniforms(program, glassZ=depth_parameters(projection, eye, ahead))
+        self.ctx.copy_framebuffer(self.copy, target)
         self.color.use(17)
         self.z.use(18)
 
     def capture(self, target, pane, projection, eye, ahead):
         uniforms(self.program, thickness=pane.thickness_mm * 0.001)
         if pane.thickness_mm:
-            uniforms(
-                self.program, absorption=pane.absorption_m, glassZ=depth_parameters(projection, eye, ahead)
-            )
-            # The input includes previously drawn panes and foreground props.
-            # Never sample from the colour attachment currently being drawn.
-            self.ctx.copy_framebuffer(self.copy, target)
-            self.color.use(17)
-            self.z.use(18)
+            uniforms(self.program, absorption=pane.absorption_m)
+            self.background(target, self.program, projection, eye, ahead)

@@ -7,6 +7,8 @@ description: "Use for end-to-end Meridian Studio work from a brief, script or st
 
 <!--STUDIO_ROOT-->
 
+Für Glasflaschen, Trinkgläser, Flüssigkeiten und beschädigte Scheiben nutze die [Glas-Anleitung](../../../docs/Glas.md) und `describe set.glass@1 --json`. Prüfe Höhe, Breite, Füllstand und Durchlassfarbe an der Vorlage. Prüfe die Brechung im Filmbild von zwei Seiten. Bei einer Flasche im Bildzentrum gib ihr eine eigene Objekt-ID und setze `close_detail: true`.
+
 Prüfe bei Innenräumen die [Raumausstattung](../../../docs/Ausstattung.md) in `Auftrag.html`. Schätze Nutzung, Fülle, Ordnung, Verschmutzung und lose Reste getrennt aus dem Auftrag und den Referenzen. Bei einem sauberen Set dürfen viele Dinge auf dem Tisch liegen. Trage eindeutige Vorgaben unter `dressing` in der Regie ein. Plane alles, was die Handlung verlangt oder die Kamera einzeln verfolgt, als eigene Requisite.
 
 Lies im `breakdown.json` vor der Modellsuche `reading.parts`, `reading.states` und `reading.relations`. Prüfe, ob sich ein Bauteil auf das richtige Objekt bezieht. Vergleiche bei Innenräumen die [Grundrissskizze](../../../docs/Grundriss.md) aus `Auftrag.html` mit der Übersicht und dem Gegenblick. Maße aus dem Storyboard oder aus eindeutig skalierten Studien haben Vorrang. Kennzeichne fehlende Maße als Schätzungen. Gib Wand- und Fensterpositionen über `floorplan` an. Verwende für weitere Einstellungen desselben Sets `design --set-from`.

@@ -1,0 +1,110 @@
+version: 1
+id: glasprobe
+title: Frühschicht · Die Apotheke
+fps: 24
+seed: 872
+environment:
+  sun: [-0.88, 0.41, -0.34]
+  sun_rgb: [3.15, 2.87, 2.58]
+  ambient: [0.026, 0.032, 0.041]
+  fill: [0.33, 0.41, 0.56]
+  sky: a9bacc
+  exposure: 0.36
+  bloom: 0.066
+  grain: 0.002
+  denoise: 0.22
+  reflected_lights: true
+  panels:
+    - {pos: [-4.14, 2.07, -1.6], aim: [-3.8, 2.07, -1.6], size: [2.42, 2.18], radiance: [1.12, 1.37, 1.87], specular: 0.49}
+    - {pos: [-4.14, 2.07, 1.6], aim: [-3.8, 2.07, 1.6], size: [2.42, 2.18], radiance: [1.12, 1.37, 1.87], specular: 0.49}
+    - {pos: [-0.1, 1.45, -1.14], aim: [-1.4, 1.02, -0.55], size: [0.31, 1.32], radiance: [2.6, 2.8, 3.1]}
+  panes:
+    - {pos: [-3.858, 2.07, -1.6], rot: [0, 90, 0], size: [2.33, 2.1], thickness_mm: 4.2, absorption_m: [1.72, 0.35, 1], residue: 0.82, fracture: shattered, impact: [0.37, 0.624]}
+    - {pos: [-3.858, 2.07, 1.6], rot: [0, 90, 0], size: [2.33, 2.1], thickness_mm: 4.2, absorption_m: [1.72, 0.35, 1], residue: 0.24, frost: 0.84}
+objects:
+  - id: hall
+    asset: room.plan@1
+    params:
+      height: 3.6
+      rooms:
+        main: {size: [7.6, 6.4], lining: tile, dado: 1.62, trim: '628883', floor: tile}
+      openings:
+        west: {kind: window, side: left, offset: -1.6, width: 2.42, height: 2.18, sill: 0.98, glazing: shattered}
+        east: {kind: window, side: left, offset: 1.6, width: 2.42, height: 2.18, sill: 0.98, glazing: frosted}
+      services:
+        heat: {kind: radiator, side: left, width: 1.66, offset: -1.6, y: 0.445}
+      damage: 0.16
+  - id: outside
+    asset: city.courtyard@1
+    pos: [-4.25, -3.49, 1.3]
+    rot: [0, 90, 0]
+    params: {length: 9, distance: 18, floors: 3, trees: true}
+  - id: table
+    asset: set.table@1
+    pos: [-1.35, 0, -0.62]
+    params: {color: '966444', frame: '41645c', wear: 0.48, wet: 0.06, close_detail: true}
+  - id: book
+    asset: set.ledger@1
+    attach: table:top
+    pos: [-0.29, 0.0002, -0.215]
+    rot: [0, 83, 0]
+    params: {color: '6a3128', wear: 0.52, count: 2, close_detail: true}
+  - id: amber
+    asset: set.glass@1
+    attach: table:top
+    pos: [-0.051, 0, 0.163]
+    rot: [0, 47, 0]
+    params: {shape: bottle, diameter: 0.092, height: 0.191, color: e17e2f, cap: cork, fill: 0.45, label: true, close_detail: true}
+  - id: carafe
+    asset: set.glass@1
+    attach: table:top
+    pos: [-0.037, 0, 0.025]
+    params: {shape: bottle, diameter: 0.084, height: 0.244, color: ebfcf9, fill: 0.59, thickness_mm: 3, close_detail: true}
+  - id: water
+    asset: set.glass@1
+    attach: table:top
+    pos: [0.089, 0, -0.031]
+    params: {shape: tumbler, diameter: 0.082, height: 0.103, color: f9fffe, fill: 0.64, liquid_color: eca344, thickness_mm: 3.2, close_detail: true}
+  - id: green
+    asset: set.glass@1
+    attach: table:top
+    pos: [-0.05, 0, -0.174]
+    rot: [0, 113, 0]
+    params: {shape: jar, diameter: 0.105, height: 0.162, color: 6ac497, cap: screw, thickness_mm: 3.4, close_detail: true}
+shots:
+  - id: window
+    frames: 48
+    note: Gegenlicht am Fenster
+    camera:
+      eye_on: table:top
+      aim_on: table:top
+      keys:
+        - {t: 0, eye: [0.73, 0.121, 0.275], aim: [0, 0.112, 0], fov: 23}
+        - {t: 1, eye: [0.73, 0.126, 0.18], aim: [0, 0.112, 0], fov: 23}
+      iris_mm: 3.6
+  - id: counter
+    frames: 48
+    note: Flüssigkeitsspiegel und Wandstärken
+    camera:
+      eye_on: table:top
+      aim_on: table:top
+      keys:
+        - {t: 0, eye: [0.634, 0.307, -0.302], aim: [0.016, 0.107, 0], fov: 26.5}
+        - {t: 1, eye: [0.672, 0.311, -0.225], aim: [0.016, 0.107, 0], fov: 26.5}
+      iris_mm: 2.3
+  - id: glass
+    frames: 48
+    note: Gebrochene Scheibe und mattiertes Glas zum Innenhof
+    camera:
+      keys:
+        - {t: 0, eye: [-1.57, 1.69, -1.47], aim: [-3.8, 1.93, -0.68], fov: 47}
+        - {t: 1, eye: [-1.61, 1.72, -1.24], aim: [-3.8, 1.93, -0.68], fov: 47}
+      iris_mm: 4
+  - id: impact
+    frames: 48
+    note: Risse vor der Fassade
+    camera:
+      keys:
+        - {t: 0, eye: [-2.99, 2.12, -0.97], aim: [-3.84, 2.297, -1.31], fov: 37}
+        - {t: 1, eye: [-3.05, 2.14, -1.12], aim: [-3.84, 2.297, -1.31], fov: 37}
+      iris_mm: 3

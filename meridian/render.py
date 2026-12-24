@@ -96,8 +96,7 @@ class Profile:
             files.extend(["effects.py", "particle_pass.py"])
         if p.scene.environment.rain:
             files.append("rain.py")
-        if any(pane.thickness_mm for pane in p.scene.environment.panes):
-            files.append("glass.py")
+        files.append("glass.py")
         if p.scene.environment.runoff:
             files.extend(["runoff.py", "water_pass.py"])
         if p.scene.environment.impressions:
@@ -403,6 +402,8 @@ class Renderer:
                     fragment = fragment.replace("\n", "\n" + wave_table, 1)
             if name == "surface" and inserts:
                 fragment = fragment.replace("\n", "\n#define INSERTS\n", 1)
+            if name == "surface" and project.optical:
+                fragment = fragment.replace("\n", "\n#define GLASS_SHADOWS\n", 1)
             if name == "surface" and import_wear:
                 vertex = vertex.replace("\n", "\n#define IMPORT_WEAR\n", 1)
                 fragment = fragment.replace("\n", "\n#define IMPORT_WEAR\n", 1)
@@ -430,6 +431,12 @@ class Renderer:
             self.items.append(sheet)
             self.passes["plate"] = sheet
         thick = any(spec.thickness_mm for spec, _ in project.rig.panes)
+        if project.optical:
+            program = c.program(
+                vertex_shader=shader("optical.vert"), fragment_shader=atmosphere(shader("optical.frag"))
+            )
+            self.items.append(program)
+            self.passes["optical"] = program
         if project.rig.panes:
             fragment = atmosphere(shader("pane.frag"))
             if thick:
@@ -592,7 +599,7 @@ class Renderer:
             sh["trailCount"].value = len(env.boot_trails)
             sh["trailEnds"].write(ends)
             sh["trailWear"].write(wear)
-        for name in ["sky", "surface", "pane", "water"]:
+        for name in ["sky", "surface", "pane", "water", "optical"]:
             if name not in self.passes:
                 continue
             uniforms(
@@ -621,7 +628,7 @@ class Renderer:
         self.raw = c.texture(profile.size, 4, dtype="f2")
         self.depth = (
             c.depth_texture(profile.size)
-            if project.rig.fx or env.haze or thick
+            if project.rig.fx or env.haze or thick or project.optical
             else c.depth_renderbuffer(profile.size)
         )
         self.pre = c.framebuffer(depth_attachment=self.depth)
@@ -653,7 +660,7 @@ class Renderer:
             self.items.extend(
                 [program, self.diffuse_vao, self.scatter, self.clear_scatter, self.scattering]
             )
-        if self.plate_draws or project.rig.panes or env.runoff:
+        if self.plate_draws or project.rig.panes or env.runoff or project.optical:
             self.plate_target = c.framebuffer([self.raw], self.depth)
             self.plate_target.depth_mask = True
             self.items.append(self.plate_target)
@@ -712,7 +719,7 @@ class Renderer:
         if env.haze:
             self.haze = HazePass(self)
         self.glass = None
-        if thick:
+        if thick or project.optical:
             from .glass import Glass
 
             self.glass = Glass(self)
@@ -751,7 +758,7 @@ class Renderer:
             from .weather import state
 
             fields = state(env, elapsed)
-            for name in ("surface", "depth", "sky", "pane", "water"):
+            for name in ("surface", "depth", "sky", "pane", "water", "optical"):
                 if name in self.passes:
                     uniforms(self.passes[name], **fields)
             if self.haze:
@@ -860,10 +867,15 @@ class Renderer:
             self.rain.draw(elapsed, cam, central)
             if signals:
                 signals.gather("rain")
-        if self.plate_draws or rig.panes:
+        if self.plate_draws or rig.panes or self.p.optical:
             # Depth-test against opaque objects. Draw non-intersecting transparent
             # layers from far to near, with premultiplied scene-linear radiance.
             layers = []
+            if self.p.optical:
+                layers.extend(self.glass.layers(poses, eye, cam.ahead, projection))
+                uniforms(
+                    self.passes["optical"], viewProjection=projection, eye=eye, stratum=xi, longitude=lon
+                )
             if rig.panes:
                 uniforms(self.passes["pane"], viewProjection=projection, eye=eye, stratum=xi, longitude=lon)
             for spec, m in visible_panes(rig.panes, poses, projection):
@@ -874,11 +886,27 @@ class Renderer:
                     m = poses[name]
                     center = m[:3, :3] @ surface.player.center + m[:3, 3]
                     layers.append((np.dot(center - eye, cam.ahead), name, surface.player.spec, m))
+            last_glass = False
             for distance, name, spec, m in sorted(layers, key=lambda row: row[0], reverse=True):
                 if self.particles:
                     self.particles.behind(distance)
                     if signals:
                         signals.gather("particles")
+                if name == "@glass":
+                    if not last_glass or self.particles:
+                        self.glass.background(
+                            self.plate_target, self.passes["optical"], projection, eye, axes["axisZ"]
+                        )
+                    last_glass = True
+                    self.plate_target.use()
+                    c.enable_only(gl.DEPTH_TEST)
+                    c.depth_func = "<"
+                    uniforms(self.passes["optical"], model=m)
+                    spec.render()
+                    if signals:
+                        signals.gather("panes")
+                    continue
+                last_glass = False
                 if name is None and self.glass:
                     self.glass.capture(self.plate_target, spec, projection, eye, axes["axisZ"])
                 self.plate_target.use()
@@ -896,6 +924,9 @@ class Renderer:
                         extent=(spec.size[0] * 0.5, spec.size[1] * 0.5),
                         roughness=spec.roughness,
                         residue=spec.residue,
+                        frost=spec.frost,
+                        fracture=(None, "cracked", "shattered").index(spec.fracture),
+                        impact=spec.impact or (0.38, 0.61),
                         wired=spec.wired or (0, 0),
                     )
                     self.vaos["pane"].render(vertices=6)

@@ -22,6 +22,7 @@ from .generators import (
     forming,
     frontage,
     garden,
+    glassware,
     grove,
     landscape,
     layby,
@@ -991,7 +992,9 @@ def builder_sources(draw):
     source = draw.__module__.partition(".")[2].replace(".", "/") + ".py"
     files = [source]
     if source == "generators/decor.py":
-        files.extend(("decor.py", "generators/finishes.py"))
+        files.extend(("decor.py", "generators/glassware.py", "generators/finishes.py"))
+    if source == "generators/glassware.py":
+        files.append("generators/finishes.py")
     if source == "generators/architecture.py":
         files.extend(("room_plan.py", "generators/finishes.py"))
     if source in ("generators/grove.py", "generators/layby.py", "generators/forming.py"):
@@ -1257,6 +1260,16 @@ ASSETS = {
         "Stack of bound volumes with loose signatures, gilt spine bands and abraded covers.",
         atelier.Ledger,
         atelier.ledger,
+    ),
+    "set.glass@1": Recipe(
+        "Hollow bottle, jar or drinking glass with a rolled lip, refractive wall, optional cap, label and liquid.",
+        glassware.Vessel,
+        glassware.vessel,
+        lambda p: fixed(
+            rim=(0, p.height * p.scale, 0),
+            water=(0, p.level() * p.scale, 0),
+            label=(0, p.height * 0.365 * p.scale, p.diameter * 0.5 * p.scale),
+        )(p),
     ),
     "set.crock@1": Recipe(
         "Pottery and enamelware with shaped inner walls and chipped lip. Fills include water, coffee and tea.",
