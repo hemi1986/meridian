@@ -161,7 +161,7 @@ class Project:
             self.compile()
         return self._geometry
 
-    def mesh(self, asset, params, seed, draw, finish_map=None, edge_mm=0.0):
+    def mesh(self, asset, params, seed, draw, finish_map=None, edge_mm=0.0, soil=None):
         # Limit the geometry dependency set to the selected builder. Changing a
         # room prop must not evict station meshes.
         # A GLB variant shares only the original, undeformed disk cache. Material
@@ -181,6 +181,10 @@ class Project:
             key = digest(raw_key, finish_map, revision("generators/finishes.py"))
         if stamp and stamp.wear:
             key = digest(key, "weathered", revision("aging.py"))
+        if soil is not None:
+            if recipe(asset).family != "static":
+                raise ValueError(f"{asset}: indoor soil needs a procedural mesh")
+            key = digest(key, "indoor-soil-1", soil)
         if key in self.meshes:
             return self.meshes[key]
         path = self.cache / "meshes" / (raw_key + ".npz")
@@ -238,6 +242,16 @@ class Project:
                 from .aging import register
 
                 local_points = register(v, channels, stamp)
+            if soil is not None:
+                # The stock phase lane is unused for texture coordinates. Keep the
+                # signed curvature in X. Imported assets retain their authored UVs.
+                indoor = finished & (
+                    (v[:, 11] < finishes.SEALER) | np.isin(v[:, 11], (finishes.LIME, finishes.STONEWARE))
+                )
+                if channels is not None:
+                    # Preserve the existing per-vertex kit wear masks.
+                    indoor &= v[:, 7] > -2.0
+                v[indoor, 7] = -16.0 - soil
         import_wear = report = None
         if glb_policy:
             from .glb_aging import ImportAging, dress
@@ -273,7 +287,9 @@ class Project:
                 raise ValueError(f"{obj.id}: finish_map needs a procedural part or a rigid .mprop")
             if obj.edge_mm and recipe(obj.asset).family != "static":
                 raise ValueError(f"{obj.id}: edge_mm needs a rigid procedural recipe")
-            mesh = self.mesh(obj.asset, params, seed, recipe(obj.asset).build, obj.finish_map, obj.edge_mm)
+            mesh = self.mesh(
+                obj.asset, params, seed, recipe(obj.asset).build, obj.finish_map, obj.edge_mm, obj.soil
+            )
             if obj.id in self.rig.actors:
                 # Allocate independent BVH ranges even when two instances share a mesh and clip.
                 player = self.rig.actors[obj.id]

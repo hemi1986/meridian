@@ -10,6 +10,7 @@ from pydantic import Field, model_validator
 
 from .assembly import Assembly, _angles, load_prefabs
 from .catalog import ArchiveFinish, HallFinish, recipe
+from .decor import Resolved
 from .detail import Detail
 from .geo import RY
 from .io import digest, local, read
@@ -131,6 +132,7 @@ class Venue(Record):
     hall: Hall | ReadingHall | None = None
     camera_inside: bool = True
     detail: Detail | None = Field(None, exclude_if=lambda x: x is None)
+    dressing: Resolved | None = Field(None, exclude_if=lambda x: x is None)
     objects: list[Object] = Field(default_factory=list, max_length=512)
     assembly: Assembly | None = None
     libraries: list[Name] = Field(default_factory=list, max_length=32)
@@ -149,7 +151,7 @@ class Venue(Record):
                 )
         if any(c.keys for c in self.environment.circuits):
             raise ValueError("put switches in the storyboard. Only set initial circuit levels in a venue")
-        if (self.place or self.hall) and not self.floor:
+        if (self.place or self.hall or self.dressing) and not self.floor:
             raise ValueError("automatic placements and the hall need a floor")
         if not (self.place or self.objects or self.assembly or self.hall):
             raise ValueError("empty set")

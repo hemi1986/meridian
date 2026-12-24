@@ -126,6 +126,26 @@ def reading_notes(report):
     return "<h2>Szenenhinweise</h2>" + "".join(cards) if cards else ""
 
 
+def dressing_notes(report):
+    if not (data := report.get("dressing")):
+        return ""
+    use = {
+        "office": "Büro und Empfang",
+        "home": "Wohnraum",
+        "shop": "Verkauf",
+        "workshop": "Werkstatt",
+        "care": "Behandlung und Labor",
+        "neutral": "Neutral",
+    }[data["use"]]
+    fields = {"amount": "Ausstattung", "disorder": "Unordnung", "soil": "Schmutz", "litter": "Lose Reste"}
+    levels = " · ".join(f"{label} {data[k]:.0%}" for k, label in fields.items())
+    omitted = " · Ohne " + escape(", ".join(data["omit"])) if data.get("omit") else ""
+    return (
+        f"<h2>Raumausstattung · {use}</h2><p>{levels}{omitted}</p>"
+        "<p>Die Werte steuern die Verteilung. Welche Teile Platz fanden, steht nach dem Aufbau in <code>design.json</code> unter <code>dressing</code>.</p>"
+    )
+
+
 def write_inventory(root, report, decisions=None):
     priorities = {"hero": "Nahaufnahme", "main": "Hauptmotiv", "background": "Hintergrund"}
     supports = {
@@ -203,6 +223,7 @@ details,article{{overflow-wrap:anywhere}}summary{{cursor:pointer;color:#9ccbc7}}
 <p>Eine fehlende Zeilennummer kennzeichnet Ergänzungen aus Regie, Referenzen oder Raumausstattung.</p>
 {sourcing_notes(report, decisions or {})}
 {room_diagram(report)}
+{dressing_notes(report)}
 {reading_notes(report)}
 <h2>Einstellungen</h2><section>{shots}</section>
 {f"<h2>Zu prüfen</h2><ul>{review}</ul>" if review else ""}

@@ -666,6 +666,7 @@ FinishMap = Annotated[dict[SourceFinish, DryFinish], Field(max_length=32)]
 
 class Object(Pose):
     id: Name
+    soil: float | None = Field(None, ge=0, le=1, strict=True, exclude_if=lambda value: value is None)
     asset: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_.-]*@[1-9][0-9]*$")]
     params: dict = Field(default_factory=dict)
     finish_map: FinishMap = Field(default_factory=dict, exclude_if=lambda m: not m)

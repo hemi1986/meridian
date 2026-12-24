@@ -803,6 +803,9 @@ def design(
                 if spans := composition.checks(staged["shots"], "span"):
                     result["span_checks"] = report["span_checks"] = spans
                 report["stage"] = {k: ledger[k] for k in ("objects", "triangles", "signature")}
+                if "dressing" in ledger:
+                    report["dressing"] = ledger["dressing"]
+                    result["dressing"] = ledger["dressing"]["counts"]
                 from .dressing import check_neighbours
                 from .lamp_placement import summarize
                 from .photo_layout import check_staged

@@ -173,6 +173,8 @@ def reading_room(analysis):
 
 
 def furnishings(analysis):
+    if analysis["setting"] == "interior" and analysis.get("dressing", {}).get("use") == "care":
+        return "table", ("stool",), ("drawers", "lamp"), ("trolley",)
     if reading_room(analysis):
         # The rear wall already contains the catalogue and its storage.
         return "table", ("ledger",), ("stool", "lamp", "paper"), ("mug", "crate", "suitcase")
@@ -249,7 +251,8 @@ def choose(analysis, guide):
             raise ValueError("houseglass requires the glasshouse setting")
         items.pop("houseglass")
         analysis["review"].append(dict(subject="houseglass", issue="outside_setting"))
-    if (not items and not guide.floorplan) or guide.density != "bare":
+    empty = guide.floorplan and analysis.get("dressing", {}).get("amount") == 0
+    if not empty and ((not items and not guide.floorplan) or guide.density != "bare"):
         suggest(primary, "setting")
     if setting == "shore":
         if "lake" in disabled:
@@ -281,7 +284,7 @@ def choose(analysis, guide):
         if "houseglass" in disabled:
             raise ValueError("glasshouse needs houseglass")
         suggest("houseglass", "support")
-    count = ["bare", "sparse", "normal", "rich"].index(guide.density)
+    count = 0 if empty else ["bare", "sparse", "normal", "rich"].index(guide.density)
     for level in levels[:count]:
         for k in level:
             suggest(k, "context")
@@ -1474,6 +1477,7 @@ class Arrangement:
             version=1,
             seed=self.seed,
             environment=self.illumination(),
+            dressing=self.analysis.get("dressing"),
             objects=self.fixed,
             place=self.placements,
             surfaces={k: v for k, v in self.shelves.items() if v["items"]},

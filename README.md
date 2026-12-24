@@ -1,5 +1,7 @@
 # Meridian Studio
 
+Die [automatische Raumausstattung](docs/Ausstattung.md) setzt Requisiten auf freie Flächen und ergänzt auf Wunsch Staub, Papier oder Splitter. Nutzung, Menge, Unordnung, Verschmutzung und lose Reste sind getrennt steuerbar. So kann eine Werkstatt voll und sauber oder ein Büro fast leer und staubig sein.
+
 Der [Architekturbaukasten](docs/Grundriss.md) erzeugt verbundene Räume, ausgesparte Türen und Fenster sowie Installationen. Beim [Beispiel Pförtnerloge](fixtures/rooms/Storyboard.md) reichen Storyboard und [Regie](fixtures/rooms/Regie.yaml) für den Blick vom Flur in die Loge und zurück. `Auftrag.html` zeigt den vorgeschlagenen Grundriss und die Zuordnung von Bauteilen zu Requisiten.
 
 **0.7 in Entwicklung** · Der [Szenenauftrag und Geometriebaukasten](docs/Szenenauftrag.md) führt vom Storyboard über eine Objektliste bis zum aufgestellten Set. In der [Werkstatt](fixtures/workshop/Storyboard.md) entstehen ein verstellbarer Ventilator und eine gelochte Werkzeugtafel aus zwei YAML-Rezepten. Die fertigen Modelle lassen sich in andere Projekte übernehmen.

@@ -9,6 +9,8 @@ description: "Use for a new scene or a layout change in Meridian Studio. Lege We
 
 ## Räume und Flure
 
+Nutze für [Raumausstattung](../../../docs/Ausstattung.md) zuerst `dressing` in der Regie. Prüfe nach `design` die Einträge `dressing.placements` und `dressing.omitted_no_space` in `design.json` und die Sicht aus beiden Richtungen. Gib zusammen mit den Referenzen den Verwendungszweck an. Bei einer Sonderwelt kannst du die Ergänzungen mit `omit` eingrenzen oder mit `dressing: false` ausschalten. Verwende `--set-from` für denselben Aufbau in einem neuen Schnitt.
+
 Vergleiche bei einer gemeinsamen Tür die Ansichten „durch die Tür“ und „Gegenblick zur Tür“. Bei mehreren Türen gib `shots.ID.target: hall:NAME` und den Winkel ausdrücklich an. Berichte, was automatisch erkannt wurde und welche Annahmen du selbst ergänzt hast.
 
 Nutze bei einem unbekannten Innenraum [Grundriss](../../../docs/Grundriss.md), `schema floorplan --json` und `describe room.plan@1 --json`. Lege eine Übersicht, einen Gegenblick und bei Bedarf ein Detail der Fensterlaibung als lokale Studien beim Auftrag ab. Halte mindestens ein verlässliches Maß und die Blickrichtung jeder Aufnahme fest. Wenn Maße fehlen, markiere die Schätzung. `architecture: plan` fordert einen Vorschlag aus dem Storyboard an.

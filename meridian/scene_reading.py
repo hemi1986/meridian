@@ -6,7 +6,8 @@ mesh. Uncertain or independently placed parts remain in the object inventory.
 
 import re
 
-from .artdirection import matches, phrases, plain, prop_words, stock_words
+from .artdirection import clauses, matches, phrases, plain, prop_words, stock_words
+from .decor import UPKEEP
 
 # Normalised tokens, kept separate from the object catalogue. Only an explicit
 # location or building element is eligible to become architecture.
@@ -27,6 +28,7 @@ PLACES = {
     "radiator": "heizkoerper* heizkoerpern radiator radiators",
 }
 CONTEXT = {
+    "upkeep": "schmutz staub dreck muell schutt abfall abfaelle truemmer* unordnung sauberkeit dirt dust grime rubble debris litter",
     "power": "strom stromversorgung stromausfall* elektrizitaet electricity blackout",
     "space": "enge weite raumtiefe raumhoehe perspektive bildtiefe distance depth lighting daylight atmosphaere stimmung",
     "direction": "ausstattung gewalt dokumente hinweis* text bildrand bildausschnitt orientierung eingangsseite seitenlicht",
@@ -45,6 +47,7 @@ PARTS = {
     "zeiger zifferblatt skala knoepfe dials dial buttons": r"(uhr|wecker|radio|geraet|clock|dial|gauge)s?$",
 }
 STATES = {
+    **UPKEEP,
     "open": "offen* geoeffnet* open opened",
     "closed": "geschloss* verschloss* closed shut",
     "bent": "verbogen* verbeult* eingedrueckt* twisted dented bent",
@@ -349,11 +352,20 @@ def draft(guide, reading, condition, review, story):
                 kind=kind, side=wall, width=min(w, span - 0.64), y=round(y, 5), offset=x
             )
     # A proposal can omit an impossible service. A user-supplied plan must fail loudly.
+    # Wear on a single old prop is not evidence that the whole building is damaged.
+    damaged = any(
+        not neg
+        and matches(word, "verlassen* zerfall* verfall* verwahrlost* abandoned derelict ruined decaying")
+        for _, word, neg in clauses(story)
+    )
+    damaged = damaged or any(
+        "broken" in c.get("states", []) and c["type"] in ("tile", "plaster", "room", "wall") for c in cues
+    )
     plan = FloorPlan(
         height=height,
         rooms=rooms,
         openings=openings,
-        damage=condition["wear"],
+        damage=condition["wear"] if damaged or guide.wear is not None else 0.0,
         frame=guide.palette.get("frame", "5a5544"),
     )
     for name, s in services.items():
@@ -367,8 +379,6 @@ def draft(guide, reading, condition, review, story):
 
 def doorway_view(text, plan, connections):
     """Only choose a side when a single shared opening identifies the reverse angle."""
-    from .artdirection import clauses
-
     doors = [
         k
         for k, o in plan.openings.items()
@@ -389,8 +399,6 @@ def doorway_view(text, plan, connections):
 
 
 def architectural_target(text, plan):
-    from .artdirection import clauses
-
     for _, word, neg in clauses(text):
         if neg:
             continue

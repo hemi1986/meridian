@@ -53,7 +53,8 @@ STOP = set(
 ADJECTIVE = set(
     "a an the old small large big dusty broken rusted rusty worn chipped weathered aged abandoned "
     "adjustable metal wooden iron steel brass copper ceramic cracked dark light blue green red white "
-    "black grey yellow brown heavy vintage battered dirty silver silent round open empty single".split()
+    "black grey yellow brown heavy vintage battered dirty silver silent round open empty single "
+    "clean spotless pristine sterile organized tidy messy cluttered neat unfurnished".split()
 )
 SCENE_WORDS = (
     "kamera* langsam* nah weit schnittbild* dann jetzt daneben davor danach hinten vorne dort links rechts oben unten blick* fahrt* nahaufnahme* szene* aufnahme* schnitt* einstellung* bild* vordergrund* "

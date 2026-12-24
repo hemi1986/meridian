@@ -110,7 +110,7 @@ class FloorPlan(Record):
     rooms: dict[Name, Room] = Field(default_factory=lambda: {"main": Room()}, min_length=1, max_length=12)
     openings: dict[Name, Opening] = Field(default_factory=dict, max_length=48)
     services: dict[Name, Service] = Field(default_factory=dict, max_length=40)
-    damage: float = Field(0.18, ge=0, le=1)
+    damage: float = Field(0, ge=0, le=1)
     frame: Color = "5a5544"
 
     @model_validator(mode="after")

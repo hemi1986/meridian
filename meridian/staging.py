@@ -409,7 +409,24 @@ def preflight(name, folder, board, venue, takes, schedule, tmp, cache, opening, 
         settled, placements, survey, dressing = fit(p)
         if venue.detail:
             nominal = {o.id: o for o in settled}
-    if groups:
+    if venue.dressing:
+        from .decor_layout import layout
+
+        accents, decor = layout(venue, p, settled, placements, dressing)
+        settled = list(settled)
+        if accents:
+            if len(settled) >= 512:
+                raise ValueError("leave one object slot for automatic dressing")
+            settled.append(accents)
+        # Only treat the procedural shell and the stock furnishings. Keep
+        # sourced models and distant scenery on their authored materials.
+        settled = [
+            o.model_copy(update={"soil": venue.dressing.soil})
+            if o.asset.startswith(("room.", "set.")) and o.soil is None
+            else o
+            for o in settled
+        ]
+    if groups or venue.dressing:
         scene = scene.model_copy(update={"objects": settled})
         write_yaml(p.file, scene)
         del p
@@ -421,7 +438,7 @@ def preflight(name, folder, board, venue, takes, schedule, tmp, cache, opening, 
     # Do not let a change to the cut, camera, or action count as a new physical set.
     neutral = {o.id: o.motion for o in objects}
     fixes = {
-        o.id: dict(mesh=p.nodes[o.id].key, mount=o.attach, pos=o.pos, rot=o.rot, motion=neutral[o.id])
+        o.id: dict(mesh=p.nodes[o.id].key, mount=o.attach, pos=o.pos, rot=o.rot, motion=neutral.get(o.id))
         for o in settled
     }
     signature = digest("set-1", venue.seed, fixes, venue.floor, venue.environment, p.textures)
@@ -432,6 +449,7 @@ def preflight(name, folder, board, venue, takes, schedule, tmp, cache, opening, 
         seed=venue.seed,
         placements=placements,
         surfaces=dressing,
+        **({"dressing": decor} if venue.dressing else {}),
         state_in=opening,
         state_out=closing,
         lights_in={c.id: c.initial for c in scene.environment.circuits},

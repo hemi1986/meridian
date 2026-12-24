@@ -195,6 +195,7 @@ def inventory(root, folder, doc, roles, guide):
         if guide.room or analysis.get("room_measured")
         else "default",
         condition=a.condition,
+        **({"dressing": analysis["dressing"]} if "dressing" in analysis else {}),
         references=[dict(id=p.id, original=p.original) for p in doc.studies],
         objects=objects,
         shots=shots,

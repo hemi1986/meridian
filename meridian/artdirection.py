@@ -16,6 +16,8 @@ from pydantic import Field, model_validator
 
 from .aging import Aging
 from .briefing import story_lines
+from .decor import Dressing
+from .decor import resolve as resolve_dressing
 from .glb_aging import ImportAging
 from .inscriptions import FOLDERS, read_marks
 from .layout import Pair, Relative, Zone, depths
@@ -541,6 +543,7 @@ class Guide(Record):
     light: Light | None = None
     weather: Weather | None = None
     density: Literal["bare", "sparse", "normal", "rich"] = "normal"
+    dressing: Dressing | Literal["auto", False] | None = Field(None, exclude_if=lambda x: x is None)
     auto_closeups: bool = Field(True, strict=True, exclude_if=lambda enabled: enabled)
     auto_relations: bool = Field(True, strict=True, exclude_if=lambda enabled: enabled)
     auto_composition: bool = Field(True, strict=True, exclude_if=lambda enabled: enabled)
@@ -1392,8 +1395,10 @@ def describe(doc, text, guide, *, default_light="day", fallback_setting=None, re
             review.append(
                 dict(shot=next(iter(choices)), issue="conflicting_drinks", object=label, choices=choices)
             )
+    decor = resolve_dressing(guide, setting, plan, getattr(doc, "title", ""), story)
     return dict(
         setting=setting,
+        **({"dressing": decor.model_dump()} if decor else {}),
         **({"architecture": building} if building else {}),
         **({"close_detail_shots": inserts} if inserts else {}),
         **({"drinks": beverages} if beverages else {}),

@@ -457,6 +457,34 @@ void main(){
         workshop(a, N, V, rough, metal, microN, patina, cavity, emit, water);
     }
     if(kind>=160 && aging.y>0.) ageFinish(kind,a,N,rough,metal,clearLayer,cavity);
+    if(aging.y<-.5){
+        // All patterns live in metric coordinates. Grime follows shelter,
+        // floor contact and runoff, independent of cracks and missing tiles.
+        float soil=clamp(-1.-aging.y,0.,1.);
+        float clean=1.-smoothstep(.0,.28,soil);
+        float flatness=smoothstep(.35,.9,Ng.y);
+        float shelter=1.-smoothstep(.05,.70,gi.a);
+        float skirting=(1.-smoothstep(.015,.6,p.y))*(1.-flatness);
+        vec2 st=mix(vec2(localPoint.x+.73*localPoint.z,localPoint.y),localPoint.xz,flatness);
+        vec4 field=texture(randomMap,st*.157+.024*dust.xy);
+        vec4 dirt=texture(randomMap,st*1.14+.073*field.zw);
+        vec4 grains=texture(randomMap,st*13.4+.12*dirt.yz);
+        float drip=(1.-flatness)*texture(randomMap,st*vec2(4.5,.18)+.017*dirt.rg).b;
+        float bands=.41*field.g+.36*dirt.x+.16*grains.b+.07*micro;
+        float damp=smoothstep(.64,.82,bands+.11*drip+.17*skirting+.12*shelter);
+        float dusting=smoothstep(.50,.84,.42*field.y+.28*dirt.a+.16*grains.g+.20*shelter+.049*flatness);
+        float strength=smoothstep(.12,1.,soil);
+        vec3 original=pow(clamp(tint,vec3(.001),vec3(1.)),vec3(2.2));
+        a=mix(a,original,clean*((kind==LIME||kind==STONEWARE)?.81:.36));
+        patina*=1.-.67*clean;
+        cavity=mix(cavity,1.,.45*clean);
+        a*=1.-strength*(.67*damp+.17*skirting);
+        float powder=strength*dusting*(.17+.28*flatness+.23*shelter);
+        a=mix(a,vec3(.234,.185,.126)*(.28+.82*dirt.g),powder);
+        rough=mix(rough,.88,clamp(powder+strength*.41*damp,0.,.9));
+        clearLayer*=1.-powder;
+        metal*=1.-powder;
+    }
     if(imported(kind)){
         int layer=kind-32;
         vec4 params=texelFetch(propLayers,ivec2(layer,0),0);

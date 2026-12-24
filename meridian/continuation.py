@@ -246,6 +246,10 @@ class SourceSet:
         analysis = describe(doc, text, camera, default_light=None)
         if hall:
             analysis["architecture"] = hall
+        if self.venue.dressing:
+            analysis["dressing"] = self.venue.dressing.model_dump()
+        else:
+            analysis.pop("dressing", None)
         check_story(analysis, old, specs)
         analysis["review"].extend(
             item for item in old["analysis"].get("review", []) if item["issue"] == "measurement"

@@ -4,6 +4,8 @@ Mit dem [Storyboard der Pförtnerloge](../fixtures/rooms/Storyboard.md) und der 
 
 ## Erster Durchlauf
 
+Die Loge verwendet `density: bare` für die vorgegebenen Möbel und `dressing: auto` für die [kleinen Requisiten und Verschmutzung](Ausstattung.md). Verwende `dressing: false` für einen Vergleich ohne diese Ergänzungen. Ein neuer Grundriss bekommt ohne Schadenshinweis und ohne Regievorgabe intakte Wände und Fliesen.
+
 Für den vollautomatischen Durchlauf lass beim ersten Kommando `--guide fixtures/rooms/Regie.yaml` weg. Bei einer einzigen offenen Verbindung ordnet die Regie „durch die Tür“ und „Gegenblick zur Tür“ zwei Seiten derselben Öffnung zu. Das Beispiel lässt sich so mit dem Storyboard allein aufbauen. Der Hof, die genauen Kamerawinkel und die festen Möbelplätze kommen erst mit der Regie hinzu. Verwende für den Vergleich zwei getrennte Ausgabeordner.
 
 ```sh

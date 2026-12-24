@@ -4,6 +4,7 @@ architecture: plan
 courtyard: true
 seed: 872
 density: bare
+dressing: auto
 wear: 0.72
 light: day
 objects:

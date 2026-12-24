@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from pydantic import Field, model_validator
 
 from . import forge, glb, plate
+from .decor import Accents
 from .generators import (
     architecture,
     archive,
@@ -15,6 +16,7 @@ from .generators import (
     coachwork,
     concourse,
     courtyard,
+    decor,
     finishes,
     forecourt,
     forming,
@@ -988,6 +990,8 @@ def builder_sources(draw):
     """Track dependencies of both geometry and finished frames, including shared fittings."""
     source = draw.__module__.partition(".")[2].replace(".", "/") + ".py"
     files = [source]
+    if source == "generators/decor.py":
+        files.extend(("decor.py", "generators/finishes.py"))
     if source == "generators/architecture.py":
         files.extend(("room_plan.py", "generators/finishes.py"))
     if source in ("generators/grove.py", "generators/layby.py", "generators/forming.py"):
@@ -1099,6 +1103,11 @@ class Recipe:
 
 
 ASSETS = {
+    "set.dressing@1": Recipe(
+        "Resolved practical props, wall fixtures and loose pieces with stable local seeds.",
+        Accents,
+        decor.build,
+    ),
     "room.plan@1": Recipe(
         "Connected rooms with shared openings, clipped wall finishes, radiators, pipes and wiring.",
         FloorPlan,
