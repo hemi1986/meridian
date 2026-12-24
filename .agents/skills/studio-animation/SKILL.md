@@ -1,11 +1,20 @@
 ---
 name: studio-animation
-description: "Use for deterministic rigid-body motion, docking, roll rates, pivots, oscillations and timing in Meridian. Teste Posen vor und nach jedem Ereignis und sichere die mechanischen Übergänge ab."
+description: "Use for animated 3D typography, flying words, timed lettering, rigid-body motion, docking, pivots and oscillations in Meridian. Plane fliegende Schrift und prüfe präzise Landungen über Schnitte hinweg."
 ---
 
 # Meridian · Animation
 
 <!--STUDIO_ROOT-->
+
+## Schrift in der Welt animieren
+
+1. Prüfe [3D-Schrift](../../../docs/Schrift.md) und `schema title --json`. Erfasse bei einem Referenzclip je Wort die Eintrittsrichtung, die anfängliche Drehung, das erste lesbare Bild und den Abgang. Besorge für ein festes Schild eine Ansicht der Montagefläche, die Größe in Metern und die Blickrichtung. Verwende eine freigegebene lokale Schrift über `ref-add --role font --bind` oder die mitgelieferte Grundschrift.
+2. Setze `titles` in Szene, Set oder Regie. Wähle `by: word` für zusammenhängende Wörter und `by: letter` für eine Folge einzelner Buchstaben. Gib `max_width` passend zur freien Breite und `attach` relativ zum Träger an. Prüfe bei `compile` die Tiefe zur Front sowie Ober- und Unterlängen.
+3. Berechne `enter.start` als Landebild minus `duration`. Nutze eine Liste der Startbilder für einzelne Zeitmarken oder `stagger` für gleichmäßige Abstände. `arc` legt die Abweichung vom geraden Weg auf halber Strecke fest. Ohne `exit` bleibt das Wort am Ziel.
+4. Richte während des Anflugs die Kamera auf den Träger. Für die spätere Nahaufnahme wähle die aufgelöste Gruppe, etwa `name-02`. Besichtige vor dem Render die entfernte Pose, die Mitte des Flugs, die Landung und einen Gegenblick. Prüfe Lichtkreise, Schatten und die Haltezeit am dekodierten Film. Das [Beispiel](../../../fixtures/nova/studio/scene.yaml) lässt sich ohne zusätzliche Dateien rendern.
+
+## Bewegungen einrichten
 
 Lege vor der Programmierung die beobachtbaren Zustände, Achsen, Abstände und Zeitpunkte fest. Lasse die Rate und die absoluten Framegrenzen durch `plan` oder `slots` anzeigen. Verwende ganzzahlige, nullbasierte Frame-Indizes für Objektereignisse. Beim Retiming eines CoreSlopper-Boards prüfe die aufgelösten Ereignisse erneut.
 

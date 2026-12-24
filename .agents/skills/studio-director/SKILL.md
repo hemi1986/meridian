@@ -7,6 +7,8 @@ description: "Use for end-to-end Meridian Studio work from a brief, script or st
 
 <!--STUDIO_ROOT-->
 
+Für [fliegende Wörter und räumliche Titel](../../../docs/Schrift.md) verwende `studio-animation` und `schema title --json`. Lege für jeden Einsatz Schreibweise, Landebild, Haltezeit und Träger fest. Ein Verweis auf einen Videostil dient zur Beurteilung von Flugbahn, Timing und Perspektive. Übernimm Text, Typografie und Bildidee aus dem jeweiligen Auftrag. Das [Kino Nova](../../../fixtures/nova/studio/scene.yaml) zeigt die Montage am Set und die Bewegung im Vordergrund in einer Kamerafahrt.
+
 Für Glasflaschen, Trinkgläser, Flüssigkeiten und beschädigte Scheiben nutze die [Glas-Anleitung](../../../docs/Glas.md) und `describe set.glass@1 --json`. Prüfe Höhe, Breite, Füllstand und Durchlassfarbe an der Vorlage. Prüfe die Brechung im Filmbild von zwei Seiten. Bei einer Flasche im Bildzentrum gib ihr eine eigene Objekt-ID und setze `close_detail: true`.
 
 Prüfe bei Innenräumen die [Raumausstattung](../../../docs/Ausstattung.md) in `Auftrag.html`. Schätze Nutzung, Fülle, Ordnung, Verschmutzung und lose Reste getrennt aus dem Auftrag und den Referenzen. Bei einem sauberen Set dürfen viele Dinge auf dem Tisch liegen. Trage eindeutige Vorgaben unter `dressing` in der Regie ein. Plane alles, was die Handlung verlangt oder die Kamera einzeln verfolgt, als eigene Requisite.

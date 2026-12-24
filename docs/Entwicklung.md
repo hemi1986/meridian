@@ -1,5 +1,13 @@
 # Meridian als Werkzeug für Agenten
 
+## Nächster Ausbau der Animation
+
+**Animierte Filmwelten und Ensemble-Choreografie** stehen als eigener Punkt auf der Roadmap. Die erste Probe soll eine kurze Fahrt durch eine belebte Straße zeigen. Ein Agent soll aus Storyboard und Bildvorlagen Fassaden, mechanische Kulissen und Figurengruppen zusammenstellen und mit gemeinsamen Zeitmarken dirigieren. Die Nahaufnahme einzelner Menschen bleibt ein eigener Arbeitsschritt.
+
+1. Wiederholte Figuren mit extern gelieferten Bewegungsclips als Gruppe platzieren. Schrittphase, Blickrichtung und Verzögerung pro Figur reproduzierbar variieren.
+2. Gemeinsame Einsätze für Gesten, bewegte Kulissen, Licht, Schrift und Kamerafahrt über Schnitte hinweg steuern. Kontakt zu einem gemeinsam bewegten Gegenstand und die Bewegung einer Fahne gesondert prüfen.
+3. Die gleiche Einstellung aus einer zweiten Perspektive abnehmen. Dabei auf Bodenkontakt, Durchdringungen, sichtbare Wiederholungsmuster und Renderkosten achten. Der Versuch soll zeigen, welche zusätzlichen Funktionen im Studio wirklich fehlen.
+
 ## Was ein Agent heute selbst erledigen kann
 
 Eine Szene beginnt als Briefing, Storyboard oder als gesetztes 3D-Projekt. Die Entscheidungen zu Motiv, Bildaussage und Vorlagen trägt der ausführende Agent. Er kann in diesem Ordner Code schreiben oder ohne Änderungen am Renderer die Generatoren kombinieren. Die Arbeitsanweisungen sind [lokale Skills](../.agents/skills). Alle maschinellen Schritte laufen mit demselben Prozessaufruf. Es gibt keine Abhängigkeit von einem Gesprächsspeicher, einem Sprachmodell oder von CoreSlopper.
@@ -14,6 +22,7 @@ Das ist am Pilotprojekt prüfbar. Die erste Inszenierung steuert die Kamera übe
 
 | Aufgabe | Quelle | Ergebnis |
 | --- | --- | --- |
+| [Animierte 3D-Schrift](Schrift.md) | `titles.py`, `generators/lettering.py`, `motion.py` | Maßhaltige Schriftkörper mit Bühnenpositionen, Zeitmarken und Flugkurven |
 | Ein- und Ausgabe | `meridian/cli.py`, `io.py`, `spec.py` | Versionierte Verträge, eindeutige Schlüssel, lokale Pfade, eine JSON-Antwort pro Befehl |
 | [Formteile](Formteile.md) | `detail.py`, `generators/forming.py`, `generators/finishes.py`, `shaders/coatings.glsl` | Geometrie, Materialbelegung, Kanten und Maßvergleich |
 | [Szenenauftrag](LastStop.md) | `briefing.py` | Zeitplan in ganzen Bildern, lokale Bildstudien mit Herkunft und Kontrolle ihrer Verwendung |

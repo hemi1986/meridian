@@ -1498,6 +1498,7 @@ class Arrangement:
             environment=self.illumination(),
             dressing=self.analysis.get("dressing"),
             objects=self.fixed,
+            titles=self.guide.titles,
             place=self.placements,
             surfaces={k: v for k, v in self.shelves.items() if v["items"]},
             **params,

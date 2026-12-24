@@ -380,6 +380,13 @@ def frame(a, beat, text, i):
         target = f"hall:{anchor}"
     if target and target.partition(":")[0] == "hall":
         return room_lens(a, beat, text, i, override, target)
+    if target and any(target.partition(":")[0] in title.names() for title in a.guide.titles):
+        # A requested close-up tracks the actual word. Coverage measures its final mesh in each format.
+        if target.partition(":")[2] not in ("", "front", "back"):
+            raise ValueError(f"{beat['shot']}: unknown lettering anchor {target}")
+        lens = dict(mode="hold", yaw=0, pitch=11, fill=0.81, fov=26, arc=14, pitch_arc=11, front_deg=32)
+        lens.update(override.model_dump(exclude_none=True))
+        return lens
     key = subject(a, beat, text)
     if override and override.target:
         key = override.target.partition(":")[0]

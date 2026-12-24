@@ -382,6 +382,7 @@ def parser():
             "blockout",
             "proof",
             "story",
+            "title",
             "stage",
             "score",
             "compare",
@@ -1026,6 +1027,7 @@ def execute(a):
         from .sourcing import ModelCatalog
         from .spec import Emitter, Reference, Scene
         from .staging import Storyboard
+        from .titles import Title
         from .venue import Venue
 
         return dict(
@@ -1048,6 +1050,7 @@ def execute(a):
                 "venue": Venue,
                 "effect": Emitter,
                 "story": Story,
+                "title": Title,
                 "assembly": Assembly,
                 "prefabs": Prefabs,
                 "direction": Direction,

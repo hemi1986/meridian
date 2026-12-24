@@ -42,6 +42,7 @@ from .spec import (
     RefId,
     WeatherSeconds,
 )
+from .titles import Titles, expand_titles
 
 Pixel = Annotated[int, Field(ge=0, strict=True)]
 
@@ -134,6 +135,7 @@ class Venue(Record):
     detail: Detail | None = Field(None, exclude_if=lambda x: x is None)
     dressing: Resolved | None = Field(None, exclude_if=lambda x: x is None)
     objects: list[Object] = Field(default_factory=list, max_length=512)
+    titles: Titles = Field(default_factory=list, exclude_if=lambda x: not x)
     assembly: Assembly | None = None
     libraries: list[Name] = Field(default_factory=list, max_length=32)
     place: list[Place] = Field(default_factory=list, max_length=512)
@@ -153,7 +155,7 @@ class Venue(Record):
             raise ValueError("put switches in the storyboard. Only set initial circuit levels in a venue")
         if (self.place or self.hall or self.dressing) and not self.floor:
             raise ValueError("automatic placements and the hall need a floor")
-        if not (self.place or self.objects or self.assembly or self.hall):
+        if not (self.place or self.objects or self.assembly or self.hall or self.titles):
             raise ValueError("empty set")
         placements = self.place + [p for deck in self.surfaces.values() for p in deck.items]
         if len({p.id for p in placements}) != len(placements):
@@ -199,7 +201,7 @@ class Group:
     surface: str | None = None
 
 
-def expand(venue, root):
+def expand(venue, root, *, length=None):
     objects = list(venue.objects)
     if venue.hall:
         width, depth = venue.floor.size
@@ -262,6 +264,8 @@ def expand(venue, root):
     for obj in objects:
         if obj.id not in used and obj.attach and obj.attach.partition(":")[0] in used:
             raise ValueError(f"{obj.id}: put all mounted parts of a placed object into its prefab")
+    # A title is mounted after packing. Its flight must not enlarge the parent's footprint.
+    objects.extend(expand_titles(venue.titles, root, venue.references, length))
     return objects, groups
 
 
@@ -271,6 +275,8 @@ def bindings(root, venue, objects, shots):
     needed = {r for item in [*objects, *shots] for r in item.refs}
     needed.update(s.source for s in venue.swatches)
     for obj in objects:
+        if obj.asset == "kit.type@1" and obj.params.get("font"):
+            needed.add(obj.params["font"])
         if recipe(obj.asset).family in ("glb", "plate", "actor", "prop"):
             needed.add(recipe(obj.asset).schema.model_validate(obj.params).source)
     if p := venue.environment.planet:

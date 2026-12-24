@@ -19,6 +19,10 @@ Image.MAX_IMAGE_PIXELS = 250_000_000
 
 
 def references(root, scene, models=None):
+    return read_references(root, scene.references, models)
+
+
+def read_references(root, bindings, models=None):
     path = local(root, "references.yaml")
     refs = {}
     if path.exists():
@@ -31,7 +35,7 @@ def references(root, scene, models=None):
                 raise ValueError(f"duplicate reference {name}")
             refs[name] = r
     result = {}
-    for name, spec in scene.references.items():
+    for name, spec in bindings.items():
         if name not in refs:
             raise ValueError(f"{name} not listed in references.yaml")
         r = refs[name]
@@ -61,7 +65,16 @@ def references(root, scene, models=None):
             if spec.sha256 and sha != spec.sha256:
                 raise ValueError(f"changed reference file {r['file']}")
             record.update(file=r["file"], sha256=sha)
-            if spec.role == "plate":
+            if spec.role == "font":
+                from .generators.lettering import load_font
+
+                if spec.window:
+                    raise ValueError("fonts have no time window")
+                face = load_font(source)
+                record.update(kind="font", family=face.getname()[0])
+                if models is not None:
+                    models[name] = face
+            elif spec.role == "plate":
                 from .plate import Plate
 
                 if spec.window:
@@ -198,6 +211,8 @@ class Project:
                 v = None
         if v is None:
             inputs = raw_params.copy()
+            if asset == "kit.type@1" and inputs.get("font"):
+                inputs["typeface"] = self.models[inputs["font"]]
             if asset in ("library.glb@1", "library.actor@1", "library.plate@1", "library.prop@1"):
                 inputs["model"] = self.models[inputs["source"]]
             # Props have already passed the mesh and normal checks. Preserve
@@ -279,6 +294,8 @@ class Project:
         for obj in self.rig.order:
             seed = obj.seed if obj.seed is not None else int(digest(self.scene.seed, obj.id)[:8], 16)
             params = self.rig.params[obj.id].copy()
+            if obj.asset == "kit.type@1" and params.get("font"):
+                params.update(sha=self.refs[params["font"]]["sha256"])
             if recipe(obj.asset).family in ("glb", "actor"):
                 name = params["source"]
                 params.update(sha=self.refs[name]["sha256"], offset=self.models[name].offset)

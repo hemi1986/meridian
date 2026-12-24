@@ -26,6 +26,7 @@ from .generators import (
     grove,
     landscape,
     layby,
+    lettering,
     letterpress,
     merchandise,
     mill,
@@ -995,6 +996,8 @@ def builder_sources(draw):
         files.extend(("decor.py", "generators/glassware.py", "generators/finishes.py"))
     if source == "generators/glassware.py":
         files.append("generators/finishes.py")
+    if source == "generators/lettering.py":
+        files.extend(("generators/finishes.py", "generators/letterpress.py", "generators/archive.py"))
     if source == "generators/architecture.py":
         files.extend(("room_plan.py", "generators/finishes.py"))
     if source in ("generators/grove.py", "generators/layby.py", "generators/forming.py"):
@@ -1317,6 +1320,12 @@ ASSETS = {
         Slab,
         stockroom.slab,
         lambda p: fixed(top=(0, 0, 0), base=(0, -p.size[1], 0))(p),
+    ),
+    "kit.type@1": Recipe(
+        "Proportional solid type, independent face and returns. Front +Z. Use titles for timed groups.",
+        lettering.Type,
+        lettering.build,
+        lambda p: fixed(front=(0, 0, p.depth), back=(0, 0, 0))(p),
     ),
     "kit.letters@1": Recipe(
         "Raised block lettering in XY. Text in printable ASCII, rendered in capitals. Base at Z=0, face at +depth.",

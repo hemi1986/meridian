@@ -22,6 +22,7 @@ from .spec import (
     Shot,
     Travel,
 )
+from .titles import Titles, expand_titles, wire_titles
 
 
 class Move(Record):
@@ -124,11 +125,20 @@ class Story(Scene):
     """Scene with optional directorial moves instead of explicit camera paths."""
 
     objects: list[Object] = Field(default_factory=list, max_length=512)
+    titles: Titles = Field(default_factory=list, exclude_if=lambda x: not x)
     assembly: Assembly | None = None
     shots: list[Beat | Shot] = Field(default_factory=list, max_length=1000)
 
+    def check_circuit_targets(self):
+        # Layout validates the final names of prefabs and split words after expansion.
+        if not (self.assembly or self.titles):
+            super().check_circuit_targets()
+
     def expand(self, root=None):
-        result = self.model_dump(exclude={"assembly"})
+        result = self.model_dump(exclude={"assembly", "titles"})
+        if self.titles:
+            result["objects"].extend(expand_titles(self.titles, root, self.references, self.length))
+            result["environment"] = wire_titles(self.environment, self.titles)
         if self.assembly:
             result["objects"].extend(self.assembly.instantiate(self.seed, root, 512 - len(self.objects)))
         result["shots"] = [s.expand() if isinstance(s, Beat) else s for s in self.shots]

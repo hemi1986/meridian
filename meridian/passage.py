@@ -183,7 +183,9 @@ def _fixed_angles(rig, name):
         item = rig.ids[name]
         motion = item.motion
         if motion is not None and (
-            not isinstance(motion, PathMotion) or any(k.rot != motion.keys[0].rot for k in motion.keys[1:])
+            not isinstance(motion, PathMotion)
+            or any(k.rot != motion.keys[0].rot for k in motion.keys[1:])
+            or any(k.arc and any(k.arc) for k in motion.keys)
         ):
             return False
         name = item.attach.partition(":")[0] if item.attach else None
@@ -219,7 +221,9 @@ class Passage:
             if name in rig.actors or name in rig.plates:
                 raise ValueError(f"{rule.id}: {name} has no rigid mesh")
             if rule.mode == "sweep" and not _fixed_angles(rig, name):
-                raise ValueError(f"{rule.id}: {name} rotates or has a non-path drive. Use mode: samples")
+                raise ValueError(
+                    f"{rule.id}: {name} rotates, follows an arc or has a non-path drive. Use mode: samples"
+                )
             mesh = project.nodes[name]
             if mesh.key not in cache:
                 cache[mesh.key] = Body(mesh)

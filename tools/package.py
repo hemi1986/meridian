@@ -92,6 +92,7 @@ CODE = (
     "fixtures/rooms/Storyboard.md",
     "fixtures/rooms/Regie.yaml",
     "fixtures/glass/studio/scene.yaml",
+    "fixtures/nova/studio/scene.yaml",
     "fixtures/sourcing/Storyboard.md",
     "fixtures/sourcing/Regie.yaml",
     "fixtures/sourcing/Katalog.yaml",

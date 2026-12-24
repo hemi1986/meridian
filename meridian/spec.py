@@ -22,7 +22,7 @@ class Record(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_default=True)
 
 
-RENDER_ROLES = ("texture", "mesh", "plate")
+RENDER_ROLES = ("texture", "mesh", "plate", "font")
 
 
 Axis = Literal["+x", "-x", "+y", "-y", "+z", "-z"]
@@ -81,6 +81,7 @@ class Reference(Record):
         "continuity",
         "mesh",
         "plate",
+        "font",
     ]
     origin: Literal["real", "local-model", "cloud-model", "authored", "supplied"]
     use: str = Field(min_length=8, max_length=1500)
@@ -557,6 +558,9 @@ PathCurve = Literal["pchip", "ease", "linear", "brake", "launch"]
 
 class Key(Pose):
     frame: Frame
+    arc: Point | None = Field(
+        None, exclude_if=lambda x: x is None, description="Local displacement at half spatial progress."
+    )
     curve: PathCurve = Field(
         "pchip", exclude_if=lambda x: x == "pchip", description="Interpolation into this key."
     )
@@ -572,6 +576,8 @@ class PathMotion(Record):
             raise ValueError("keyframes must increase strictly")
         if self.keys[0].curve != "pchip":
             raise ValueError("the first key has no incoming segment")
+        if any(k.arc is not None and k.curve == "pchip" for k in self.keys):
+            raise ValueError("arc needs an incoming linear, brake, launch or ease segment")
         return self
 
 
@@ -945,9 +951,7 @@ class Scene(Record):
                 "library.plate@1",
             ):
                 raise ValueError(f"{mark.id}: impressions require a mesh source and rigid support")
-        missing = self.environment.light_slots.keys() - {o.id for o in self.objects}
-        if missing:
-            raise ValueError(f"unknown circuit objects {sorted(missing)}")
+        self.check_circuit_targets()
         for circuit in self.environment.circuits:
             if circuit.keys and circuit.keys[-1].frame >= self.length:
                 raise ValueError(f"{circuit.id}: switch after the end of the scene")
@@ -957,6 +961,11 @@ class Scene(Record):
                 if ref not in self.references or self.references[ref].role != "texture":
                     raise ValueError(f"planet input {ref} requires a texture reference")
         return self
+
+    def check_circuit_targets(self):
+        missing = self.environment.light_slots.keys() - {o.id for o in self.objects}
+        if missing:
+            raise ValueError(f"unknown circuit objects {sorted(missing)}")
 
     @property
     def length(self):

@@ -88,9 +88,9 @@ def label_anchors(text):
     }
 
 
-def diaeresis(ch):
+def diaeresis(ch, face=None, stroke=2):
     basic = "AOUaou"["ÄÖÜäöü".index(ch)]
-    letters = outlines(basic)
+    letters = outlines(basic, face, stroke) if face is not None else outlines(basic)
     top = max(np.max(path[:, 1]) for g in letters for path in g)
     angle = np.linspace(0, 2 * pi, 13)[:-1]
     dots = tuple(

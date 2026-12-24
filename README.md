@@ -1,5 +1,7 @@
 # Meridian Studio
 
+[Animierte 3D-Schrift](docs/Schrift.md) fliegt als Wort, Zeile, Buchstabe oder ganzer Block auf eine Tafel oder frei durch die Szene. Im [Kino Nova](fixtures/nova/studio/scene.yaml) treffen die Wörter nacheinander auf der Fassade ein. Der zweite Schriftzug dreht sich vor der Kamera und fliegt wieder ab. Die sechs Sekunden sind mit `titles`, der Kamerabahn und Lichtkreisen in einer YAML-Datei beschrieben.
+
 [Glas und Flüssigkeiten](docs/Glas.md) nutzen geformte Innen- und Außenwände, Lichtbrechung und einen einstellbaren Füllstand. Die [Apotheke](fixtures/glass/studio/scene.yaml) zeigt vier Ansichten von farbigem Glas, Flüssigkeiten, Milchglas und einer eingeschlagenen Scheibe.
 
 Die [automatische Raumausstattung](docs/Ausstattung.md) setzt Requisiten auf freie Flächen und ergänzt auf Wunsch Staub, Papier oder Splitter. Nutzung, Menge, Unordnung, Verschmutzung und lose Reste sind getrennt steuerbar. So kann eine Werkstatt voll und sauber oder ein Büro fast leer und staubig sein.

@@ -1,0 +1,186 @@
+# CINEMA NOVA. Metres, +Z towards the street. All timing lives in this file.
+version: 1
+id: nova
+title: Cinema Nova · Eine Stadt erwacht
+fps: 24
+seed: 2711
+environment:
+  sun: [-0.71, 0.53, 0.5]
+  sun_rgb: [0.26, 0.37, 0.59]
+  ambient: [0.018, 0.022, 0.041]
+  fill: [0.069, 0.10, 0.19]
+  sky: '152346'
+  exposure: 0.07
+  bloom: 0.152
+  grain: 0.0026
+  denoise: 0.47
+  reflected_lights: true
+  panels:
+    - {pos: [-2.77, 5.84, 3.48], aim: [-0.82, 4.12, 1.53], size: [3.1, 0.73], radiance: [6.5, 3.9, 2.2]}
+    - {pos: [3.27, 4.08, 3.43], aim: [0, 4, 1.5], size: [1.73, 2.35], radiance: [0.64, 2, 2.92]}
+    - {pos: [0, 2.76, 1.37], aim: [0, 0.1, 0.91], size: [4.83, 0.59], radiance: [7.4, 3.51, 1.25], circuit: hall}
+    - {pos: [0, 3.14, 1.87], aim: [0, 4.2, 1.29], size: [4.28, 0.105], radiance: [0.12, 4.8, 4.2], circuit: sign, specular: 0.2}
+    - {pos: [-3.32, 2.44, 1.46], aim: [-3.64, 2.44, -0.5], size: [0.56, 4.14], radiance: [5.48, 1.34, 0.5], circuit: hall}
+    - {pos: [3.32, 2.44, 1.46], aim: [3.64, 2.44, -0.5], size: [0.56, 4.14], radiance: [5.48, 1.34, 0.5], circuit: hall}
+    - {pos: [-1.69, 3.79, 6.53], aim: [0, 2, 4.69], size: [1.6, 2.65], radiance: [16.5, 12.6, 9.5], circuit: spot}
+  circuits:
+    - id: sign
+      objects: [wake]
+      initial: 0.058
+      keys: [{frame: 37, level: 0.78}, {frame: 39, level: 0.13}, {frame: 41, level: 0.56}, {frame: 78, level: 0.56}, {frame: 91, level: 0.018, curve: linear}, {frame: 120, level: 0.018}, {frame: 128, level: 0.56, curve: linear}]
+    - id: spot
+      initial: 0.11
+      keys: [{frame: 78, level: 0.11}, {frame: 88, level: 1.5, curve: linear}, {frame: 122, level: 1.5}, {frame: 132, level: 0.11, curve: linear}]
+    - id: hall
+      objects: [lintel, entrance-001-arch, entrance-002-arch, entrance-003-arch, entrance-004-arch, line, time-001-sun, time-002-sun, time-001-year, time-002-year, deco-001-neon, deco-002-neon, outer-001-neon, outer-002-neon]
+      keys: [{frame: 80, level: 1}, {frame: 91, level: 0.048, curve: linear}, {frame: 119, level: 0.048}, {frame: 130, level: 1, curve: linear}]
+titles:
+  - id: city
+    attach: display:front
+    text: EINE STADT
+    pos: [0, 0.418, 0.029]
+    height: 0.403
+    depth: 0.107
+    width_scale: 0.79
+    weight: 5
+    tracking: 0.17
+    face: enamel
+    color: 'ffcc6d'
+    side_color: 'e59045'
+    by: word
+    enter: {start: [0, 9], duration: 13, offset: [-4.25, -1.42, 2.14], turn: [72, -28, -34], arc: [0.12, 0.72, 0.23], alternate: true}
+  - id: wake
+    text: ERWACHT
+    attach: display:front
+    pos: [0, -0.273, 0.04]
+    height: 0.686
+    max_width: 4.19
+    depth: 0.138
+    face: light
+    color: '53ecdb'
+    sides: brightwork
+    side_color: 'bed7dc'
+    width_scale: 0.774
+    tracking: 0.116
+    weight: 6
+    by: letter
+    enter: {start: 16, duration: 10, stagger: 2, offset: [0, -2.71, 1.98], turn: [-114, 28, -8], arc: [0, 0.04, 0.34]}
+  - id: action
+    text: FILM
+    pos: [-0.611, 1.466, 4.928]
+    rot: [0, 11, 5]
+    by: block
+    face: lacquer
+    color: 'ffc754'
+    sides: copper
+    side_color: 'e8893c'
+    height: 0.611
+    depth: 0.222
+    width_scale: 0.764
+    weight: 8
+    slant: 10
+    enter: {start: 78, duration: 11, offset: [-3.92, -0.85, 1.56], turn: [92, 23, -35], arc: [0.07, 0.67, 0.32]}
+    exit: {start: 117, duration: 12, offset: [-3.34, 3.32, 1.89], turn: [113, -22, 38], arc: [0, 0.42, 0.6]}
+  - id: go
+    text: AB!
+    pos: [0.95, 1.603, 4.625]
+    rot: [0, 11, 5]
+    by: block
+    face: light
+    color: 'ff5121'
+    sides: brass
+    side_color: 'f9ac56'
+    height: 0.617
+    depth: 0.224
+    width_scale: 0.76
+    weight: 6
+    slant: 10
+    enter: {start: 88, duration: 10, offset: [2.4, 2.77, 1.44], turn: [-89, -34, 39], arc: [0.13, -0.49, 0.24]}
+    exit: {start: 121, duration: 10, offset: [3.98, -0.94, 1.88], turn: [-114, 46, 45], arc: [0, -0.38, 0.43]}
+
+objects:
+  - {id: front, asset: kit.solid@1, pos: [0, 4.2, -0.55], params: {size: [22, 8.5, 0.6], surface: masonry, color: '223545'}}
+  - {id: pavement, asset: kit.solid@1, pos: [0, -0.07, 5], params: {size: [24, 0.14, 12], surface: puddle, color: '374253'}}
+  - {id: entry, asset: kit.solid@1, pos: [0, 0.073, 0.45], params: {size: [5.6, 0.146, 1.66], surface: plinth, color: '344054'}}
+  - {id: step, asset: kit.solid@1, pos: [0, 0.054, 1.405], params: {size: [5.97, 0.108, 0.25], surface: steelwork, color: '605349'}}
+  - {id: velvet, asset: kit.solid@1, pos: [0, 0.151, 0.75], params: {size: [3.81, 0.01, 1.02], surface: textile, color: '972223'}}
+  - {id: ledge, asset: kit.press@1, pos: [0, 2.921, 0.72], params: {size: [6.95, 0.229, 2.02], corner: 0.096, edge: 0.022, surface: brass, color: 'bd8347'}}
+  - {id: housing, asset: kit.press@1, pos: [0, 4.09, 0.63], params: {size: [6.46, 2.26, 1.65], corner: 0.2, edge: 0.031, surface: lacquer, color: '551d29'}}
+  - {id: bezel, asset: kit.press@1, pos: [0, 4.09, 1.465], params: {size: [5.56, 2.04, 0.138], corner: 0.17, edge: 0.022, surface: brass, color: 'dda363'}}
+  - {id: display, asset: kit.press@1, pos: [0, 4.09, 1.545], params: {size: [5.426, 1.886, 0.067], corner: 0.135, edge: 0.014, surface: enamel, color: '102532'}}
+  - {id: crest, asset: kit.press@1, pos: [0, 5.236, 0.646], params: {size: [6.85, 0.156, 1.79], corner: 0.06, edge: 0.017, surface: brass, color: 'bb8347'}}
+  - {id: crown, asset: kit.press@1, pos: [0, 5.614, 0.75], params: {size: [3.44, 0.77, 0.955], corner: 0.23, edge: 0.034, surface: lacquer, color: '113944'}}
+  - {id: nova, asset: kit.type@1, pos: [0, 5.627, 1.248], params: {text: NOVA, height: 0.402, width_scale: 0.87, tracking: 0.706, depth: 0.086, face: light, color: 'ff7741', sides: brass}}
+  - {id: line, asset: kit.neon@1, pos: [0, 2.899, 1.75], params: {points: [[-3.31, 0], [3.31, 0]], color: 'ff4b23', radius: 0.018, mounts: false}}
+  - {id: upper, asset: kit.neon@1, pos: [0, 5.229, 1.55], params: {points: [[-3.29, 0], [3.29, 0]], color: 'ff5028', radius: 0.015, mounts: false}}
+  - {id: band, asset: kit.press@1, pos: [0, 2.507, 0.225], params: {size: [3.81, 0.344, 0.241], corner: 0.069, surface: lacquer, color: '102637'}}
+  - {id: lintel, asset: kit.type@1, pos: [0, 2.51, 0.37], params: {text: LICHTSPIELE, height: 0.17, depth: 0.037, tracking: 0.396, face: light, color: 'b17e4f', sides: brass}}
+
+assembly:
+  version: 1
+  prefabs:
+    globe:
+      - {id: socket, asset: kit.solid@1, params: {shape: cylinder, size: [0.106, 0.106, 0.046], surface: brass, color: '976632'}}
+      - {id: opal, attach: socket, asset: kit.solid@1, pos: [0, 0, 0.024], params: {shape: ellipsoid, size: [0.073, 0.073, 0.094], surface: light, color: 'ffbc69'}}
+    column:
+      - {id: pier, asset: kit.press@1, params: {size: [0.503, 6.66, 0.44], corner: 0.074, edge: 0.02, surface: lacquer, color: '174350'}}
+      - {id: cap, attach: pier, asset: kit.press@1, pos: [0, -2.943, 0.11], params: {size: [0.65, 0.79, 0.418], corner: 0.04, edge: 0.015, surface: brass, color: 'a7773e'}}
+      - {id: bar, attach: pier, asset: kit.press@1, pos: [0, 0.32, 0.217], params: {size: [0.226, 5.79, 0.112], corner: 0.057, edge: 0.023, surface: brass, color: 'e0ae64'}}
+      - {id: neon, attach: pier, asset: kit.neon@1, pos: [0, 0.32, 0.281], params: {points: [[0, -2.64], [0, 2.64]], color: 'ff6e35', radius: 0.019, mounts: false}}
+    door:
+      - {id: door, asset: kit.press@1, params: {size: [0.928, 2.151, 0.167], corner: 0.041, edge: 0.012, surface: lacquer, color: '124154'}}
+      - {id: edge, attach: door, pos: [0, 0.116, 0.086], asset: kit.press@1, params: {size: [0.745, 1.722, 0.067], corner: 0.19, edge: 0.012, surface: brass, color: 'cb9253'}}
+      - {id: glass, attach: door, pos: [0, 0.119, 0.122], asset: kit.press@1, params: {size: [0.692, 1.664, 0.024], corner: 0.172, edge: 0.006, surface: enamel, color: '213940'}}
+      - {id: kick, attach: door, pos: [0, -0.886, 0.09], asset: kit.solid@1, params: {size: [0.856, 0.194, 0.034], surface: brass, color: 'b17d3c'}}
+      - {id: handle, attach: door, pos: [0, -0.15, 0.22], asset: kit.solid@1, rot: [0, 90, 0], params: {shape: cylinder, size: [0.056, 0.056, 0.843], surface: brass, color: 'eeb366'}}
+      - {id: arch, attach: door, asset: kit.neon@1, pos: [0, 0.177, 0.136], params: {points: [[0, -0.496], [0.205, 0.045], [0, 0.592], [-0.205, 0.045], [0, -0.496]], radius: 0.008, bend: 0.036, color: 'ffb562', mounts: false}}
+    rib:
+      - {id: trim, asset: kit.solid@1, params: {size: [0.071, 8.19, 0.226], surface: steelwork, color: '776350'}}
+    whisker:
+      - {id: trim, asset: kit.press@1, params: {size: [1.73, 0.063, 0.11], corner: 0.03, edge: 0.008, surface: brass, color: 'ffc668'}}
+    chevron:
+      - {id: strip, asset: kit.neon@1, params: {points: [[-0.18, 0.12], [0, -0.129], [0.18, 0.12]], radius: 0.014, bend: 0.035, color: 'ff5822', mounts: false}}
+    poster:
+      - {id: holder, asset: kit.press@1, params: {size: [1.62, 2.34, 0.38], corner: 0.11, edge: 0.024, surface: brass, color: 'c48c50'}}
+      - {id: print, attach: holder, pos: [0, 0, 0.199], asset: kit.press@1, params: {size: [1.48, 2.2, 0.032], corner: 0.086, edge: 0.004, surface: lacquer, color: '58112b'}}
+      - {id: sun, attach: holder, pos: [0, 0.195, 0.224], asset: kit.solid@1, params: {shape: cylinder, size: [1.13, 1.13, 0.011], surface: light, color: 'ff723c'}}
+      - {id: moon, attach: holder, pos: [0.13, 0.289, 0.232], asset: kit.solid@1, params: {shape: cylinder, size: [1.021, 1.021, 0.01], surface: enamel, color: '171a2f'}}
+      - {id: year, attach: holder, pos: [0, -0.68, 0.221], asset: kit.type@1, params: {text: '20.30', height: 0.19, depth: 0.026, face: light, color: 'ffcc71', tracking: 0.21}}
+    pillar:
+      - {id: brass, asset: kit.solid@1, pos: [0, 0, -0.472], params: {shape: cylinder, size: [0.048, 0.048, 0.94], surface: brass, color: 'c69143'}}
+      - {id: foot, attach: brass, pos: [0, 0, 0.439], asset: kit.solid@1, params: {shape: cylinder, size: [0.283, 0.283, 0.059], surface: brass, color: 'c59149'}}
+      - {id: top, attach: brass, pos: [0, 0, -0.47], asset: kit.solid@1, params: {shape: ellipsoid, size: [0.122, 0.122, 0.144], surface: brass, color: 'f4bd6f'}}
+    cord:
+      - {id: rope, asset: kit.cable@1, rot: [-90, 0, 0], params: {surface: textile, color: 'b31324', radius: 0.026, points: [[0, 0.866, -0.73], [0, 0.692, -0.419], [0, 0.614, 0], [0, 0.692, 0.419], [0, 0.866, 0.73]]}}
+  placements:
+    - {id: ribs, type: grid, prefab: rib, columns: 77, rows: 1, step: [0.185, 1], pos: [0, 4.07, -0.153]}
+    - {id: deco, type: grid, prefab: column, columns: 2, rows: 1, step: [5.068, 1], pos: [0, 3.325, 0.204]}
+    - {id: outer, type: grid, prefab: column, columns: 2, rows: 1, step: [10.08, 1], pos: [0, 3.325, 0.194]}
+    - {id: entrance, type: grid, prefab: door, columns: 4, rows: 1, step: [0.959, 1], pos: [0, 1.236, 0.134]}
+    - {id: time, type: grid, prefab: poster, columns: 2, rows: 1, step: [7.736, 1], pos: [0, 1.627, 0.251]}
+    - {id: wings, type: grid, prefab: whisker, columns: 2, rows: 3, step: [5.164, 0.126], pos: [0, 5.592, 0.883]}
+    - {id: arrows, type: grid, prefab: chevron, columns: 2, rows: 5, step: [5.971, 0.364], pos: [0, 4.086, 1.464]}
+    - {id: bulbs, type: grid, prefab: globe, columns: 27, rows: 2, step: [0.19, 1.651], pos: [0, 4.09, 1.599]}
+    - {id: edge, type: grid, prefab: globe, columns: 2, rows: 7, step: [5.041, 0.212], pos: [0, 4.09, 1.599]}
+    - {id: lobby, type: grid, prefab: globe, columns: 13, rows: 1, step: [0.434, 1], pos: [0, 2.78, 1.478], rot: [90, 0, 0]}
+    - {id: posts, type: grid, prefab: pillar, columns: 2, rows: 3, step: [3.6, 1.46], pos: [0, 0, 3.49], rot: [90, 0, 0]}
+    - {id: ropes, type: grid, prefab: cord, columns: 2, rows: 2, step: [3.6, 1.46], pos: [0, 0, 3.49], rot: [90, 0, 0]}
+
+shots:
+  - id: premiere
+    frames: 144
+    note: Die Filmbuchstaben landen auf dem Vordach. Die Fahrt zurück zeigt das Kino. Film ab!
+    camera:
+      iris_mm: 77
+      keys:
+        - {t: 0, eye: [-2.26, 3.29, 4.82], aim: [-0.35, 4.29, 1.64], fov: 29.8, roll: -6}
+        - {t: 0.14, eye: [-0.728, 3.74, 4.99], aim: [0.07, 4.12, 1.66], fov: 39.9, roll: -1}
+        - {t: 0.28, eye: [0.574, 4.09, 5.23], aim: [0, 4.09, 1.66], fov: 40.1, roll: 1.2}
+        - {t: 0.37, eye: [1.131, 4.17, 5.55], aim: [0.01, 4.09, 1.61], fov: 39.5, roll: 0}
+        - {t: 0.49, eye: [1.69, 2.39, 8.8], aim: [0, 3.12, 1.22], fov: 43.8, roll: 3}
+        - {t: 0.57, eye: [1.14, 1.56, 9.63], aim: [0, 2.85, 1.67], fov: 43.5, roll: 0}
+        - {t: 0.66, eye: [0.359, 1.751, 9.48], aim: [0.02, 1.67, 4.86], fov: 34.8, roll: -2, ev: -0.5}
+        - {t: 0.756, eye: [-0.41, 1.864, 9.04], aim: [-0.053, 1.51, 4.92], fov: 30.5, roll: -0.6, ev: -0.65}
+        - {t: 0.83, eye: [-1.15, 1.69, 8.89], aim: [-0.079, 1.521, 4.9], fov: 30.8, roll: 0.2, ev: -0.65}
+        - {t: 0.927, eye: [-1.806, 1.40, 10.3], aim: [0, 2.77, 1.5], fov: 42.3, roll: 0}
+        - {t: 1, eye: [-2.18, 1.27, 10.9], aim: [0, 2.73, 1.53], fov: 42.8, roll: 0}

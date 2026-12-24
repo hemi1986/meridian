@@ -95,7 +95,13 @@ def ingest(project, args):
         raise ValueError("use an http(s) URL")
     if not source and args.role == "texture":
         raise ValueError("textures require a local file")
-    if args.role == "plate":
+    if args.role == "font":
+        from .generators.lettering import load_font
+
+        if not source or args.window:
+            raise ValueError("font requires a local TTF or OTF and no time window")
+        meta = dict(kind="font", family=load_font(source).getname()[0])
+    elif args.role == "plate":
         from .plate import Plate
 
         if not source or args.window:
@@ -145,7 +151,7 @@ def ingest(project, args):
         rec = dict(
             id=key,
             kind="other"
-            if args.role == "mesh"
+            if args.role in ("mesh", "font")
             else "footage"
             if meta["kind"] in ("video", "plate") or args.window
             else "look",

@@ -86,21 +86,28 @@ def _contains(ring, point):
     return np.count_nonzero(hit > x) % 2 == 1
 
 
-@lru_cache(maxsize=96)
-def outlines(letter):
-    face = ImageFont.load_default(size=240)
-    left, top, right, bottom = face.getbbox(letter, stroke_width=2)
+@lru_cache(maxsize=256)
+def outlines(letter, face=None, stroke=2):
+    fixed = face is None
+    if fixed:
+        face = ImageFont.load_default(size=240)
+    left, top, right, bottom = face.getbbox(letter, stroke_width=stroke)
+    if max(right - left, bottom - top) > 2048:
+        raise ValueError(f"oversized glyph {letter!r}")
     canvas = Image.new("L", (right - left + 8, bottom - top + 8))
-    ImageDraw.Draw(canvas).text((4 - left, 4 - top), letter, font=face, fill=255, stroke_width=2)
-    _, upper, _, lower = face.getbbox("H", stroke_width=2)
+    ImageDraw.Draw(canvas).text((4 - left, 4 - top), letter, font=face, fill=255, stroke_width=stroke)
+    _, upper, _, lower = face.getbbox("H", stroke_width=stroke)
+    if lower <= upper:
+        raise ValueError("the typeface needs a measurable capital H")
     center = np.array([canvas.width / 2, (upper + lower) / 2 - top + 4]) - 0.5
     lines = [(p - center) * [1, -1] / (lower - upper) for p in _paths(np.asarray(canvas))]
     if not lines:
         raise ValueError(f"no outline for {letter!r}")
     # Monospaced cells, but preserve counter proportions for narrow letters.
-    extent = max(abs(p[:, 0]).max() for p in lines)
-    for p in lines:
-        p[:, 0] *= min(0.935, 0.469 / max(extent, 1.0e-8))
+    if fixed:
+        extent = max(abs(p[:, 0]).max() for p in lines)
+        for p in lines:
+            p[:, 0] *= min(0.935, 0.469 / max(extent, 1.0e-8))
     # A ring may itself contain a counter containing an island.
     groups = []
     order = sorted(lines, key=lambda p: -abs(_area(p)))
@@ -118,7 +125,11 @@ def outlines(letter):
 
 
 def _letter(letter, pitch, height, depth, m, c):
-    for group in outlines(letter):
+    extrude(outlines(letter), pitch, height, depth, m, c)
+
+
+def extrude(groups, pitch, height, depth, m, c, face=None):
+    for group in groups:
         front = []
         for path in group:
             rim = path * [pitch, height]
@@ -158,7 +169,8 @@ def _letter(letter, pitch, height, depth, m, c):
             if not z:
                 xy = xy * [pitch, height]
             faces = mapbox_earcut.triangulate_float64(xy, ends).reshape(-1, 3)
-            emit(coord(*xy.T, z), faces, Z, m, c, xy, flip=z == 0)
+            cap, ink = face if z and face else (m, c)
+            emit(coord(*xy.T, z), faces, Z, cap, ink, xy, flip=z == 0)
 
 
 def relief(text, height, depth, aspect, surface, color):

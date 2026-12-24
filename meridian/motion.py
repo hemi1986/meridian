@@ -230,6 +230,7 @@ class TimedPath:
         self.x = np.array([k.frame for k in keys])
         self.poses = np.array([[*k.pos, *k.rot] for k in keys])
         self.shapes = [k.curve for k in keys]
+        self.arcs = [np.asarray(k.arc) if k.arc is not None else None for k in keys]
         self.default = PchipInterpolator(self.x, self.poses)
 
     def __call__(self, t):
@@ -245,7 +246,10 @@ class TimedPath:
             f *= f
         elif shape == "ease":
             f = ramp(f)
-        return self.poses[i - 1] * (1.0 - f) + self.poses[i] * f
+        result = self.poses[i - 1] * (1.0 - f) + self.poses[i] * f
+        if self.arcs[i] is not None:
+            result[:3] += (4 * f * (1 - f)) * self.arcs[i]
+        return result
 
 
 def joint(drive, t, fps):
@@ -295,6 +299,10 @@ class Rig:
                     raise ValueError(f"unknown mount {o.attach}")
             item = recipe(o.asset)
             config = item.schema.model_validate(o.params)
+            if o.asset == "kit.type@1" and config.font:
+                ref = scene.references.get(config.font)
+                if not ref or ref.role != "font" or not models or config.font not in models:
+                    raise ValueError(f"{o.id}: expected a registered font")
             self.params[o.id] = config.model_dump()
             self.anchors[o.id] = {o.id + ":" + k: pose(p) for k, p in item.anchors(config).items()}
             self.order.append(o)
@@ -359,7 +367,8 @@ class Rig:
                     raise ValueError(f"{o.id}: an axle requires a parent with path motion")
                 mount = self.anchors[parent].get(o.attach, np.eye(4)) @ self.base[o.id]
                 if not np.allclose(mount[:3, :3], np.eye(3)) or any(
-                    any((*k.pos[:2], *k.rot)) for k in self.ids[parent].motion.keys
+                    any((*k.pos[:2], *k.rot)) or (k.arc and any(k.arc[:2]))
+                    for k in self.ids[parent].motion.keys
                 ):
                     raise ValueError(f"{o.id}: align axle with parent axes and move parent along Z only")
                 self.drives[o.id] = o.motion

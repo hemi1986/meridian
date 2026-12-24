@@ -24,6 +24,7 @@ from .layout import Pair, Relative, Zone, depths
 from .prop_library import PropEntry
 from .room_plan import FloorPlan
 from .spec import Anchor, Color, ImagePoint, Name, Point, Portrait, Record, ScreenPath, ScreenSpan, Weather
+from .titles import Titles
 
 Unit = Annotated[float, Field(ge=0, le=1)]
 Setting = Literal["valley", "shore", "glasshouse", "workshop", "archive", "pump-room", "interior"]
@@ -562,6 +563,7 @@ class Guide(Record):
     observations: list[Observation] = Field(default_factory=list, max_length=128)
     exclude: list[Name] = Field(default_factory=list, max_length=100)
     objects: dict[Name, Request] = Field(default_factory=dict, max_length=128)
+    titles: Titles = Field(default_factory=list, exclude_if=lambda x: not x)
     props: dict[Name, PropEntry] = Field(default_factory=dict, max_length=128)
     shots: dict[Name, Framing] = Field(default_factory=dict, max_length=999)
     room: tuple[float, float, float] | None = None

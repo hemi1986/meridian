@@ -2,6 +2,8 @@
 
 ## Vom Auftrag zum Dreh
 
+`schema title` beschreibt einen Eintrag in `titles` für `schema story`, `schema venue` und `schema design`. Bei der Auflösung entstehen [Schriftkörper](Schrift.md) mit `kit.type@1` und gewöhnlichen Bewegungspfaden. `schema scene` beschreibt diesen aufgelösten Stand. Eine externe Schrift verwendet `role: font` und eine gebundene lokale TTF- oder OTF-Datei.
+
 `schema shape-check` beschreibt den [Formvergleich](Formvergleich.md) mit gelieferten Masken. `shape-check SET PLAN --out ORDNER --json` liefert `Shape.html` und `shape.json`. `groups.fit` und `groups.holdout` trennen Aufbau und Kontrolle.
 
 Bei `inspect --pixel` enthält `surfaces.samples[].pin` die [Kontaktmarke](Kontakt.md) eines getroffenen Szenenobjekts. `proof` übernimmt diese Daten als `point` und `support` für `kind: contact`. Messungen verwenden Meter und nullbasierte Bildnummern.

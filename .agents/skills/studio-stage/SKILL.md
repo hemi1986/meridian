@@ -7,6 +7,8 @@ description: "Build new reusable Meridian sets and a portable multi-shot product
 
 <!--STUDIO_ROOT-->
 
+Definiere [animierte Schrift](../../../docs/Schrift.md) unter `titles`. Verwende lokale Setbilder für den Flug. Bei einer automatisch platzierten Requisite nenne `attach` mit dem Anschluss, etwa `table:top`. Plane Raum für die gesamte Bewegung ein. Setze die Lichtwechsel in den Take. Kontrolliere die aufgelösten Gruppen-IDs und den Anschluss nach einem Schnitt.
+
 Lies im [Szenenauftrag](../../../docs/Szenenauftrag.md) die Auflagen, gewünschten Einstellungen und offenen Platzierungen. Prüfe vor dem Dreh `ready`, dann `design Besetzung/breakdown.json --out Entwurf --json`, `staged` und beide Kamerapläne. Eine offene Position verschwindet erst nach einer begründeten Wahl in der Regie. Halte den gesamten Besetzungsordner mit den gebauten Modellen zusammen. Die Quellrezepte werden separat aufgehoben.
 
 Übernimm nach der [Modellbeschaffung](../../../docs/Modellbeschaffung.md) den vollständigen Fundus über `design Fundus/breakdown.json --out Entwurf --json`. Prüfe `alignment` und `center_m` im Bericht. Die Einheit ist nach dem Import Meter. Bei `pivot: foot` liegt die unterste Aufstandsfläche am Ursprung. Vermeide doppelte Maßumrechnung. Nutze für einen gezielten Bildausschnitt ein explizites `bias` oder einen benannten Anschluss.
