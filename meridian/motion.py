@@ -414,6 +414,9 @@ class Rig:
         for o in scene.objects:
             visit(o)
         self.deformers = {**self.actors, **self.cloths, **self.crowds}
+        for name, player in self.actors.items():
+            if player.performer and (reach := player.spec.performance.reach):
+                player.performer.target_at = self.grip_track(name, reach.target)
         self.lenses = {}
         self.spans = {}
         anchors = set(self.ids).union(*(a.keys() for a in self.anchors.values()))
@@ -464,6 +467,18 @@ class Rig:
             from .effects import Particles
 
             self.fx = Particles(self, anchors)
+
+    def grip_track(self, name, target):
+        """A single rigid prop timeline can drive two hands without a dependency cycle."""
+        key, sep, _ = target.partition(":")
+        if key not in self.base or (sep and target not in self.anchors[key]):
+            raise ValueError(f"{name}: unknown grip target {target}")
+        if key in self.deformers or self.ids[name].attach or self.ids[key].attach:
+            raise ValueError(f"{name}: use an unparented actor and independent rigid grip target")
+        local = np.linalg.solve(self.base[name], self.base[key])
+        mount = self.anchors[key].get(target, np.eye(4))
+        drive = self.drives[key]
+        return lambda t: local @ joint(drive, t, self.scene.fps) @ mount
 
     def matrices(self, t):
         m = {}

@@ -62,7 +62,7 @@ def sheet(p):
                     spec.start(cue, i) + offset
                     for i in range(spec.count)
                     if i not in spec.reserved
-                    for cue in spec.advances
+                    for cue in (*spec.advances, *spec.walks)
                     for offset in (0, cue.duration)
                     if spec.start(cue, i) + offset < scene.length
                 }
@@ -116,11 +116,22 @@ def sheet(p):
                 keys = sorted(
                     {
                         n
-                        for cue in act.advances
+                        for cue in (*act.advances, *act.walks)
                         for n in (cue.frame, cue.frame + cue.duration)
                         if n < scene.length
                     }
                 )
+                if grip := act.reach:
+                    events = (grip.start, grip.grip, grip.release, grip.end)
+                    keys = sorted(set(keys).union(n for n in events if n is not None and n < scene.length))
+                    add(
+                        "grip",
+                        obj.id,
+                        grip.grip,
+                        grip.release if grip.release is not None else scene.length - 1,
+                        hand=grip.hand,
+                        anchor=grip.target,
+                    )
                 add(
                     "crowd",
                     obj.id,

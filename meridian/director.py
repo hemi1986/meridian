@@ -267,6 +267,14 @@ def direct(root, layout, direction):
                     cue["duration"] = max(4, retime(cue["frame"] + cue.get("duration", 22)) - start)
                     cue["stagger"] = max(0, retime(cue["frame"] + cue.get("stagger", 5)) - start)
                     cue["frame"] = start
+                for walk in acting.get("walks", []):
+                    start = retime(walk["frame"])
+                    walk["duration"] = max(4, retime(walk["frame"] + walk["duration"]) - start)
+                    walk["frame"] = start
+                if grip := acting.get("reach"):
+                    for event in ("start", "grip", "release", "end"):
+                        if grip.get(event) is not None:
+                            grip[event] = retime(grip[event])
             if obj["asset"] == "set.cloth@1":
                 for gust in obj["params"].get("gusts", []):
                     start = retime(gust["frame"])

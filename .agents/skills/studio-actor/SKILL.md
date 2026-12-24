@@ -17,6 +17,10 @@ Verwende diesen Weg für eine frei wählbare Kamera, mehrere Posen oder eine gez
 
 Wenn `cast` ein `portrait` nennt, öffne das Bild für die visuelle Auswahl. Es kann Licht und Kostüm eines früheren Drehs zeigen. Beurteile die neue Einstellung mit einem eigenen Standbild.
 
+## Anhalten und etwas entgegennehmen
+
+Für einen Weg mit Stopps setze `performance.walks` mit lokalen XZ-Zielen und der Blickrichtung des Körpers am Ende jedes Abschnitts. Plane eine Pause zwischen Ankunft und nächstem Einsatz ein. Stelle die Requisite als eigenes starres Objekt mit einer einzigen Bahn auf. Weise beiden Figuren je einen Griffpunkt über `performance.reach` zu. Die nehmende Hand fasst zu, bevor die gebende loslässt. Prüfe [die Teilung der Requisite](../../../docs/Besetzung.md#eine-requisite-übergeben), `holding`, `gap_m` und im Bild beide Daumen und die Auflagefläche. Bei verdecktem Kontakt wechsle den Blickwinkel.
+
 ## Prüfe die tatsächlichen Daten
 
 Für eine Gruppe ohne individuelle Darbietungen verwende [studio-crowd](../studio-crowd/SKILL.md). Bei externen Figuren prüfe [Export und Materialgrenzen](../../../docs/Figuren.md#humanoit-als-externer-editor). Leere `clips` bedeuten, dass der Export keine abrufbare Filmbewegung enthält. Mit `prepare-glb Rolle.glb --json` siehst du die Materialnummern und Alpha-Modi. Prüfe `BLEND`, Haarflächen und die beim Export fehlenden Lichteffekte. Wähle nur für geeignete Materialien `--mask`, `--scatter`, `--fiber` oder `--fallback`. Speichere Grenzen und Materialentscheidungen mit der Arbeitskopie und prüfe sie im geplanten Licht.

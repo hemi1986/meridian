@@ -336,6 +336,7 @@ class Project:
                     mesh.key,
                     obj.id,
                     self.scene.fps,
+                    self.identity if player.spec.performance and player.spec.performance.reach else None,
                     revision("skin.py", "acting.py", "crowd.py", "generators/wardrobe.py"),
                 )
                 mesh = Mesh(mesh.name, unique, vertices, mesh.f)

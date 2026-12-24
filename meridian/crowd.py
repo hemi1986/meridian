@@ -35,6 +35,15 @@ class Advance(Record):
     stagger: int = Field(5, ge=0, le=1000, strict=True, description="Reaction delay per row, in frames.")
 
 
+class Walk(Record):
+    """A stop on the local XZ floor, in metres relative to the original placement."""
+
+    frame: Frame
+    duration: int = Field(ge=4, le=10000, strict=True)
+    to: tuple[float, float]
+    yaw_deg: float = Field(0, ge=-360, le=360)
+
+
 class Company(Record):
     count: int = Field(1, ge=1, le=48, strict=True)
     formation: Literal["queue", "rows", "circle"] = "queue"
@@ -52,10 +61,17 @@ class Company(Record):
     )
     speed_m_s: float = Field(0, ge=0, le=2.1, description="Continuous walking speed along local +Z.")
     advances: list[Advance] = Field(default_factory=list, max_length=64)
+    walks: list[Walk] = Field(default_factory=list, max_length=64, exclude_if=lambda v: not v)
     energy: float = Field(1, ge=0, le=1.5, description="Idle gestures, breathing and glances.")
 
     @model_validator(mode="after")
     def layout(self):
+        if self.walks:
+            if self.speed_m_s or self.advances or self.count != 1:
+                raise ValueError("walks drive a single person without speed_m_s or advances")
+            for a, b in zip(self.walks, self.walks[1:]):
+                if b.frame < a.frame + a.duration:
+                    raise ValueError("walks must be ordered and cannot overlap")
         if (
             len(set(self.reserved)) != len(self.reserved)
             or len(self.reserved) >= self.count
@@ -81,7 +97,7 @@ class Company(Record):
         return self
 
     def start(self, cue, i):
-        return cue.frame + i // self.columns * cue.stagger
+        return cue.frame if isinstance(cue, Walk) else cue.frame + i // self.columns * cue.stagger
 
     def place(self, i, seed):
         rng = random.Random(f"floor:{seed}:{i}")
@@ -115,10 +131,83 @@ class Stride:
     swing: float
     weight: float
     pace: float
+    center: np.ndarray | None = None
+    yaw: float = 0.0
+    footprints: list | None = None
+
+    def ankle(self, k, rest, size):
+        z, h, _ = self.feet[k]
+        if self.footprints is not None:
+            x, yaw = self.footprints[k]
+            return RY(yaw) @ rest + size * V(x, h, z)
+        return rest + size * V(0, h, z)
+
+
+def walk(stops, body, frame):
+    """Alternate planted footprints. The torso brakes over the last step, then waits."""
+    origin, heading, distance = V(0, 0, 0), 0.0, 0.0
+    scale = body.scale
+    for j, cue in enumerate(stops):
+        if frame <= cue.frame:
+            break
+        dest = V(cue.to[0], 0, cue.to[1])
+        delta = dest - origin
+        length = float(np.linalg.norm(delta))
+        angle = math.remainder(math.radians(cue.yaw_deg) - heading, math.tau)
+        if frame >= cue.frame + cue.duration:
+            origin, heading = dest, heading + angle
+            distance += length
+            continue
+        count = max(2, 1 + math.ceil(length / (0.445 * body.stride * scale)), math.ceil(abs(angle) / 0.62))
+        u = count * (frame - cue.frame) / cue.duration
+        step_id = min(count - 1, int(u))
+        fraction = u - step_id
+        lead = (body.lead + j) % 2
+        moving = (lead + step_id) % 2
+        n = count - 1
+        progress = (u - 0.5) / n
+        if u < 1:
+            progress = 0.5 * u**2 / n
+        elif u > n:
+            progress = 1 - 0.5 * (count - u) ** 2 / n
+        yaw = heading + angle * ease(progress)
+        center = origin + delta * progress
+        pace = min(1.0, (length / n / scale + 0.17 * abs(angle)) / 0.59)
+        envelope = ease(min(1.0, u, count - u))
+        feet, footprints = [], []
+        for k in range(2):
+            plant = step_id / n
+            lift = pitch = 0.0
+            if moving == k:
+                a, b = max(0, step_id - 1) / n, min(n, step_id + 1) / n
+                phase = min(1.0, max(0.0, (fraction - 0.055) / 0.89))
+                plant = a + (b - a) * ease(phase)
+                lift = (0.036 + 0.053 * pace) * math.sin(math.pi * phase) ** 2
+                pitch = 0.25 * math.sin(math.tau * phase) * pace
+            turn = heading + angle * ease(plant) - yaw
+            offset = RY(-yaw) @ (delta * (plant - progress)) / scale
+            offset += RY(turn) @ V(0, 0, (1 - 2 * k) * body.stance)
+            feet.append((offset[2], lift, pitch))
+            footprints.append((offset[0], turn))
+        phase = math.pi * (u + lead)
+        return Stride(
+            distance + progress * length,
+            feet,
+            -math.cos(phase),
+            math.sin(phase),
+            pace * envelope,
+            center,
+            yaw,
+            footprints,
+        )
+    feet = [(body.stance, 0.0, 0.0), (-body.stance, 0.0, 0.0)]
+    return Stride(distance, feet, 0.0, 0.0, 0.0, origin, heading)
 
 
 def step(spec, body, i, frame, fps):
     """Targets are measured in metres in a 1.75 m rest rig, travel in set metres."""
+    if spec.walks:
+        return walk(spec.walks, body, frame)
     scale = body.scale
     if spec.speed_m_s:
         travel = spec.speed_m_s * frame / fps
@@ -177,8 +266,7 @@ def pose(body, spec, gait, t, transform, origin, palette):
     hips = []
     ankles = []
     for k, s in enumerate((-1, 1)):
-        z, lift, _ = gait.feet[k]
-        ankle = V(s * body.track, 0.08 + lift, z)
+        ankle = gait.ankle(k, V(s * body.track, 0.08, 0), 1.0)
         hip = belt @ V(s * 0.096, 0, 0)
         # Lower the pelvis at double support instead of stretching the shins.
         horizontal = (ankle[0] - hip[0] - lateral) ** 2 + (ankle[2] - hip[2]) ** 2
@@ -227,7 +315,8 @@ def pose(body, spec, gait, t, transform, origin, palette):
         thigh = leg_basis(hip - knee, s)
         bone(a, pivot, hip, thigh)
         bone(a + 1, V(0.096 * s, 0.489, 0), knee, leg_basis(knee - ankle, s))
-        shoe = RY(s * body.toe) @ RX(gait.feet[k][2])
+        turn = gait.footprints[k][1] if gait.footprints is not None else 0
+        shoe = RY(s * body.toe + turn) @ RX(gait.feet[k][2])
         bone(a + 2, V(0.096 * s, 0.08, 0), ankle, shoe)
         hem = RY(twist * 0.55) @ RX(
             0.79 * math.atan2(thigh[2, 1], thigh[1, 1]) + 0.053 * math.sin(3 * slow + s) * gait.pace
@@ -317,6 +406,10 @@ class Player:
             for i, body in enumerate(self.people):
                 origin, turn = self.places[i]
                 gait = step(self.spec, body, i, frame, self.fps)
+                if gait.center is not None:
+                    origin = origin + turn @ gait.center
+                    turn = turn @ RY(gait.yaw)
+                    origin -= turn[:, 2] * gait.travel
                 travel, head = pose(body, self.spec, gait, frame / self.fps, turn, origin, self.palette[i])
                 self.current.append((travel, head, gait))
             self.time = frame

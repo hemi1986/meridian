@@ -180,6 +180,7 @@ def materialize(root, p, groups, folder):
                 seed=person.seed,
                 speed_m_s=spec.speed_m_s,
                 advances=cues,
+                walks=spec.walks,
                 energy=spec.energy,
                 gaze_deg=spec.cast[i].gaze_deg if i < len(spec.cast) else 0,
                 gesture="talk" if spec.formation == "circle" else "natural",

@@ -10,6 +10,8 @@ Meridian rendert lokal aus einer 3D-Szene und einem Kameraplan einen Film. Die S
 
 ## Entwicklungsversion 0.8
 
+Mit [Wegmarken und Griffpunkten](docs/Besetzung.md#anhalten-und-nachrücken) können Darsteller abbremsen, warten und sich beim Nachrücken drehen. Zwei Darsteller können dieselbe Requisite an verschiedenen Punkten gleichzeitig halten. Die Vorschau zeigt im Regieplan die Einsätze, `inspect` meldet den Abstand zur Hand.
+
 Über die [lokale Besetzung](docs/Besetzung.md) kannst du einzelne Statisten durch eigene Figuren ersetzen. `cast-add` registriert eine freigegebene GLB, `cast` übernimmt die ausgewählten Rollen in eine Kopie des Sets. Die Figuren gehen mit ihren eigenen Beinlängen und behalten die Einsätze über den Schnitt hinweg. Der [Agentenleitfaden](.agents/skills/studio-actor/SKILL.md) beschreibt den Einsatz.
 
 Für [Statisten und Menschenmengen](docs/Publikum.md) steht `set.crowd@1` bereit. In der [Matinee](fixtures/crowd/studio/scene.yaml) rückt eine Schlange nach, drei Menschen unterhalten sich und zwei Reihen kreuzen das Bild. Probiere `python studio.py plan fixtures/crowd --timing --json`. Agenten steigen über [studio-crowd](.agents/skills/studio-crowd/SKILL.md) ein. Für [extern gelieferte Figuren](docs/Figuren.md) unterstützt der GLB-Import jetzt gemeinsame Texturtransformationen. `prepare-glb` listet Materialien auf und prüft auf Wunsch eine separate Kopie mit ausgewählten Haarausschnitten, Hautstreuung oder Faserreflexen. Diese Funktionen gehören zum Entwicklungszweig.

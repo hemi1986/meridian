@@ -49,6 +49,8 @@ Die Wartenden schauen nach `−X` und stehen hintereinander bei wachsendem X. Pe
 
 Pro Gruppe gilt eine Bewegungsart. Kreise bleiben am Ort. Eine zusätzliche `motion` am Gruppenobjekt würde die Standfüße verschieben und wird abgewiesen. Auf einer bewegten Plattform kann `attach` die Gruppe als Ganzes mitnehmen.
 
+Für den Weg einer einzelnen Person mit Anhalten, Warten und Drehen gibt es [`walks`](Besetzung.md#anhalten-und-nachrücken). Trage die Liste direkt bei `set.crowd@1` unter `params` ein. Die markierte Figur kann später mit `cast` in eine GLB-Rolle überführt werden. Dabei bleibt ihr Weg erhalten.
+
 ## Wiederkehrende Gesichter und Kostüme
 
 `wardrobe: everyday` verwendet vor allem Jacken, Pullover und Mäntel. `classic` wählt Anzüge, Kleider, Mäntel und Hüte. `palette` begrenzt die zufälligen Hauptfarben auf eine Liste sechsstelliger RGB-Hexwerte. Ein expliziter Eintrag in `cast` hat Vorrang.

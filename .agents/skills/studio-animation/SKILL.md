@@ -17,6 +17,10 @@ Für koordinierte Hintergrundfiguren führt [studio-crowd](../studio-crowd/SKILL
 4. Binde `lights`, `title_starts`, `effects` und `cameras` an dieselben Marken. Kontrolliere die aufgelösten Einsätze mit `plan PROJEKT --timing --timeline .work/Regie.html --json`. Bei Setproduktionen stehen die Quellmarken in `stage.json`. Prüfe einen kritischen Kontakt mit `inspect` und, falls nötig, derselben Bildnummer aus einer zweiten Perspektive mit `reframe`.
 5. Verwende zur Übergabe die bearbeitbare Quelle samt referenzierten Modellen. Ergänze bei Bedarf `--film VIDEO.mp4` für die Regieansicht. Halte den relativen Pfad zum Film bei der Weitergabe stabil. Nach einem Umschnitt aktualisiere Zeitplan und Vorschau.
 
+## Eine Übergabe inszenieren
+
+Eine Requisite bleibt über die Schnittgrenzen hinweg dasselbe Objekt. Stelle sie auf eine eigene Bahn und führe die Hände der beiden Darsteller mit [`performance.reach`](../../../docs/Besetzung.md#eine-requisite-übergeben) an die Griffpunkte. Markiere im Drehplan den gemeinsamen Kontakt. Zeige das Loslassen und danach die Requisite in der empfangenden Hand.
+
 ## Fahnen und Vorhänge bewegen
 
 1. Lies [Stoff im Wind](../../../docs/Stoff.md) und `describe set.cloth@1 --json`. Nutze eine Ansicht mit Maßstab für die Halter und bei einer Bewegungsvorlage die Windrichtung, Dauer und Auslenkung. Registriere ein freigegebenes flaches Motiv mit `ref-add --role print --bind`. Ohne Datei reicht `color`.

@@ -10,8 +10,10 @@ from test_skin import create_model
 from meridian import casting
 from meridian.glb import Model
 from meridian.io import HOME
+from meridian.motion import Rig
 from meridian.project import Project
 from meridian.skin import ActorSpec, Player
+from meridian.spec import Object
 from meridian.timing import sheet
 
 
@@ -89,6 +91,81 @@ class CastingTests(unittest.TestCase):
         self.assertGreater(checked, 8)
         p.vertices(7.25, dst)
         np.testing.assert_array_equal(first, dst)
+
+    def test_walk_to_mark_turn_wait_and_resume(self):
+        walks = [
+            dict(frame=2, duration=32, to=[0.35, 1.15], yaw_deg=31),
+            dict(frame=47, duration=24, to=[0.8, 1.55], yaw_deg=60),
+        ]
+        spec = ActorSpec(
+            source="r123456",
+            performance=dict(walks=walks),
+            scale=1.1,
+            sockets=dict(shoe=dict(joint="mixamorig:RightFoot")),
+        )
+        player = Player(Model(self.actor).skin, spec, 24)
+        end = player.sample(71)[1]["shoe"].copy()
+        prev, stationary = None, 0
+        for t in range(72):
+            foot = player.sample(t)[1]["shoe"]
+            state = player.state(t)["performance"]
+            if 34 <= t <= 47:
+                np.testing.assert_allclose(state["local_m"], [0.35, 0, 1.15])
+                self.assertAlmostEqual(state["yaw_deg"], 31)
+            if state["planted"][0]:
+                if prev is not None:
+                    np.testing.assert_allclose(foot, prev, atol=1e-6)
+                    stationary += 1
+                prev = foot
+            else:
+                prev = None
+        self.assertGreater(stationary, 24)
+        np.testing.assert_array_equal(end, player.sample(71)[1]["shoe"])
+        with self.assertRaisesRegex(ValueError, "overlap"):
+            ActorSpec(source="r123456", performance=dict(walks=[walks[0]] * 2))
+
+    def test_two_people_follow_one_card_through_the_cut(self):
+        card = Object(
+            id="card",
+            asset="kit.solid@1",
+            params=dict(size=[0.14, 0.008, 0.09]),
+            motion=dict(
+                type="path",
+                keys=[dict(frame=20, pos=[0.18, 1.21, -0.09]), dict(frame=54, pos=[0.18, 1.24, 0.09])],
+            ),
+        )
+
+        def actor(name, z, angle, **times):
+            return Object(
+                id=name,
+                asset="library.actor@1",
+                pos=[0, 0, z],
+                rot=[0, angle, 0],
+                params=dict(
+                    source="r123456",
+                    performance=dict(reach=dict(target="card", **times)),
+                    sockets=dict(wrist=dict(joint="mixamorig:" + times["hand"].capitalize() + "Hand")),
+                ),
+            )
+
+        giver = actor("give", -0.36, 0, hand="left", start=0, grip=18, release=39, end=54)
+        taker = actor("take", 0.36, 180, hand="right", start=24, grip=36)
+        project = Project(HOME / "fixtures/crowd")
+        s = project.scene = project.scene.model_copy(update=dict(objects=[taker, card, giver]))
+        rig = project.rig = Rig(s, {"r123456": Model(self.actor)})
+        holds = {
+            t["target"]: (t["first"], t["last"]) for t in sheet(project)["tracks"] if t["kind"] == "grip"
+        }
+        self.assertEqual(holds, {"give": (18, 39), "take": (36, 95)})
+        for frame in (37.5, 50, 18, 36, 39, 37.5):
+            pose = rig.matrices(frame)
+            for name in ("give", "take"):
+                if (name == "give" and frame > 39) or (name == "take" and frame < 36):
+                    continue
+                self.assertTrue(rig.actors[name].state(frame)["performance"]["reach"]["holding"])
+                np.testing.assert_allclose(pose[name + ":wrist"][:3, 3], pose["card"][:3, 3], atol=1e-6)
+        with self.assertRaisesRegex(ValueError, "unknown grip target"):
+            Rig(s.model_copy(update=dict(objects=[taker])), {"r123456": Model(self.actor)})
 
     def test_promote_queue_member_and_keep_slots_stable(self):
         source = HOME / "fixtures/crowd"
