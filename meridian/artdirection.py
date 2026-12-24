@@ -20,6 +20,7 @@ from .glb_aging import ImportAging
 from .inscriptions import FOLDERS, read_marks
 from .layout import Pair, Relative, Zone, depths
 from .prop_library import PropEntry
+from .room_plan import FloorPlan
 from .spec import Anchor, Color, ImagePoint, Name, Point, Portrait, Record, ScreenPath, ScreenSpan, Weather
 
 Unit = Annotated[float, Field(ge=0, le=1)]
@@ -551,7 +552,8 @@ class Guide(Record):
     props: dict[Name, PropEntry] = Field(default_factory=dict, max_length=128)
     shots: dict[Name, Framing] = Field(default_factory=dict, max_length=999)
     room: tuple[float, float, float] | None = None
-    architecture: Literal["archive", "works"] | None = Field(None, exclude_if=lambda x: x is None)
+    architecture: Literal["archive", "works", "plan"] | None = Field(None, exclude_if=lambda x: x is None)
+    floorplan: FloorPlan | None = Field(None, exclude_if=lambda x: x is None)
     windows: bool | None = Field(None, strict=True, exclude_if=lambda x: x is None)
     shelf_fill: float | None = Field(None, strict=True, ge=0, le=1, exclude_if=lambda x: x is None)
     shelf_lights: bool | None = Field(None, strict=True, exclude_if=lambda x: x is None)
@@ -563,6 +565,21 @@ class Guide(Record):
     def consistent(self):
         if self.room and not all(lo <= n <= hi for n, lo, hi in zip(self.room, (6, 6, 3.4), (36, 40, 12))):
             raise ValueError("room expects [width 6–36, depth 6–40, height 3.4–12] metres")
+        if self.floorplan or self.architecture == "plan":
+            if self.architecture not in (None, "plan") or any(
+                v is not None for v in (self.shelf_lights, self.shelf_fill)
+            ):
+                raise ValueError("floorplan requires plan architecture without archive options")
+            if self.floorplan and self.windows is not None:
+                raise ValueError("define windows in floorplan.openings")
+            if (
+                self.floorplan
+                and self.room
+                and self.room != (*self.floorplan.rooms["main"].size, self.floorplan.height)
+            ):
+                raise ValueError("room dimensions conflict with floorplan")
+            if self.setting in ("valley", "shore", "glasshouse"):
+                raise ValueError("floorplan requires an interior")
         if self.room and self.setting in ("valley", "shore"):
             raise ValueError("room dimensions apply to interiors")
         if reserved := (STOCK.keys() | {"floor", "room", "hall"}) & self.props.keys():
@@ -626,6 +643,13 @@ def library(guide_path=None):
     info = dict(
         settings=SETTINGS,
         variants={
+            "interior": {
+                "hall": {
+                    "asset": "room.plan@1",
+                    "field": "floorplan",
+                    "targets": ["center", "main", "<room>", "<opening>", "<service>"],
+                }
+            },
             "archive": {
                 "hall": {
                     "asset": "room.archive@1",
@@ -845,7 +869,7 @@ def timed_location(token):
     return token, None
 
 
-def location(text, explicit, hits, *, fallback=None):
+def location(text, explicit, hits, *, fallback=None, interior_plan=False):
     if explicit:
         return explicit
     scores = {k: 0 for k in SETTINGS}
@@ -865,6 +889,8 @@ def location(text, explicit, hits, *, fallback=None):
         "house" in hits and seen(text, "japanisch* japanese tatami* schiebetuer* shoji*")
     ):
         return "valley"
+    if interior_plan and "houseglass" not in hits:
+        return "interior"
     if "pump" in hits:
         return "pump-room"
     if hits.keys() & {"case", "tools", "switchgear", "oil", "tyres"}:
@@ -1205,7 +1231,15 @@ def compounds(text, lookup):
     )
 
 
-def describe(doc, text, guide, *, default_light="day", fallback_setting=None):
+def pin_plan(guide, analysis):
+    proposed = analysis.get("architecture", {}).get("plan")
+    if not proposed or guide.floorplan:
+        return guide
+    fields = guide.model_dump(exclude_unset=True, exclude={"windows"})
+    return Guide.model_validate({**fields, "floorplan": proposed})
+
+
+def describe(doc, text, guide, *, default_light="day", fallback_setting=None, reading=None):
     # Exclude table header and time column. The parsed, verified beats carry the shot text.
     prose = "\n".join(line for line in story_lines(text) if not line.lstrip().startswith("|"))
     review = []
@@ -1224,10 +1258,49 @@ def describe(doc, text, guide, *, default_light="day", fallback_setting=None):
             subjects.setdefault(subject, []).append(obs.source)
     cues = {**found, **subjects, **guide.objects, **camera_props}
     default = {"works": "interior", "archive": "archive"}.get(guide.architecture)
-    setting = location(story, guide.setting, cues, fallback=default or fallback_setting)
+    plan = guide.floorplan
+    requested = plan is not None or guide.architecture == "plan"
+    proposed = False
+    if not plan and (
+        requested
+        or (
+            guide.setting in (None, "interior")
+            and guide.architecture is None
+            and guide.windows is None
+            and all(v is None for v in (guide.courtyard, guide.shelf_fill, guide.shelf_lights))
+        )
+    ):
+        from .scene_reading import suggests_plan, understand
+
+        if reading is None:
+            # The director also accepts in-memory shots without Markdown lines.
+            rows = [(0, None, prose)]
+            rows.extend(
+                (getattr(shot, "line", i), f"shot-{i:03}", line)
+                for i, (shot, line) in enumerate(zip(doc.shots, directions, strict=True), 1)
+            )
+            reading = understand(rows, dict(guide.props), guide)
+        proposed = requested or suggests_plan(reading)
+    setting = location(
+        story,
+        guide.setting or ("interior" if requested else None),
+        cues,
+        fallback=default or fallback_setting,
+        interior_plan=proposed,
+    )
     if setting == "interior" and ("house" in found or "house" in negative):
         found, negative, hints = mentions(story, lookup, interior=True)
-    building = architecture(setting, story, guide)
+    conditions = condition(story, guide, default_light=default_light)
+    if proposed and (setting == "interior" or requested):
+        from .scene_reading import draft
+
+        plan = draft(guide, reading, conditions, review, story)
+    if plan and re.search(
+        r"\b(?:stromausfall|stromversorgung ist abgeschaltet|strom (?:ist )?abgestellt|power (?:is )?(?:off|cut off)|blackout)\b",
+        plain(story),
+    ):
+        conditions["power_off"] = True
+    building = plan.report() if plan else architecture(setting, story, guide)
     if setting == "shore":
         shore_words(found, hints)
         shore_words(negative, {})
@@ -1274,10 +1347,19 @@ def describe(doc, text, guide, *, default_light="day", fallback_setting=None):
                     yarn.append(key)
                 if not signals:
                     signals["pier"] = "hitch"
-        target = None
+        target = view_side = None
         aim = guide.shots.get(key)
-        if not signals and not (aim and aim.target):
-            target = building_view(shot_text, building, key)
+        if plan and guide.auto_composition and not (aim and (aim.screen or aim.target)):
+            from .scene_reading import doorway_view
+
+            target, view_side = doorway_view(shot_text, plan, building["connections"])
+        if not target and not signals and not (aim and aim.target):
+            if plan:
+                from .scene_reading import architectural_target
+
+                target = architectural_target(shot_text, plan)
+            else:
+                target = building_view(shot_text, building, key)
         if not signals and not target and key not in guide.shots:
             review.append(dict(shot=key, issue="no_subject_word", text=b.text))
         if seen(shot_text, "figur* mensch* person* woman man frau mann kind character*"):
@@ -1289,7 +1371,9 @@ def describe(doc, text, guide, *, default_light="day", fallback_setting=None):
         if seen(shot_text, "tropfen* droplet* trifft* loest bewegt* zerbricht* faehrt* opens* oeffnet*"):
             review.append(dict(shot=key, issue="confirm_action", text=b.text))
         row = dict(shot=key, words=signals, absent=list(omitted))
-        if guide.auto_composition and not (aim and (aim.screen or aim.target)):
+        if view_side:
+            row["opening_view"] = view_side
+        elif guide.auto_composition and not (aim and (aim.screen or aim.target)):
             from .composition import subject
 
             if named := subject(shot_text, lookup, signals):
@@ -1322,7 +1406,7 @@ def describe(doc, text, guide, *, default_light="day", fallback_setting=None):
             if room and (interior or japanese_room(prose))
             else {}
         ),
-        condition=condition(story, guide, default_light=default_light),
+        condition=conditions,
         words=found,
         negatives=negative,
         excluded=sorted(suppress),

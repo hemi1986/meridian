@@ -17,6 +17,7 @@ Das ist am Pilotprojekt prüfbar. Die erste Inszenierung steuert die Kamera übe
 | Ein- und Ausgabe | `meridian/cli.py`, `io.py`, `spec.py` | Versionierte Verträge, eindeutige Schlüssel, lokale Pfade, eine JSON-Antwort pro Befehl |
 | [Formteile](Formteile.md) | `detail.py`, `generators/forming.py`, `generators/finishes.py`, `shaders/coatings.glsl` | Geometrie, Materialbelegung, Kanten und Maßvergleich |
 | [Szenenauftrag](LastStop.md) | `briefing.py` | Zeitplan in ganzen Bildern, lokale Bildstudien mit Herkunft und Kontrolle ihrer Verwendung |
+| [Raumplanung](Grundriss.md) | `scene_reading.py`, `room_plan.py`, `generators/architecture.py` | Textbelege, Wandanschlüsse, Öffnungen, Ausbau und Kameraziele |
 | [Requisiten](Requisiten.md) | `forge.py`, `dressing.py`, `workspace.py` | Geprüfte starre Modelle, Auflagen und belegte Räume, Übertragung ohne das Bauprogramm |
 | [Sichtprüfung](Abnahme.md) | `checklist.py`, `mirror.py`, `proof.py` | Prüfentwurf, Sollwerte, Spiegelflächen, Bildfolgen an Schaltzeiten, auffällige Frames und betroffene Quelldateien |
 | [Regenschutz](Abnahme.md#regenschutz-geometrisch-kontrollieren) | `shelter.py` | Wind, Dach, Scheiben und bewegte Abschattung im Grundriss |

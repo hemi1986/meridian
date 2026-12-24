@@ -1,0 +1,15 @@
+version: 1
+setting: interior
+architecture: plan
+courtyard: true
+seed: 872
+density: bare
+wear: 0.72
+light: day
+objects:
+  table: {at: [-0.38, 0.26], yaw: -12}
+  stool: {at: [-0.72, -0.85], yaw: 16}
+  drawers: {at: [2.78, -2.13], yaw: -22}
+shots:
+  shot-001: {target: "hall:entry", mode: approach, radius: 0.54, fill: 0.84, yaw: 180, pitch: 9, fov: 59, travel: 0.14, arc: 0, pitch_arc: 0}
+  shot-002: {target: "hall:center", mode: hold, radius: 1.05, fill: 0.82, yaw: 144, pitch: 6, fov: 58, arc: 0, pitch_arc: 0}

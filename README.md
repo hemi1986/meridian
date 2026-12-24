@@ -1,5 +1,7 @@
 # Meridian Studio
 
+Der [Architekturbaukasten](docs/Grundriss.md) erzeugt verbundene Räume, ausgesparte Türen und Fenster sowie Installationen. Beim [Beispiel Pförtnerloge](fixtures/rooms/Storyboard.md) reichen Storyboard und [Regie](fixtures/rooms/Regie.yaml) für den Blick vom Flur in die Loge und zurück. `Auftrag.html` zeigt den vorgeschlagenen Grundriss und die Zuordnung von Bauteilen zu Requisiten.
+
 **0.7 in Entwicklung** · Der [Szenenauftrag und Geometriebaukasten](docs/Szenenauftrag.md) führt vom Storyboard über eine Objektliste bis zum aufgestellten Set. In der [Werkstatt](fixtures/workshop/Storyboard.md) entstehen ein verstellbarer Ventilator und eine gelochte Werkzeugtafel aus zwei YAML-Rezepten. Die fertigen Modelle lassen sich in andere Projekte übernehmen.
 
 Mit `python studio.py kit-library --json` findest du [sieben mechanische Bauteile und drei veränderbare Modelle](docs/Bauteile.md). Im [Beispiel](fixtures/hardware/Storyboard.md) baut Meridian eine Liege, einen Rollwagen und eine abgehängte Leuchte aus einem lokalen Katalog. Rollen, Streben und Kameraziele folgen den Maßen. Die Breite des Wagens schließt den Griff ein.

@@ -249,7 +249,7 @@ def choose(analysis, guide):
             raise ValueError("houseglass requires the glasshouse setting")
         items.pop("houseglass")
         analysis["review"].append(dict(subject="houseglass", issue="outside_setting"))
-    if not items or guide.density != "bare":
+    if (not items and not guide.floorplan) or guide.density != "bare":
         suggest(primary, "setting")
     if setting == "shore":
         if "lake" in disabled:
@@ -422,6 +422,9 @@ class Arrangement:
             if self.setting == "pump-room"
             else (8.8, 9.4, 3.78)
         )
+        if guide.floorplan:
+            self.width, self.depth = guide.floorplan.rooms["main"].size
+            self.height = guide.floorplan.height
         self.rooms = {}
 
         self.primary = furnishings(analysis)[0]
@@ -941,10 +944,95 @@ class Arrangement:
                     )
                 )
 
+    def outside_plan(self, plan):
+        # A single street, beyond the outermost wall even with a projecting side room.
+        from .room_plan import SIDES
+
+        layout = plan.resolve()
+        side = next(
+            (
+                o.side
+                for k, o in sorted(plan.openings.items())
+                if o.kind == "window" and len(layout.links[k]) == 1
+            ),
+            None,
+        )
+        if not side:
+            raise ValueError("courtyard needs an exterior window")
+        axis, yaw, _ = SIDES[side]
+        sign = 1 if side in ("front", "right") else -1
+        edge = max(sign * r.side(side)[0][1] for r in plan.rooms.values()) + 0.45
+        start = min(r.side(side)[1] for r in plan.rooms.values())
+        end = max(r.side(side)[2] for r in plan.rooms.values())
+        center = (start + end) / 2
+        pos = (sign * edge, -3.49, center) if axis else (center, -3.49, sign * edge)
+        self.fixed.append(
+            dict(
+                id="court-view",
+                asset="city.courtyard@1",
+                pos=pos,
+                rot=(0, yaw, 0),
+                params=dict(
+                    length=min(60, max(6, end - start)),
+                    distance=21.31,
+                    floors=3,
+                    night=self.condition["light"] in ("night", "dusk", "dawn"),
+                    leaf=self.palette["leaf"]["color"],
+                    trees=True,
+                ),
+            )
+        )
+
+    def illuminate_plan(self, env):
+        plan = self.guide.floorplan
+        layout = plan.resolve()
+        sun = False
+        for key, o in sorted(plan.openings.items()):
+            if o.kind != "window":
+                continue
+            pose = layout.anchors[key]
+            angle = math.radians(pose.rot[1])
+            dx, dz = math.sin(angle), math.cos(angle)
+            x, _, z = pose.pos
+            y = o.sill + o.height / 2
+            if not o.broken:
+                env.setdefault("panes", []).append(
+                    dict(
+                        pos=(x - 0.058 * dx, y, z - 0.058 * dz),
+                        rot=pose.rot,
+                        size=(o.width - 0.09, o.height - 0.08),
+                        thickness_mm=4.2,
+                        absorption_m=(1.72, 0.35, 1.0),
+                        roughness=0.024 + 0.04 * plan.damage,
+                        residue=0.08 + 0.39 * plan.damage,
+                        beads=0.65 if self.condition["rain"] else 0,
+                    )
+                )
+            if len(layout.links[key]) > 1:
+                continue
+            if not sun and self.condition["light"] == "day":
+                env["sun"] = (-0.88 * dx - 0.31 * dz, 0.41, -0.88 * dz + 0.31 * dx)
+                sun = True
+            env["panels"].append(
+                dict(
+                    pos=(x - dx * 0.34, y, z - dz * 0.34),
+                    aim=(x, y, z),
+                    size=(o.width, o.height),
+                    radiance=[v * 3.35 for v in env["fill"]],
+                    specular=0.38,
+                )
+            )
+
     def interior(self):
         floor = dict(size=(self.width, self.depth), height=self.height, gap=0.105)
         room = dict(floor=floor)
-        if self.setting == "glasshouse":
+        if plan := self.guide.floorplan:
+            self.fixed.append(dict(id="hall", asset="room.plan@1", params=plan.model_dump()))
+            if self.guide.courtyard:
+                self.outside_plan(plan)
+            floor.update(gap=0.163, keep_clear=plan.resolve().clearance)
+            room["camera_inside"] = len(plan.rooms) == 1
+        elif self.setting == "glasshouse":
             glass = self.put(
                 "houseglass", defaults=dict(width=self.width, depth=self.depth, height=self.height)
             )
@@ -1021,7 +1109,7 @@ class Arrangement:
             if kind == "drawers" and self.setting == "archive":
                 defaults.update(rows=6, surface="hardwood", color=self.palette["wood"]["color"])
             if kind == "lamp":
-                defaults.update(lit=self.setting != "valley")
+                defaults.update(lit=self.setting != "valley" and not self.condition.get("power_off"))
             self.params(key, defaults)
         for key, spec in self.specs.items():
             if self.items[key]["asset"] in ("set.table@1", "set.drawers@1"):
@@ -1287,6 +1375,8 @@ class Arrangement:
                         specular=0.3,
                     )
                 )
+        elif self.guide.floorplan:
+            self.illuminate_plan(env)
         elif self.analysis.get("architecture", {}).get("asset") == "room.archive@1":
             if light == "day":
                 env["sun"] = (-0.718, 0.376, 0.554)

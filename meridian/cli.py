@@ -372,6 +372,7 @@ def parser():
             "brief",
             "design",
             "kit",
+            "floorplan",
             "model-catalog",
             "credit",
             "camera-fit",
@@ -1019,6 +1020,7 @@ def execute(a):
         from .plate import Header
         from .production import Production
         from .proof import Proof
+        from .room_plan import FloorPlan
         from .score import Score
         from .shapecheck import ShapeCheck
         from .sourcing import ModelCatalog
@@ -1031,6 +1033,7 @@ def execute(a):
                 "scene": Scene,
                 "brief": Briefing,
                 "design": Guide,
+                "floorplan": FloorPlan,
                 "self-check": CheckPlan,
                 "model-catalog": ModelCatalog,
                 "credit": Credit,

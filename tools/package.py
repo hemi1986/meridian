@@ -89,6 +89,8 @@ CODE = (
     "fixtures/hardware/Storyboard.md",
     "fixtures/hardware/Regie.yaml",
     "fixtures/hardware/Katalog.yaml",
+    "fixtures/rooms/Storyboard.md",
+    "fixtures/rooms/Regie.yaml",
     "fixtures/sourcing/Storyboard.md",
     "fixtures/sourcing/Regie.yaml",
     "fixtures/sourcing/Katalog.yaml",

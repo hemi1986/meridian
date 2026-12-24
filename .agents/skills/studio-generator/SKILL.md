@@ -9,6 +9,8 @@ description: "Build missing rigid Meridian props as parameterized .kit.yaml reci
 
 ## Eine fehlende Requisite aus einem Szenenauftrag bauen
 
+Prüfe zuerst `objects.ID.parts` und den Textbeleg. Integriere zugeordnete Rollen oder Griffe ins Hauptmodell. Ein ausdrücklich angefordertes loses Teil benötigt eine eigene ID. Für Wände, Türen, Fenster, Beläge, Rohre, Heizkörper und Kabel nutze zuerst den [Architekturbaukasten](../../../docs/Grundriss.md). Das Beispiel `fixtures/rooms` benötigt keinen Projektcode.
+
 Prüfe `kit-library --json` vor eigenem Python. `recipes` zeigt verstellbare Vorlagen, `components` die Bauteile mit Materialrollen und lokalen Anschlüssen. Bei passender Bauart nutze den Katalog `fixtures/hardware/Katalog.yaml` oder kopiere ein [Rezept](../../../docs/Bauteile.md) ins Projekt.
 
 ```powershell

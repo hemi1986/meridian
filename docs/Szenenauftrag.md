@@ -23,6 +23,9 @@ Wenn die Regie schon fertig vorliegt, genügt nach der ersten Analyse auch `pyth
 
 ## Was der Agent kontrolliert
 
+- `reading` trennt Architektur, Bauteile, Zustände und räumliche Aussagen. Im Satz „Ein Gerätewagen mit rostigen Rädern“ wandern die Räder unter `objects.geraetewagen.parts` und mit dem Wagen in die Modellanfrage. Ein ausdrücklich gelistetes Ersatzrad bleibt eine eigene Requisite. Titel von Quellenabschnitten wie „Bildnachweise“ beenden die Auswertung dieser Textpassage. Der ursprüngliche Text bleibt im Projekt.
+- Prüfe im [Grundriss](Grundriss.md) die Öffnungen und die Anschlüsse zu den Nachbarräumen. `reading.relations` enthält Hinweise wie „darüber“ mit dem vermuteten Bezugsobjekt. Eine aufgehängte Leuchte braucht weiterhin eine geprüfte Montagehöhe. Nur konkrete Aufstellregeln unter `relations` und die Regie steuern die Platzierung. Im Zweifel die ID ausdrücklich unter `props` anlegen.
+
 Markdown-Abschnitte wie `## Bildnachweise`, `## Quellen` oder `## Image credits` einschließlich Unterüberschriften werden bei der Objekterkennung übersprungen. Die Zeilennummern bleiben erhalten. Beginne die nächste Regieanweisung unter einer gleich- oder höherstehenden Überschrift. Übergib die Referenzen und ihre Rechte weiterhin getrennt.
 
 - `breakdown.json` enthält `room_m` in der Reihenfolge Breite, Tiefe, Höhe, `room_source`, `condition`, `seed`, `objects`, `relations`, `shots`, `excluded` und `review`. Bildintervalle sind am Ende offen. Der Guide hat Vorrang. Ein Raummaß wie „Raum 8 × 7 × 3,8 m“ gilt für Innenräume innerhalb der Grenzen von `schema design`. Widersprüchliche oder unzulässige Maße erscheinen zur Prüfung.

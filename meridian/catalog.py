@@ -8,6 +8,7 @@ from pydantic import Field, model_validator
 
 from . import forge, glb, plate
 from .generators import (
+    architecture,
     archive,
     atelier,
     civic,
@@ -44,6 +45,7 @@ from .generators import (
 )
 from .generators import hardware as hw
 from .glb_aging import ImportAging
+from .room_plan import FloorPlan
 from .skin import ActorSpec
 from .spec import Color, Industrial, ModelAxes, Pane, Point, Pose, Record, RefId
 
@@ -986,6 +988,8 @@ def builder_sources(draw):
     """Track dependencies of both geometry and finished frames, including shared fittings."""
     source = draw.__module__.partition(".")[2].replace(".", "/") + ".py"
     files = [source]
+    if source == "generators/architecture.py":
+        files.extend(("room_plan.py", "generators/finishes.py"))
     if source in ("generators/grove.py", "generators/layby.py", "generators/forming.py"):
         files.append("generators/finishes.py")
     if source in (
@@ -1095,6 +1099,12 @@ class Recipe:
 
 
 ASSETS = {
+    "room.plan@1": Recipe(
+        "Connected rooms with shared openings, clipped wall finishes, radiators, pipes and wiring.",
+        FloorPlan,
+        architecture.build,
+        lambda p: p.resolve().anchors,
+    ),
     "garden.house@1": Recipe(
         "Arched conservatory with open doorway, missing glazing, rain residue, vines and iron rafters.",
         garden.Conservatory,

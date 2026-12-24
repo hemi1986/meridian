@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
-from .artdirection import Guide, Request, close_view, describe
+from .artdirection import Guide, Request, close_view, describe, pin_plan
 from .briefing import source_file
 from .design import motion, subject
 from .discovery import ROOM, discover, evidence, lines
@@ -13,6 +13,7 @@ from .inventory_view import write_inventory
 from .io import checksum, local, read, write_json, write_yaml
 from .palette import import_studies, palette
 from .prop_library import inspect_prop
+from .scene_reading import understand
 from .scenery import Arrangement, choose, mentioned_modifiers
 
 
@@ -24,8 +25,8 @@ def room_size(rows, guide, review):
     }
     if not dimensions:
         return None
-    if guide.room:
-        if dimensions != {guide.room}:
+    if guide.room or guide.floorplan:
+        if dimensions != {guide.room or (*guide.floorplan.rooms["main"].size, guide.floorplan.height)}:
             review.append(dict(issue="room_overridden", requested=sorted(dimensions)))
         return None
     if len(dimensions) == 1:
@@ -40,6 +41,7 @@ def analyze(doc, text, guide):
     rows = list(lines(doc, text))
     review = []
     entries = {**guide.props, **discover(rows, guide, review)}
+    meaning = understand(rows, entries, guide)
     sources, hosts, roles = evidence(rows, entries)
     updates = {}
     if size := room_size(rows, guide, review):
@@ -53,7 +55,14 @@ def analyze(doc, text, guide):
     if entries:
         updates["props"] = entries
     guide = Guide.model_validate({**guide.model_dump(exclude_unset=True), **updates})
-    analysis = describe(doc, text, guide, fallback_setting="interior")
+    analysis = describe(doc, text, guide, fallback_setting="interior", reading=meaning)
+    guide = pin_plan(guide, analysis)
+    if guide.floorplan:
+        size = (*guide.floorplan.rooms["main"].size, guide.floorplan.height)
+        if any(r["issue"] == "check_room_size" and r["requested"] == [size] for r in review):
+            analysis["room_measured"] = True
+            review = [r for r in review if r["issue"] != "check_room_size"]
+    analysis["reading"] = meaning
     if not guide.setting and analysis["setting"] == "interior":
         guide = guide.model_copy(update=dict(setting="interior"))
         review.append(dict(issue="confirm_interior"))
@@ -110,7 +119,7 @@ def views(doc, a, objects):
 
 
 def inventory(root, folder, doc, roles, guide):
-    room_override = bool(guide.room)
+    room_override = bool(guide.room or guide.floorplan)
     guide, analysis, sources, hosts, priorities = analyze(doc, source_file(root / "Storyboard.md"), guide)
     colors, observations, subjects = palette(root, doc, roles, guide)
     a = Arrangement(doc, analysis, guide, colors, subjects, observations)
@@ -147,6 +156,11 @@ def inventory(root, folder, doc, roles, guide):
             ),
             shots=list(dict.fromkeys(r["shot"] for r in refs if r["shot"])),
             evidence=refs,
+            **(
+                {"parts": parts}
+                if (parts := [p for p in analysis["reading"]["parts"] if p["parent"] == key])
+                else {}
+            ),
             support="fixed" if opt.pos else "unresolved" if key in positions else opt.on or support,
             requested_count=opt.count or modifiers.pop("count", None),
             modifiers=modifiers,
@@ -178,13 +192,15 @@ def inventory(root, folder, doc, roles, guide):
         else "guide"
         if room_override
         else "storyboard"
-        if guide.room
+        if guide.room or analysis.get("room_measured")
         else "default",
         condition=a.condition,
         references=[dict(id=p.id, original=p.original) for p in doc.studies],
         objects=objects,
         shots=shots,
         relations=analysis.get("placement_cues", {}),
+        **({"architecture": analysis["architecture"]} if guide.floorplan else {}),
+        reading=analysis["reading"],
         excluded=analysis["excluded"],
         review=analysis["review"],
         missing=missing,

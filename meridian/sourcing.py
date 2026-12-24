@@ -111,6 +111,7 @@ def request_for(report, key, slot):
         shots=row["shots"],
         anchor=slot.anchor,
         hints=row["modifiers"],
+        **({"parts": row["parts"]} if row.get("parts") else {}),
         measured_m=row.get("measured_m", {}),
         **need.model_dump(exclude={"detail", "function", "prefer"}, exclude_none=True),
     )

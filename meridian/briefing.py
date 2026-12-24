@@ -26,8 +26,9 @@ STAMP = r"(?:[0-9]{1,3}:)?[0-9]{1,6}(?:[.,][0-9]{1,6})?"
 RANGE = re.compile(rf"({STAMP})\s*(?:s\s*)?[-–—]\s*({STAMP})\s*s?")
 
 _CREDITS = re.compile(
-    r"(?:bildnachweise?|bildquellen|fotonachweise?|quellen(?: und lizenzen)?|"
-    r"(?:photo|image|picture) (?:credits?|sources)|credits|sources(?: and licenses)?)\s*:?",
+    r"(?:bildnachweise?|bildquellen?|fotonachweise?|quellen(?: und lizenzen)?|literatur|"
+    r"(?:photo|image|picture) (?:credits?|sources|attribution)|credits|sources(?: and licenses)?)"
+    r"(?:\s*(?:[·(–—-]|und |& ).*)?\s*:?",
     re.I,
 )
 
@@ -39,7 +40,15 @@ def story_lines(text):
         heading = re.match(r"^ {0,3}(#{1,6})\s+(.+)$", line)
         if heading and (hidden is None or len(heading[1]) <= hidden):
             hidden = len(heading[1]) if _CREDITS.fullmatch(heading[2].rstrip(" #\t")) else None
-        yield "" if hidden else line
+        if not heading and not hidden and _CREDITS.fullmatch(line.strip(" *\t")):
+            hidden = 7
+        if hidden == 7 and re.match(r"^\s*\|\s*(?:sekunden|seconds|zeit|time)\b", line, re.I):
+            hidden = None
+        # A standalone Markdown attribution or image should never populate a set.
+        citation = re.match(
+            r"^\s*(?:[-*]\s*)?!?\[[^]]*\]\((?:https?://|[^)]*\.(?:png|jpe?g|webp)\))", line, re.I
+        )
+        yield "" if hidden or citation else line
 
 
 class Beat(Record):
@@ -148,7 +157,7 @@ def parse(text, fps):
             return []
         return [s.strip().replace(r"\|", "|") for s in re.split(r"(?<!\\)\|", line[1:-1])]
 
-    lines = text.splitlines()
+    lines = list(story_lines(text))
     title = next((x.strip()[2:].strip() for x in lines if x.strip().startswith("# ")), "")
     rows = []
     stop = Fraction(0)

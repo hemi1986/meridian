@@ -163,8 +163,10 @@ class SourceSet:
                     # Architectural details are not individual art-direction targets.
                     # They remain in the venue and take part in the stage signature.
                     if support == "world" and (
-                        obj.asset == "city.courtyard@1"
-                        and obj.id in ("court-west", "court-east")
+                        obj.asset == "room.plan@1"
+                        and obj.id == "hall"
+                        or obj.asset == "city.courtyard@1"
+                        and obj.id in ("court-west", "court-east", "court-view")
                         or obj.asset == "kit.solid@1"
                         and obj.id in {f"step-{i}" for i in range(1, 6)}
                     ):
@@ -222,6 +224,16 @@ class SourceSet:
         text = source_file(root / "Storyboard.md")
         settings = dict(props=portable.props, setting=old["setting"])
         hall = old["analysis"].get("architecture", {})
+        if hall.get("asset") == "room.plan@1":
+            from .room_plan import FloorPlan
+
+            fixed = next(
+                (x for x in self.venue.objects if x.id == "hall" and x.asset == "room.plan@1"), None
+            )
+            plan = FloorPlan.model_validate(hall["plan"])
+            if not fixed or FloorPlan.model_validate(fixed.params) != plan:
+                raise ValueError("--set-from: inconsistent floorplan")
+            settings.update(floorplan=plan)
         if self.venue.hall:
             shell = self.venue.hall
             if hall and (hall["asset"], hall["windows"]) != (shell.asset, shell.windows):

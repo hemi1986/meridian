@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 from . import composition
-from .artdirection import Guide, close_view, describe, mooring, seen
+from .artdirection import Guide, close_view, describe, mooring, pin_plan, seen
 from .briefing import source_file
 from .catalog import recipe
 from .generators.landscape import channel
@@ -298,7 +298,12 @@ def room_lens(a, beat, text, i, override, target):
     shell = a.analysis.get("architecture", {})
     anchor = target.partition(":")[2] or "center"
     plan = Plan(a.width, a.depth, a.height)
-    if shell.get("asset") != "room.archive@1" or anchor not in plan.landmarks(shell.get("windows")):
+    custom = shell.get("asset") == "room.plan@1"
+    if not (
+        anchor in shell["anchors"]
+        if custom
+        else shell.get("asset") == "room.archive@1" and anchor in plan.landmarks(shell.get("windows"))
+    ):
         raise ValueError(f"{beat['shot']}: no anchor hall:{anchor} on this room")
     close = close_view(text)
     mode = motion(text, i)
@@ -316,7 +321,38 @@ def room_lens(a, beat, text, i, override, target):
         pitch_arc=5,
         iris_mm=5.1,
     )
-    if anchor == "center":
+    if custom:
+        rooms = shell["plan"]["rooms"]
+        item = shell["plan"]["openings"].get(anchor) or shell["plan"]["services"].get(anchor)
+        name = item["room"] if item else ("main" if anchor == "center" else anchor)
+        w, d = rooms[name]["size"]
+        if item:
+            depth = d if item["side"] in ("front", "back") else w
+            r = 0.36 if close else min(1.13, 0.44 + 0.29 * item["width"])
+            lens.update(
+                radius=min(r, depth * 0.215),
+                pitch=-4 if item["kind"] in ("window", "cable", "pipes") else 6,
+                fov=49 if close else 57,
+                yaw=0,
+                arc=15,
+                travel=0.12,
+            )
+            if beat.get("opening_view") == "through":
+                other = next(k for k in shell["connections"][anchor] if k != name)
+                space = rooms[other]["size"][int(item["side"] in ("front", "back"))]
+                lens.update(yaw=180, radius=min(item["width"] * 0.282, space * 0.205), pitch=9, arc=5)
+            elif beat.get("opening_view") == "towards":
+                lens.update(radius=min(depth * 0.22, 1.96), pitch=4, arc=10)
+        else:
+            lens.update(
+                radius=min(1.42, max(w, d) * 0.114, min(w, d) * 0.29),
+                fov=62,
+                yaw=0,
+                pitch=3,
+                arc=14,
+                travel=0.12,
+            )
+    elif anchor == "center":
         # Portrait has a narrower horizontal field. Limit the entire dolly by
         # the distance to the walls, even in a 6 m square room.
         radius = min(1.81, min(a.width, a.depth) * 0.136)
@@ -576,6 +612,7 @@ def compile_set(root, doc, roles, guide, folder=None, *, source=None):
         source.copy_venue(root)
     else:
         analysis = describe(doc, source_file(root / "Storyboard.md"), guide)
+        guide = pin_plan(guide, analysis)
         colors, observations, subjects = palette(root, doc, roles, guide)
         arrangement = Arrangement(doc, analysis, guide, colors, subjects, observations)
         arrangement.props, portable = bind_props(
@@ -611,6 +648,8 @@ def compile_set(root, doc, roles, guide, folder=None, *, source=None):
                 }
             }
             if venue.hall and venue.hall.asset == "room.archive@1"
+            else {"architecture": analysis["architecture"]}
+            if analysis.get("architecture", {}).get("asset") == "room.plan@1"
             else {}
         ),
         **({"props": arrangement.props} if arrangement.props else {}),

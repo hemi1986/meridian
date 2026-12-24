@@ -7,6 +7,14 @@ description: "Use for a new scene or a layout change in Meridian Studio. Lege We
 
 <!--STUDIO_ROOT-->
 
+## Räume und Flure
+
+Vergleiche bei einer gemeinsamen Tür die Ansichten „durch die Tür“ und „Gegenblick zur Tür“. Bei mehreren Türen gib `shots.ID.target: hall:NAME` und den Winkel ausdrücklich an. Berichte, was automatisch erkannt wurde und welche Annahmen du selbst ergänzt hast.
+
+Nutze bei einem unbekannten Innenraum [Grundriss](../../../docs/Grundriss.md), `schema floorplan --json` und `describe room.plan@1 --json`. Lege eine Übersicht, einen Gegenblick und bei Bedarf ein Detail der Fensterlaibung als lokale Studien beim Auftrag ab. Halte mindestens ein verlässliches Maß und die Blickrichtung jeder Aufnahme fest. Wenn Maße fehlen, markiere die Schätzung. `architecture: plan` fordert einen Vorschlag aus dem Storyboard an.
+
+Kontrolliere `architecture.connections` und `service_offsets` im Szenenauftrag. Setze `main` an den Ursprung. Einmal pro gemeinsamer Wandöffnung genügt. Die Wandachsen beider Räume müssen übereinstimmen. Verwende `hall:ID` für eine Raum-, Öffnungs- oder Installationsaufnahme. Für den Gegenblick die Kamera wechseln und die Raumachsen beibehalten. Prüfe Torbreite, Lichteinfall, Türflügel und Fußweg aus beiden Richtungen. Auto-Platzierung belegt den Hauptraum. Für Nebenräume nutze `objects.ID.pos`.
+
 Prüfe bei [montierten Modellen](../../../docs/Bauteile.md) den tatsächlichen Ursprung. Beim abgehängten Modell liegt er an der Decke. Für eine umgekippte Requisite setzt `rest_on: back` im Bauplan die Rückseite nach unten und den tiefsten Punkt auf y = 0. Die Außenmaße gelten in dieser Lage. Ziele für eine waagerechte Kamera auf die Objekt-ID. Ein Ziel wie `rollwagen:hub` übernimmt auch die gedrehte Ankerachse.
 
 Entwirf eine zusammenhängende Welt im Studio-Stamm. Nutze `docs/Ablauf.md`, `docs/Vertraege.md` und `.\studio.cmd schema story --json`. Starte von einer leeren Datei, wenn das Motiv von den vorhandenen Beispielen abweicht.

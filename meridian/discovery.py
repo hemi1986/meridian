@@ -195,6 +195,29 @@ def discover(rows, guide, review):
         key = identifier(term, reserved)
         reserved.add(key)
         entries[key] = PropEntry(words=aliases)
+    # A genitive reference such as "Bein des Tischs" can point back to a
+    # unique compound. Never hide an independently requested generic table.
+    known = {**guide.props, **entries}
+    aliases = prop_words(known)
+    story = " ".join(plain(line) for _, _, line in rows)
+    for stem in ("tisch", "wagen", "schrank", "leuchte", "geraet", "maschine"):
+        if re.search(rf"(?<![\w-]){stem}\b", story):
+            continue
+        owners = [
+            k
+            for k, p in known.items()
+            if any(plain(w).endswith(stem) and plain(w) != stem for w in p.words)
+        ]
+        if len(owners) != 1:
+            continue
+        owner = owners[0]
+        extra = [
+            s
+            for s in (stem + "s", stem + "es")
+            if (s,) not in aliases and re.search(rf"\b(?:des|seines|eines) (?:[\w-]+ ){{0,2}}{s}\b", story)
+        ]
+        if extra and len(known[owner].words) + len(extra) <= 32:
+            entries[owner] = known[owner].model_copy(update={"words": [*known[owner].words, *extra]})
     return entries
 
 
