@@ -334,6 +334,10 @@ class Rig:
 
                 if not models or config.source not in models or models[config.source].skin is None:
                     raise ValueError(f"{o.id}: expected GLB skin or morph targets")
+                if config.performance is not None and o.motion:
+                    raise ValueError(
+                        f"{o.id}: use performance speed or advances instead of a second motion"
+                    )
                 if any(c.stride_m is not None for c in config.cues) and (
                     not isinstance(o.motion, PathMotion) or not forward(o.motion)
                 ):

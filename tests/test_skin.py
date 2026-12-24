@@ -450,7 +450,7 @@ class SkinTests(unittest.TestCase):
             prepare(self.file, self.root / "invalid.glb", fallback=[0])
         self.assertFalse((self.root / "invalid.glb").exists())
 
-    def test_reject_conflicting_uv_transforms(self):
+    def test_normal_map_repeat_is_independent_of_print_but_keeps_tangent_axes(self):
         def different(doc, add):
             cutout(doc, add)
             doc["materials"][0]["normalTexture"] = dict(
@@ -458,6 +458,13 @@ class SkinTests(unittest.TestCase):
             )
 
         create_model(self.file, different)
+        self.assertEqual(Model(self.file).materials[0].normal_uv, (7, 1, 0, 0))
+
+        def spun(doc, add):
+            different(doc, add)
+            doc["materials"][0]["normalTexture"]["extensions"][TRANSFORM]["rotation"] = 0.2
+
+        create_model(self.file, spun)
         with self.assertRaisesRegex(ValueError, "matching UV transforms"):
             Model(self.file)
 

@@ -992,6 +992,8 @@ def builder_sources(draw):
     """Track dependencies of both geometry and finished frames, including shared fittings."""
     source = draw.__module__.partition(".")[2].replace(".", "/") + ".py"
     files = [source]
+    if source == "glb.py" and draw.__name__ == "actor":
+        files.extend(("acting.py", "crowd.py", "generators/wardrobe.py", "skin.py"))
     if source == "crowd.py":
         files.extend(
             ("generators/wardrobe.py", "generators/head.json", "generators/finishes.py", "skin.py")
@@ -1802,7 +1804,7 @@ ASSETS = {
         family="plate",
     ),
     "library.actor@1": Recipe(
-        "Self-contained GLB with joints or morphs. Cues and expression keys use absolute film frames. Sockets follow named nodes.",
+        "GLB actor with joints or morphs. Use cues for authored clips or performance for procedural Mixamo motion. Sockets follow named nodes.",
         ActorSpec,
         glb.actor,
         lambda p: {k: Pose() for k in p.sockets},

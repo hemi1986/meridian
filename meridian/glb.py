@@ -160,6 +160,7 @@ class Material:
         )
         self.maps = {}
         self.mapping = self.ao_mapping = None
+        self.normal_uv = (1.0, 1.0, 0.0, 0.0)
         self.ao_uv = 0
         self.ao_wrap = None
         self.wrap = None
@@ -195,11 +196,26 @@ class Material:
                 self.ao_mapping = transform
             else:
                 require(self.wrap in (None, modes), "material maps except occlusion need matching wrapping")
-                require(
-                    self.mapping in (None, transform),
-                    "material maps except occlusion need matching UV transforms",
-                )
-                self.mapping = transform
+                if key == "normal" and self.mapping not in (None, transform):
+                    # A woven normal may repeat much more often than the print.
+                    # Positive axis scales preserve the base tangent orientation.
+                    u, v, r, x, y = self.mapping
+                    a, b, t, c, d = transform
+                    require(
+                        r == t == 0 and min(u, v, a, b) > 0 and not bump,
+                        "rotated or coated normals need matching UV transforms",
+                    )
+                    self.normal_uv = (a / u, b / v, c - x * a / u, d - y * b / v)
+                    require(
+                        np.isfinite(self.normal_uv).all() and max(map(abs, self.normal_uv)) < 1e8,
+                        "invalid normal UV transform",
+                    )
+                else:
+                    require(
+                        self.mapping in (None, transform),
+                        "material maps except occlusion need matching UV transforms",
+                    )
+                    self.mapping = transform
                 self.wrap = modes
             self.maps[key] = refid = tex["source"]
             take(model.image_sizes, refid)
@@ -333,6 +349,7 @@ class Model:
         self.separate_uv = False
         self.triangles = 0
         self.vertices = 0
+        self.source_rows = 0
         scene = take(doc["scenes"], doc.get("scene", 0))
         seen = set()
 
@@ -456,8 +473,10 @@ class Model:
         attrs = prim["attributes"]
         xyz = self.array(attrs["POSITION"], (3,))
         n = len(xyz)
-        self.vertices += n
-        require(self.vertices <= 2_000_000, "too many vertices across nodes")
+        # A tailored outfit often shares the entire garment across several
+        # indexed material groups. Bound source work separately from live rows.
+        self.source_rows += n
+        require(n <= 2_000_000 and self.source_rows <= 12_000_000, "excessive source vertices")
         if "indices" in prim:
             ix = self.array(prim["indices"], (1,), True).ravel()
         else:
@@ -468,6 +487,14 @@ class Model:
             "invalid or excessive triangle indices",
         )
         faces = ix.reshape(-1, 3).astype("i")
+        used = None
+        if actor and "NORMAL" in attrs and "indices" in prim and not prim.get("targets"):
+            unique, inverse = np.unique(ix, return_inverse=True)
+            if len(unique) < n:
+                used = unique
+                faces = inverse.reshape(-1, 3).astype("i")
+        self.vertices += len(used) if used is not None else n
+        require(self.vertices <= 2_000_000, "too many vertices across nodes")
         if "material" not in prim and self._default is None:
             self._default = len(self.materials)
             self.materials.append(Material(self, {}))
@@ -504,11 +531,15 @@ class Model:
         xyz = xyz @ A.T + m[:3, 3]
         if np.linalg.det(A) < 0:
             faces = faces[:, ::-1]
+        if used is not None:
+            xyz, color, uv, ao_uv, alpha = (a[used] for a in (xyz, color, uv, ao_uv, alpha))
         if mat.translucency:
             translucency.closed_shell(xyz, faces)
         if "NORMAL" in attrs:
             normals = geo.unit(self.array(attrs["NORMAL"], (3,)) @ np.linalg.inv(A))
             require(len(normals) == n, "normal count mismatch")
+            if used is not None:
+                normals = normals[used]
         else:
             # Missing normals mean flat faces under glTF.
             xyz = xyz[faces.ravel()]
@@ -520,6 +551,7 @@ class Model:
             normals = geo.unit(np.cross(xyz[1::3] - xyz[::3], xyz[2::3] - xyz[::3])).repeat(3, axis=0)
         self.extra_parts.append(np.column_stack((ao_uv, alpha)).astype("f"))
         self.parts.append((xyz, faces, normals, color, uv, material))
+        return used
 
     def image(self, i, n):
         key = (i, n)
@@ -627,7 +659,7 @@ def gpu_layers(ctx, materials, limit):
     import moderngl as gl
 
     layers = max(1, len(materials))
-    rows = 5 if any(m.translucency for m in materials) else 4
+    rows = 6
     metadata = np.zeros((rows, layers, 4), np.float32)
     textures = {}
     for pool, (n, indices) in enumerate(layer_plan(materials, limit)):
@@ -646,6 +678,7 @@ def gpu_layers(ctx, materials, limit):
             layer = -(slot + 1) if pool else slot
             metadata[1, index] = [*m.ao_wrap, float(m.split_ao or m.ao_wrap != m.wrap), layer]
             metadata[2, index] = [m.scatter, m.fiber, m.coat, float(bool(m.diffusion_mm))]
+            metadata[5, index] = m.normal_uv
             metadata[3, index] = [
                 m.varnish,
                 m.varnish_rough,

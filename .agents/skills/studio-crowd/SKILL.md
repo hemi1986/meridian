@@ -18,6 +18,8 @@ Lies den engsten Bildausschnitt im Storyboard. Soll die Handlung an der Haltung,
 
 ## Kurze Abnahme
 
+Eine wiederkehrende Rolle kann mit [studio-actor](../studio-actor/SKILL.md) und [cast](../../../docs/Besetzung.md) den Platz `schlange:1` übernehmen. Der Index zählt ab null. Wähle die Person über `inspect`. Behalte `reserved` bei, damit dort keine zweite Figur steht. Überprüfe die neue Besetzung unter `actors` und die verbleibenden Personen unter `crowds`.
+
 ```powershell
 python studio.py describe set.crowd@1 --json
 python studio.py plan fixtures/crowd --timing --json

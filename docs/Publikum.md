@@ -4,6 +4,8 @@ Mit `set.crowd@1` bevölkert eine Regie einen Gehweg, stellt eine Warteschlange 
 
 ## Vom Storyboard zur Position
 
+Bei einer engeren Kamera lassen sich [einzelne Plätze mit externen Figuren besetzen](Besetzung.md). Der ursprüngliche Platzindex zählt auch nach einem Wechsel. In `reserved` stehen die bereits belegten Indizes ab null.
+
 Eine Regieanweisung wie „Das Foyer öffnet. Fünf Wartende rücken mit kurzem Abstand nach. Ein Passant kreuzt das Bild“ braucht zwei freie Spuren. In einem bestehenden `studio/scene.yaml` stehen unter `objects` zum Beispiel diese Einträge.
 
 ```yaml

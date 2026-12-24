@@ -61,6 +61,7 @@ def sheet(p):
                 {
                     spec.start(cue, i) + offset
                     for i in range(spec.count)
+                    if i not in spec.reserved
                     for cue in spec.advances
                     for offset in (0, cue.duration)
                     if spec.start(cue, i) + offset < scene.length
@@ -71,7 +72,7 @@ def sheet(p):
                 obj.id,
                 0,
                 scene.length - 1,
-                count=spec.count,
+                count=spec.count - len(spec.reserved),
                 formation=spec.formation,
                 speed_m_s=spec.speed_m_s,
                 keys=keys,
@@ -110,6 +111,26 @@ def sheet(p):
             add(driver.type, obj.id, 0, scene.length - 1)
         if obj.id in rig.actors:
             actor = rig.actors[obj.id].spec
+            if actor.performance is not None:
+                act = actor.performance
+                keys = sorted(
+                    {
+                        n
+                        for cue in act.advances
+                        for n in (cue.frame, cue.frame + cue.duration)
+                        if n < scene.length
+                    }
+                )
+                add(
+                    "crowd",
+                    obj.id,
+                    0,
+                    scene.length - 1,
+                    count=1,
+                    formation="actor",
+                    speed_m_s=act.speed_m_s,
+                    keys=keys,
+                )
             for name, turn in actor.turns.items():
                 keys = [k.frame for k in turn.keys]
                 add(

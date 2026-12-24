@@ -332,7 +332,12 @@ class Project:
                 if len(vertices) != len(player.skin.bind):
                     raise ValueError("invalid actor mesh cache")
                 player.vertices(0, vertices)
-                unique = digest(mesh.key, obj.id, self.scene.fps, revision("skin.py"))
+                unique = digest(
+                    mesh.key,
+                    obj.id,
+                    self.scene.fps,
+                    revision("skin.py", "acting.py", "crowd.py", "generators/wardrobe.py"),
+                )
                 mesh = Mesh(mesh.name, unique, vertices, mesh.f)
             if obj.id in self.rig.cloths:
                 # Each instance has its own moving ray geometry, even with a shared cut and print.

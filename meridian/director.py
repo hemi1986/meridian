@@ -256,8 +256,13 @@ def direct(root, layout, direction):
                     key["frame"] = retime(key["frame"])
             if obj["asset"] == "library.plate@1":
                 obj["params"]["start"] = retime(obj["params"].get("start", 0))
-            if obj["asset"] == "set.crowd@1":
-                for cue in obj["params"].get("advances", []):
+            if obj["asset"] in ("set.crowd@1", "library.actor@1"):
+                acting = (
+                    obj["params"]
+                    if obj["asset"] == "set.crowd@1"
+                    else obj["params"].get("performance") or {}
+                )
+                for cue in acting.get("advances", []):
                     start = retime(cue["frame"])
                     cue["duration"] = max(4, retime(cue["frame"] + cue.get("duration", 22)) - start)
                     cue["stagger"] = max(0, retime(cue["frame"] + cue.get("stagger", 5)) - start)

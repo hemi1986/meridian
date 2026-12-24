@@ -353,6 +353,20 @@ def parser():
         "Verify all frame checksums, decode each image and measure silhouette and depth ranges.",
     )
     c.add_argument("file", type=Path)
+    c = cmd("cast-add", "Register a local, cleared Mixamo actor in a private character library.")
+    c.add_argument("library", type=Path)
+    c.add_argument("file", type=Path)
+    c.add_argument("--id", required=True)
+    c.add_argument("--name")
+    c.add_argument("--tag", action="append", default=[])
+    c.add_argument("--credit", required=True)
+    c.add_argument("--rights", choices=["licensed", "project"], required=True)
+    c = cmd("cast", "List verified roles, or replace selected crowd slots in a new self-contained set.")
+    c.add_argument("library", type=Path)
+    c.add_argument("--tag", action="append", default=[])
+    c.add_argument("--scene", type=Path)
+    c.add_argument("--replace", action="append", nargs=2, metavar=("OBJECT[:INDEX]", "ROLE"), default=[])
+    c.add_argument("--out", type=Path)
     c = cmd("prepare-glb", "List GLB materials, or create a validated copy with explicit optical edits.")
     c.add_argument("file", type=Path)
     c.add_argument("--out", type=Path, help="new local GLB, required for edits")
@@ -1034,6 +1048,14 @@ def execute(a):
         from .plate import inspect_plate
 
         return inspect_plate(a.file)
+    if k == "cast-add":
+        from .casting import add
+
+        return add(a.library, a.file, a.id, a.name, a.credit, a.rights, a.tag)
+    if k == "cast":
+        from .casting import cast
+
+        return cast(a.library, tags=a.tag, scene=a.scene, replace=a.replace, out=a.out)
     if k == "prepare-glb":
         from .glb_prep import prepare
 

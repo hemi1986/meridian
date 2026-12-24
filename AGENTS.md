@@ -1,5 +1,7 @@
 # Meridian Studio
 
+Für wiederkehrende Rollen in einer Statistengruppe verwende die [private Besetzung](docs/Besetzung.md) und [studio-actor](.agents/skills/studio-actor/SKILL.md). Prüfe die Rechte und `omitted_prop`. Das neu besetzte Set enthält Kopien der verwendeten Modelle.
+
 Meridian ist eine lokale Renderumgebung. Starte im Verzeichnis dieser Datei. Lies zuerst [README.md](README.md) und den Einstieg [studio-director](.agents/skills/studio-director/SKILL.md). Öffne dann die Skills der tatsächlichen Arbeitsschritte. Für einen reinen Render mit geprüfter Szene reichen [studio-render](.agents/skills/studio-render/SKILL.md) und [studio-review](.agents/skills/studio-review/SKILL.md).
 
 - Verwende `.\studio.cmd` unter Windows oder `python studio.py` in der Python-3.12-Umgebung. Füge programmatischen Aufrufen `--json` hinzu. Prüfe Exitcode und `ok`. Fortschritt geht an stderr. Starte mit `doctor`.

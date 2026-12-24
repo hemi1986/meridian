@@ -4,6 +4,7 @@ Entscheide pro Einstellung, welche Information die Produktion wirklich braucht. 
 
 | Ziel des Shots | Was der Agent liefert | Was Meridian übernimmt |
 | --- | --- | --- |
+| Einzelne Rollen wiederholt einsetzen | Private [Besetzung](Besetzung.md) und Platz in einer Gruppe | Übernahme der Laufwege und Einsätze auf ein aufrechtes Mixamo-Skelett |
 | Gehweg, Warteschlange oder Gesprächsgruppe beleben | Boden, Richtung, Verteilung, Kleidung und Zeitfenster | [Statisten](Publikum.md) mit individuellen Schritten, Blicken und Gesten über `set.crowd@1` |
 | Die sichtbare Darbietung erhalten | RGBA-Folge und optional gleich viele Tiefenbilder | Maßstab, Perspektive, räumliche Verdeckung, Beleuchtung, Schatten, Spiegelung und Zeit über `library.plate@1` |
 | Blickwinkel, Pose oder Ausdruck ändern | Fertige GLB mit Skelett, Clips oder Morph-Zielen | Kontinuierliche Pose, Ausdruckskurven, Requisiten an Gelenken, dreidimensionale Licht- und Kamerawege über `library.actor@1` |
@@ -204,7 +205,9 @@ Für eine erkennbare Nebenrolle lohnt sich eine eigene, freigegebene GLB. Ein [B
 3. **Den Export wählen.** Nach der [Editoranleitung](https://github.com/azakhary/humanoit/blob/31ebd492d41543327421d4ff33850549b15a675b/docs/editor.md#save-rig-and-export) übernimmt `Rigged model` die aktuelle Pose. Für eine Bewegung im Editor einen Animationsclip auswählen und `Export animation rig` verwenden. Beim [Game-Export](https://github.com/azakhary/humanoit/blob/31ebd492d41543327421d4ff33850549b15a675b/docs/game-engines.md) die Texturen eingebettet lassen. Diese Variante setzt die Figur auf die neutrale A-Pose zurück. `hair: "shell"` und `cards: "solid"` geben eine geschlossene Frisur und feste Brauen und Wimpern aus. So gehen einzelne Haare und weiche Konturen verloren. Prüfe, wie nah die Kamera kommt. Die Lichtstreuung der Haut, Tränenkante, blickabhängige Brechung am Auge und Teile der Haarbeleuchtung aus dem Editor gehen beim Export verloren. Kontrolliere die Datei mit `python studio.py study Rolle.glb --json`. Vergleiche `size_m`, `joints`, `clips` und `morphs` mit dem Auftrag. Ein Skelett ohne Clip enthält noch keinen Gang. Für eine aufrechte Pose kann `turns` einzelne vorhandene Gelenke bewegen.
 4. **In der Einstellung beurteilen.** Übernimm das Modell als `library.actor@1`. Prüfe Blick, Kontaktschatten, Haaransatz und Mantelsaum in der vorgesehenen Bildgröße. Vergleichbare Maße und Texturen ersetzen keine überzeugende Darbietung. Für ein gespieltes Gesicht im engen Ausschnitt kann eine extern angelieferte Aufnahme sinnvoller sein.
 
-## Materialien aus einem älteren Export
+Für einen ersten Gang mit dem Game-Export kannst du die [Besetzung](Besetzung.md) verwenden. Meridian passt die Schritte an die Beinlänge der Figur an. Für Nahaufnahmen lohnt sich ein zweiter Export mit texturierten Haarflächen. Lasse dazu die Optionen `hair` und `cards` beim texturierten Game-Export weg. Prüfe Materialnamen und Indizes erneut. Die Haarflächen können im selben Projekt an einer anderen Stelle in der Materialliste stehen als die geschlossene Frisur.
+
+## Transparenz und Materialanpassungen
 
 `prepare-glb` ohne Änderungen liest das Materialverzeichnis der lokalen GLB. Prüfe `slots`, `alpha`, `extensions` und `required`. Die Liste allein bestätigt noch keinen erfolgreichen Import. Wenn `study` kontinuierliche Transparenz meldet, entscheide pro Material, ob ein harter Umriss akzeptabel ist. Das folgende Beispiel nimmt zwei freigestellte Haarflächen mit den Nummern 3 und 4 an.
 
@@ -214,6 +217,8 @@ python studio.py prepare-glb Eingang.glb --mask 3 0.25 --mask 4 0.25 --out Arbei
 ```
 
 Der zweite Befehl erzeugt eine **neue** Datei, ändert die gelisteten `BLEND`-Materialien auf `MASK` und prüft das Ergebnis mit dem GLB-Importer. Die eingebetteten Binärdaten bleiben bytegleich. Die Bildwirkung ändert sich, weil die Deckkraft am Schwellwert auf vollständig sichtbar oder unsichtbar springt. Vergleiche die Silhouette im Gegenlicht. Für Glas, durchscheinenden Stoff und weiche Übergänge eignet sich dieser Schritt nicht. Übrige `BLEND`-Materialien blockieren den Import weiterhin. Texturtransformationen liest Meridian direkt gemäß [GLB-Vertrag](Vertraege.md#glb).
+
+Für `Fitted cards` ist `0.24` ein erster Schwellwert nach [Humanoits Anleitung](https://github.com/azakhary/humanoit/blob/31ebd492d41543327421d4ff33850549b15a675b/docs/game-engines.md#masked-hair). Bei optionaler Anisotropie kannst du am selben Index `--fallback` mit `--fiber` kombinieren. Der Glanz kommt dann aus Meridians Fasermodell. Die eigene Richtungskarte des Editors geht dabei verloren. Belasse das Original im Atelier.
 
 Weitere Entscheidungen kannst du in denselben Kopiervorgang aufnehmen. Wähle die Nummern immer anhand der konkreten Datei.
 

@@ -1,6 +1,6 @@
 ---
 name: studio-actor
-description: "Use for an externally supplied animated GLB in Meridian. Identifies joints, clips, morph targets and attachment points, sequences movement, drives expressions and tests skinning. Für eine gefilmte Bewegung auf einer Tiefenfläche nutze studio-plate."
+description: "Use for an externally supplied GLB, a reusable cast, procedural walking and selected crowd roles. Handles cast-add, cast, Mixamo performance, clips, sockets and morph targets. Für eine gefilmte Bewegung auf einer Tiefenfläche nutze studio-plate."
 ---
 
 # Meridian · Gelenke und Ausdruck
@@ -8,6 +8,14 @@ description: "Use for an externally supplied animated GLB in Meridian. Identifie
 <!--STUDIO_ROOT-->
 
 Verwende diesen Weg für eine frei wählbare Kamera, mehrere Posen oder eine gezielt animierte Figur. Lies `docs/Figuren.md` und `docs/Vertraege.md` im Studio-Stamm. Die Figur mit ihren Materialien und Verformungen muss als fertige GLB vorliegen. Ein Drehvideo dient als Referenz. Schätze nur durch das Material belegte Eigenschaften als verfügbar ein.
+
+## Eine Rolle aus der Bibliothek einsetzen
+
+1. Lies [Besetzung](../../../docs/Besetzung.md). Ermittle die verfügbare lokale Bibliothek und die Freigabe. Liste `python studio.py cast PFAD --json`. Vergleiche `tags`, `credit`, `rights`, `height_m` und Kostüm mit dem engsten Ausschnitt. Bei Bedarf registriere einen freigegebenen Game-Export mit `cast-add` außerhalb des Studio-Ordners.
+2. Lies mit `inspect SET --frame 0 --json` die `crowds` und wähle den nullbasierten Platz. Nutze `python studio.py cast PFAD --scene SET --replace schlange:1 gast --out NEUES-SET --json`. Wiederhole `--replace` für weitere Rollen. Prüfe `assigned`, `omitted_prop` und `remaining_extras`. Das neue Set enthält private Modelle.
+3. Nutze `performance` für Gehen, Nachrücken und Blickwechsel auf einer Ebene. Für einen mitgebrachten Clip entferne `performance`. Prüfe im Ergebnis unter `actors` die Schritte und Standphasen. Kontrolliere Schuhsohlen, überstehende Kleidung und Handkontakt in der tatsächlichen Kamera. Nutze für reine Statistengruppen [studio-crowd](../studio-crowd/SKILL.md).
+
+Wenn `cast` ein `portrait` nennt, öffne das Bild für die visuelle Auswahl. Es kann Licht und Kostüm eines früheren Drehs zeigen. Beurteile die neue Einstellung mit einem eigenen Standbild.
 
 ## Prüfe die tatsächlichen Daten
 

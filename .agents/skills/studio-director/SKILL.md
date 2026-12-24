@@ -5,6 +5,8 @@ description: "Use for end-to-end Meridian Studio work from a brief, script or st
 
 # Meridian · Regie
 
+Für ausgewählte Vordergrundrollen ermittle die verfügbaren Kostüme mit `cast BIBLIOTHEK --json`. Plane die Wege zuerst als [Statisten](../../../docs/Publikum.md). Übernimm die durchgängige Identität im passenden Set über [Besetzung](../../../docs/Besetzung.md) und [studio-actor](../studio-actor/SKILL.md).
+
 <!--STUDIO_ROOT-->
 
 Für Passanten, Zuschauer, Schlangen und Gesprächsgruppen verwende [studio-crowd](../studio-crowd/SKILL.md). Plane pro Laufrichtung eine freie Spur und prüfe den engsten Bildausschnitt. Eine bestimmte Person mit sichtbarem Ausdruck braucht eine [eigene Darbietung oder ein animiertes Modell](../../../docs/Figuren.md).

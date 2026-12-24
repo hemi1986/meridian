@@ -89,7 +89,7 @@ class Profile:
         if p.rig.deformers or p.rig.plates:
             files.append("deformation.py")
         if p.rig.actors:
-            files.append("skin.py")
+            files.extend(("skin.py", "acting.py", "crowd.py", "generators/wardrobe.py"))
         if p.rig.plates:
             files.append("plate.py")
         if p.scene.effects:

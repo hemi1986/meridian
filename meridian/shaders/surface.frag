@@ -546,17 +546,20 @@ void main(){
 #endif
         bool high=secondary.w<0.;
         vec3 tc=vec3(propCoord(uv.x,params.x),propCoord(uv.y,params.y),high ? -secondary.w-1. : secondary.w);
+        vec4 weave=texelFetch(propLayers,ivec2(layer,5),0);
+        vec2 clothUV=weave.xy*uv+weave.zw;
+        vec3 normalTC=vec3(propCoord(clothUV.x,params.x),propCoord(clothUV.y,params.y),tc.z);
         vec4 colorTex,ormTex,emitTex,normalTex;
         if(high){
             colorTex=textureGrad(propDetailBase,tc,uvx,uvy);
             ormTex=textureGrad(propDetailORM,tc,uvx,uvy);
             emitTex=textureGrad(propDetailEmission,tc,uvx,uvy);
-            normalTex=textureGrad(propDetailNormal,tc,uvx,uvy);
+            normalTex=textureGrad(propDetailNormal,normalTC,uvx*weave.xy,uvy*weave.xy);
         }else{
             colorTex=textureGrad(propBase,tc,uvx,uvy);
             ormTex=textureGrad(propORM,tc,uvx,uvy);
             emitTex=textureGrad(propEmission,tc,uvx,uvy);
-            normalTex=textureGrad(propNormal,tc,uvx,uvy);
+            normalTex=textureGrad(propNormal,normalTC,uvx*weave.xy,uvy*weave.xy);
         }
         vec3 orm=ormTex.rgb,normalMap=normalTex.rgb,emission=emitTex.rgb;
         a*=fromSRGB(colorTex.rgb);

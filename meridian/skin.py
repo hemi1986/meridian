@@ -9,6 +9,7 @@ from numba import njit
 from pydantic import Field, model_validator
 from scipy.spatial.transform import Rotation
 
+from .acting import Performance, Performer
 from .glb import put, require, take, vector
 from .spec import Frame, Name, PathMotion, Record, RefId
 
@@ -66,9 +67,10 @@ class Expression(Record):
 
 
 class ActorSpec(Record):
-    """The first clip starts at frame zero. No clip means the authored rest pose."""
+    """Use authored clips, one procedural performance, or the authored rest pose."""
 
     source: RefId
+    performance: Performance | None = Field(None, exclude_if=lambda v: v is None)
     scale: float = Field(1.0, gt=0.00001, le=500)
     cues: list[Cue] = Field(default_factory=list, max_length=1024)
     sockets: dict[Name, Socket] = Field(default_factory=dict, max_length=128)
@@ -77,6 +79,8 @@ class ActorSpec(Record):
 
     @model_validator(mode="after")
     def valid(self):
+        if self.performance is not None and (self.cues or self.turns):
+            raise ValueError("performance already drives the skeleton. Remove cues and turns.")
         if self.cues and (self.cues[0].frame != 0 or self.cues[0].blend):
             raise ValueError("the first clip needs frame 0 and no blend")
         for a, b in zip(self.cues, self.cues[1:]):
@@ -293,7 +297,7 @@ class Skeleton:
             require(len(joint_ids) <= 8192, "excessive total joint palette")
             for primitive in take(doc["meshes"], node["mesh"])["primitives"]:
                 attr = primitive["attributes"]
-                model.add(primitive, np.eye(4), actor=True)
+                used_rows = model.add(primitive, np.eye(4), actor=True)
                 total = len(model.parts[-1][0])
                 self.load_shapes(i, primitive, cursor, total)
                 cursor += total
@@ -339,7 +343,9 @@ class Skeleton:
                     require(
                         len(joints) == len(weights) == count, "joint, weight and position lengths differ"
                     )
-                    if "NORMAL" not in attr:
+                    if used_rows is not None:
+                        joints, weights = joints[used_rows], weights[used_rows]
+                    elif "NORMAL" not in attr:
                         ix = (
                             model.array(primitive["indices"], (1,), True).ravel()
                             if "indices" in primitive
@@ -560,6 +566,9 @@ class Player:
         self.spec = spec
         self.fps = fps
         self.drive = drive
+        self.performer = (
+            Performer(skin, spec.performance, fps, spec.scale) if spec.performance is not None else None
+        )
         for cue in spec.cues:
             require(cue.clip in skin.clips, f"unknown clip {cue.clip!r}, available {sorted(skin.clips)}")
             if cue.stride_m is not None:
@@ -655,13 +664,15 @@ class Player:
                 rot[node] = (Rotation.from_quat(rot[node]) * delta).as_quat()
             trs = (trs[0], rot, trs[2], trs[3])
         weights = trs[3].copy()
+        if self.performer is not None:
+            self.performer.blink(frame, weights)
         for slot, track in self.tracks.items():
             weights[slot] = track.at(frame)
         require(
             np.isfinite(weights).all() and np.max(np.abs(weights), initial=0.0) <= 32.0,
             "excessive morph weight",
         )
-        world = self.skin.world(trs)
+        world = self.performer.world(frame) if self.performer is not None else self.skin.world(trs)
         require(
             np.isfinite(world).all() and np.max(np.abs(world)) <= 1e10,
             "non-finite or excessive joint transform",
@@ -729,6 +740,9 @@ class Player:
                 )
                 for i, targets in self.skin.targets.items()
             ]
+        if self.performer is not None:
+            self.sample(frame)
+            return dict(performance=self.performer.state, **shapes)
         if not self.spec.cues:
             return dict(rest=True, **shapes)
         index = max(0, int(self.starts.searchsorted(frame, side="right")) - 1)

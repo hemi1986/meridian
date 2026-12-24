@@ -198,7 +198,15 @@ def bake(p):
             p.scene.objects,
             p.scene.fps,
             p.scene.length,
-            revision("impressions.py", "motion.py", "skin.py", "contact.py"),
+            revision(
+                "impressions.py",
+                "motion.py",
+                "skin.py",
+                "contact.py",
+                "acting.py",
+                "crowd.py",
+                "generators/wardrobe.py",
+            ),
         )
         file = p.cache / "impressions" / (key + ".npz")
         ticks = (spec.stop - spec.start) * spec.substeps

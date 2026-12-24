@@ -11,7 +11,6 @@ from pydantic import Field, model_validator
 from . import geo
 from .generators import wardrobe as clothes
 from .geo import RX, RY, RZ, V, Y, unit
-from .skin import deform
 from .spec import Color, Frame, Record
 
 
@@ -45,12 +44,24 @@ class Company(Record):
     wardrobe: Literal["everyday", "classic"] = "everyday"
     palette: list[Color] = Field(default_factory=list, max_length=32)
     cast: list[Extra] = Field(default_factory=list, max_length=48)
+    reserved: list[int] = Field(
+        default_factory=list,
+        max_length=47,
+        exclude_if=lambda v: not v,
+        description="Zero-based positions occupied by separately staged actors.",
+    )
     speed_m_s: float = Field(0, ge=0, le=2.1, description="Continuous walking speed along local +Z.")
     advances: list[Advance] = Field(default_factory=list, max_length=64)
     energy: float = Field(1, ge=0, le=1.5, description="Idle gestures, breathing and glances.")
 
     @model_validator(mode="after")
     def layout(self):
+        if (
+            len(set(self.reserved)) != len(self.reserved)
+            or len(self.reserved) >= self.count
+            or any(i < 0 or i >= self.count for i in self.reserved)
+        ):
+            raise ValueError("reserve unique positions and keep at least one extra")
         if len(self.cast) > self.count:
             raise ValueError("cast exceeds count")
         if self.columns > self.count or (self.formation != "rows" and self.columns != 1):
@@ -262,6 +273,8 @@ def build(*, player=None, **params):
     """A plain recipe build gives a layout model. A player also collects skin weights."""
     layout = player or Player(Company.model_validate(params), random.getrandbits(32), 24)
     for i, body in enumerate(layout.people):
+        if i in layout.spec.reserved:
+            continue
         if player is None:
             pos, turn = layout.places[i]
             with geo.tr(pos, turn, body.scale):
@@ -310,6 +323,8 @@ class Player:
         return self.palette.reshape(-1, 3, 4)
 
     def vertices(self, frame, dst):
+        from .skin import deform
+
         self.prepare()
         deform(self.bind, self.index, self.weight, self.sample(frame), dst)
 
@@ -348,4 +363,5 @@ class Player:
                 planted=[foot[1] < 1e-6 for foot in gait.feet],
             )
             for i, (b, (pos, direction, gait)) in enumerate(zip(self.people, self.current))
+            if i not in self.spec.reserved
         ]
