@@ -82,6 +82,8 @@ class Profile:
             files.append("instances.py")
         if p.materials:
             files.extend(["glb.py", "diffusion.py"])
+            if any(o.asset == "library.glb@1" and o.params.get("aging") for o in p.scene.objects):
+                files.extend(["glb_aging.py", "aging.py"])
             if any(m.translucency for m in p.materials):
                 files.append("translucency.py")
         if p.rig.actors or p.rig.plates:
@@ -338,6 +340,7 @@ class Renderer:
                 self.layout = layout
         # A portable prop can contain the very same surface as the built-in generator.
         project.compile()
+        import_wear = any(m.import_wear is not None for m in project.nodes.values())
         inserts = any(
             np.any((m.v[:, 11] >= finishes.JOINERY) & (m.v[:, 11] <= finishes.LAST_INSERT))
             for m in project.meshes.values()
@@ -400,6 +403,9 @@ class Renderer:
                     fragment = fragment.replace("\n", "\n" + wave_table, 1)
             if name == "surface" and inserts:
                 fragment = fragment.replace("\n", "\n#define INSERTS\n", 1)
+            if name == "surface" and import_wear:
+                vertex = vertex.replace("\n", "\n#define IMPORT_WEAR\n", 1)
+                fragment = fragment.replace("\n", "\n#define IMPORT_WEAR\n", 1)
             if name == "surface" and prints:
                 vertex = vertex.replace("\n", "\n#define IMPRESSIONS\n", 1)
                 fragment = fragment.replace("\n", "\n#define IMPRESSIONS\n", 1)
@@ -526,6 +532,12 @@ class Renderer:
                 ibo,
                 index_element_size=4,
             )
+            if import_wear:
+                from .glb_aging import stream_for_draw
+
+                weathering = c.buffer(stream_for_draw(project, owner, self.layout if shared else None))
+                self.items.append(weathering)
+                attributes.append((weathering, "4f", "importWear"))
             self.depth_mesh[key] = pre
             self.items.extend([vbo, ibo, pre])
             for artifact in sorted({transport.bakes[n] for n, m in project.draws.items() if m.key == key}):
@@ -559,7 +571,7 @@ class Renderer:
                 self.items.extend([lights, vao])
         self.maps = resources(project, c, profile.atlas)
         self.finish_map = None
-        if any(np.any(m.v[:, 11] >= finishes.START) for m in project.draws.values()):
+        if import_wear or any(np.any(m.v[:, 11] >= finishes.START) for m in project.draws.values()):
             self.finish_map = wear_map(project, c)
             self.items.append(self.finish_map)
         self.items.extend(self.maps.values())

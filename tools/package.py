@@ -77,6 +77,8 @@ CODE = (
     "fixtures/shore/Credits.json",
     "fixtures/fundus/Regie.yaml",
     "fixtures/fundus/Storyboard.md",
+    "projects/bandmaschine/Kartons.md",
+    "projects/bandmaschine/Kartons.yaml",
     "fixtures/workshop/Storyboard.md",
     "fixtures/workshop/Regie.yaml",
     "fixtures/workshop/Ventilator.kit.yaml",

@@ -144,7 +144,13 @@ def study(file, path=None, window=None, count=8, columns=4, cycle=False):
             raise ValueError(
                 "study a mesh without --window or --out for bounds. Use frame for a lit preview."
             )
-        return dict(file=src.name, sha256=checksum(src), **load_mesh(src).describe())
+        model = load_mesh(src)
+        info = model.describe()
+        if src.suffix.lower() == ".glb" and model.skin is None:
+            from .glb_aging import slot_report
+
+            info["aging_slots"] = slot_report(model)
+        return dict(file=src.name, sha256=checksum(src), **info)
     info = probe(src, window)
     out = dict(file=src.name, sha256=checksum(src), **info)
     if not path:

@@ -95,6 +95,8 @@ def plan(project):
     full_v = len(world.v) if world is not None else 0
     full_f = len(world.f) if world is not None else 0
     vertex_bytes = 48 + (12 if world is not None and world.auxiliary is not None else 0)
+    if world is not None and any(m.import_wear is not None for m in project.nodes.values()):
+        vertex_bytes += 16
     full_bytes = full_v * vertex_bytes + 12 * full_f
     light_bytes = full_v * 16 * (1 + len(project.scene.environment.circuits))
     stats = dict(

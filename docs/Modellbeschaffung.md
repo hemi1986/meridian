@@ -6,6 +6,53 @@ Ein Agent gibt die Aufgabe vor und stellt einen oder mehrere Kataloge bereit. Me
 
 Der [Bauteilkatalog](../fixtures/hardware/Katalog.yaml) bietet drei lokale Rezepte an. Bei `.kit.yaml` passt Meridian die in `sizing` deklarierten Maße an `props.ID.need.size_m` an. Die fertigen Außenmaße zählen für die Auswahl. `selection.json` nennt die gemessenen Werte, den ursprünglichen Kandidaten und für angepasste Modelle eine Varianten-ID. Ein festgelegter SHA-256-Wert muss zum gebauten `.mprop` passen. Der exportierte Katalog enthält feste Varianten. Die [Anleitung mit Beispiel](Bauteile.md) zeigt den vollständigen Ablauf.
 
+## Alterung von GLB-Modellen
+
+Für einen ersten Versuch brauchst du das mitgelieferte [Storyboard](../projects/bandmaschine/Kartons.md) und die [Regie](../projects/bandmaschine/Kartons.yaml). Beide Schachteln beziehen sich auf dieselbe Datei. Das Archivexemplar bleibt intakt, das Fundstück bekommt Druckstellen und eine stumpfe Oberfläche.
+
+```powershell
+python studio.py study projects/bandmaschine/assets/references/rc11ef59d0154.glb --json
+python studio.py design projects/bandmaschine/Kartons.md --guide projects/bandmaschine/Kartons.yaml --out Arbeit/Kartons --preview-height 180 --json
+python studio.py compile Arbeit/Kartons/shoot/sets/set --json
+```
+
+In `study` zeigt `aging_slots` die aktiven Materialien. `m0` ist Material Nummer 0 aus der Datei. Der Name und die Zuordnung bleiben erhalten, wenn weitere Modelle ins Set kommen. Das Beispiel erkennt „Printed board“ als `paper`. Die Erkennung verwendet Materialnamen und PBR-Eigenschaften. Ein Name wie „Material.001“ gibt wenig Aufschluss. Bei `auto` entscheidet der Renderer anhand des Metallwerts an der jeweiligen Texturstelle. Prüfe deshalb die Zuordnung am Modell.
+
+### Regie für einen Agenten
+
+Setze `glb_aging` vor `breakdown` oder `design` auf die oberste Ebene der Regie. Ein kompletter Eintrag unter `props.ID.glb_aging` ersetzt die allgemeine Vorgabe für dieses Modell. Die folgenden Zeilen zeigen einen Ausschnitt für ein Gehäuse mit zwei Materialien.
+
+```yaml
+glb_aging: {wear: 0.53, damage: 0.12, seed: 378}
+props:
+  gehaeuse:
+    glb_aging:
+      wear: 0.78
+      damage: 0.65
+      seed: 901
+      surfaces: {m0: painted-metal}
+      protect: [m1]
+```
+
+- **Oberfläche** · `wear` von 0 bis 1 regelt Schmutz, abgeriebenen Lack, Oxidation und Glanz. Prüfe feine Spuren im gerenderten Bild. Die CPU-Vorschau zeigt die Form und die grobe Färbung.
+- **Form** · `damage` von 0 bis 1 setzt lokale Dellen und Knicke. Die Stärke hängt von Modellgröße, Material und Position ab. Auflage und Übergänge zu geschützten Teilen begrenzen den Eingriff. Mit `damage: 0` bleibt die Geometrie unverändert.
+- **Wiederholung** · Bei gleichem Modell, gleicher Ausrichtung im Import, gleichen Maßen und identischen Einstellungen bleiben die Schäden am Objekt. Verwende für Anschlussaufnahmen denselben `seed` und denselben Szenen-Seed. Gib einem weiteren Exemplar für andere Dellen einen eigenen Seed. Ohne Alterungs-Seed gilt 0.
+- **Materialwahl** · `surfaces` akzeptiert `auto`, `painted-metal`, `steel`, `zinc`, `copper`, `wood`, `stone`, `plastic`, `leather`, `fabric`, `paper` und `rubber`. Verwende `protect` für unversehrte Materialien. Die IDs sind dateispezifisch. Ein Etikett innerhalb derselben Farbtextur lässt sich damit nicht separat ausschließen.
+
+Bei eigenem Set steht dieselbe Einstellung unter `params.aging` an der Instanz von `library.glb@1`. In einer Kopie der [Bandmaschine](../projects/bandmaschine/studio/scene.yaml) kannst du etwa beim Objekt `package` dessen `params` ersetzen.
+
+```yaml
+params:
+  source: rc11ef59d0154
+  aging: {wear: 0.82, damage: 0.90, seed: 378}
+```
+
+### Abnahme und Grenzen
+
+`source-props` prüft die tatsächlichen Außenmaße und das Dreiecksbudget nach der Verformung. Prüfe `selection.json` und im neuen `breakdown.json` den Eintrag `objects.ID.model.aging`. Die Quelldatei bleibt unter ihrer ursprünglichen SHA-256 im Katalog. Zur Wiederverwendung des Zustands die Regie oder das fertige Set aufheben. Im kompilierten Set zeigt `meshes.ID.aging` unter anderem `slots`, `source_triangles`, `max_shift_m` und bei Treffern `strength_scale`. Ein Wert unter 1 zeigt, dass Meridian die Delle zum Schutz schmaler Dreiecke begrenzt hat.
+
+Meridian verfeinert bei Bedarf lange Dreieckskanten in der Nähe eines Treffers. Die Interpolation erhält die Farb- und Okklusionskoordinaten und die Deckkraft. Ab 155.000 Dreiecken verwendet das Modell für die Verformung sein bestehendes Netz. Maskierte, leuchtende und lichtdurchlässige Materialien sind geschützt. Skins und Morphs gehören zu `library.actor@1`. Schäden an starren Modellen sind statisch. Es gibt keine Bruchsimulation oder automatische Anpassung separat montierter Zubehörteile. Prüfe daher auch den Sitz angrenzender Gegenstände. Für Baupläne aus `.kit.yaml` gilt weiterhin [kit_aging](Bauteile.md#alterung-und-schäden).
+
 ## Eine echte GLB-Lieferung ausprobieren
 
 Die [Zeittabelle](../fixtures/sourcing/Storyboard.md) verlangt eine Modelllaterne auf der Werkbank. Die [Regie](../fixtures/sourcing/Regie.yaml) kennt Funktion, zwei Zielmaße, drei benötigte Texturkarten und das Dreiecksbudget. Der [Beispielkatalog](../fixtures/sourcing/Katalog.yaml) nennt das Objekt auf Englisch. Die Funktion `street-light` verbindet beide Seiten.

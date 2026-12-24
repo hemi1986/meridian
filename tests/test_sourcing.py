@@ -12,6 +12,7 @@ from meridian.breakdown import breakdown
 from meridian.design import design
 from meridian.io import checksum, read, write, write_yaml
 from meridian.model_fetch import Transfers
+from meridian.project import Project
 from meridian.prop_library import MeshFile, PropEntry, inspect_prop
 from meridian.sourcing import acquire
 from tools.make_carton import carton
@@ -38,7 +39,7 @@ class Sourcing(unittest.TestCase):
             sha256=checksum(self.mesh),
         )
 
-    def plan(self, **changes):
+    def plan(self, glb_aging=None, **changes):
         path = self.root / "Story.md"
         write(
             path,
@@ -62,11 +63,38 @@ Werkstatt.
             guide,
             dict(
                 density="bare",
+                glb_aging=glb_aging,
                 props=dict(tape=dict(words=["Tonbandschachtel"], need=need)),
                 shots={"shot-001": {"target": "tape", "radius": 0.128}},
             ),
         )
         return breakdown(path, self.root / "order", guide=guide)
+
+    def test_source_aged_glb_keep_hash_and_budget_for_subdivision(self):
+        opts = dict(wear=0.81, damage=0.9, seed=378)
+        write_yaml(self.catalog, dict(version=1, models=dict(box=self.offer)))
+        order = self.plan(glb_aging=opts)
+        result = acquire(order["report"], self.root / "stock", catalog=[self.catalog])
+        self.assertTrue(result["ready"])
+        model = read(result["report"])["objects"]["tape"]["model"]
+        self.assertEqual(model["sha256"], self.offer["sha256"])
+        self.assertEqual(model["aging"]["slots"]["m0"]["surface"], "paper")
+        self.assertGreater(model["triangles"], model["aging"]["source_triangles"])
+        draft = design(result["report"], self.root / "draft", preview_height=0)
+        self.assertTrue(draft["staged"])
+        p = Project(self.root / "draft/shoot/sets/set")
+        p.compile()
+        self.assertEqual(len(p.nodes["tape"].f), model["triangles"])
+        self.assertEqual(p.nodes["tape"].aging_report, model["aging"])
+        np.testing.assert_allclose(np.ptp(p.nodes["tape"].v[:, :3], axis=0), model["size_m"], rtol=1.0e-6)
+
+    def test_aged_import_cannot_bypass_triangle_limit(self):
+        write_yaml(self.catalog, dict(version=1, models=dict(box=self.offer)))
+        order = self.plan(glb_aging=dict(damage=0.9, seed=378), max_triangles=70)
+        result = acquire(order["report"], self.root / "stock", catalog=[self.catalog])
+        self.assertFalse(result["ready"])
+        row = read(result["selection"])["decisions"]["tape"]["candidates"][0]
+        self.assertIn("triangle_budget", row["issues"])
 
     def test_select_fit_and_replay_without_supplier(self):
         order = self.plan()

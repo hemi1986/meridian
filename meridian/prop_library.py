@@ -16,6 +16,7 @@ from pydantic import Field, model_validator
 
 from .aging import Aging
 from .forge import load_mesh
+from .glb_aging import ImportAging
 from .io import checksum, local, publish, read, safe_name, write_json, write_yaml
 from .spec import FinishMap, ModelAxes, Name, Provenance, Record, Reference
 
@@ -81,6 +82,7 @@ class Need(Record):
 
 
 class PropEntry(ModelAxes):
+    glb_aging: ImportAging | None = Field(None, exclude_if=lambda value: value is None)
     kit_aging: Aging | None = Field(None, exclude_if=lambda x: x is None)
     words: list[Annotated[str, Field(min_length=1, max_length=96)]] = Field(
         default_factory=list, max_length=32
@@ -197,6 +199,15 @@ def inspect_prop(name, entry, folder, root=None, dimensions=None):
         params.update(origin=entry.pivot, scale=scale)
         if entry.up != "+y" or entry.front != "+z":
             params.update(up=entry.up, front=entry.front)
+    aging = None
+    if ext == ".glb" and entry.glb_aging and entry.glb_aging.enabled:
+        from .glb_aging import inspect
+
+        lo_m, hi_m, details["vertices"], details["triangles"], aging = inspect(
+            model, params, entry.glb_aging
+        )
+        size = hi_m - lo_m
+        params["aging"] = entry.glb_aging.model_dump(exclude_none=True)
     info = dict(
         id=key,
         sha256=sha,
@@ -221,6 +232,10 @@ def inspect_prop(name, entry, folder, root=None, dimensions=None):
         )
         info["materials"] = material_report(model)
         info["center_m"] = (((low + high) / 2 - pivot) * scale).tolist()
+        if aging is not None:
+            info["aging"] = aging
+            info["center_m"] = ((lo_m + hi_m) * 0.5).tolist()
+            info["alignment"]["bottom_m"] = float(lo_m[1])
     elif spec.provenance:
         info["center_m"] = ((np.asarray(details["lower"]) + details["upper"]) * 0.5).tolist()
     if spec.provenance:

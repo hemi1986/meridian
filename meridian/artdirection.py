@@ -16,6 +16,7 @@ from pydantic import Field, model_validator
 
 from .aging import Aging
 from .briefing import story_lines
+from .glb_aging import ImportAging
 from .inscriptions import FOLDERS, read_marks
 from .layout import Pair, Relative, Zone, depths
 from .prop_library import PropEntry
@@ -529,6 +530,7 @@ class Framing(Record):
 
 class Guide(Record):
     version: Literal[1] = 1
+    glb_aging: ImportAging | None = Field(None, exclude_if=lambda value: value is None)
     kit_aging: Aging | None = Field(None, exclude_if=lambda value: value is None)
     setting: Setting | None = None
     seed: int | None = Field(None, ge=0, le=4294967295, strict=True)
@@ -600,6 +602,13 @@ class Guide(Record):
                 )
             if key in self.exclude or entry.kind in self.exclude:
                 raise ValueError(f"{key}: requested and excluded")
+        if self.glb_aging is not None:
+            self.props = {
+                name: prop.model_copy(update={"glb_aging": self.glb_aging})
+                if prop.glb_aging is None and (not prop.mesh or prop.mesh.file.lower().endswith(".glb"))
+                else prop
+                for name, prop in self.props.items()
+            }
         if self.kit_aging is not None:
             # Carry the default into portable, unresolved slots. A per-object
             # policy takes precedence. Finished meshes are never weathered twice.

@@ -43,6 +43,7 @@ from .generators import (
     works,
 )
 from .generators import hardware as hw
+from .glb_aging import ImportAging
 from .skin import ActorSpec
 from .spec import Color, Industrial, ModelAxes, Pane, Point, Pose, Record, RefId
 
@@ -525,6 +526,7 @@ class ToolCase(Record):
 
 class Prop(ModelAxes):
     source: RefId
+    aging: ImportAging | None = Field(None, exclude_if=lambda x: x is None or not x.enabled)
     origin: Literal["authored", "center", "base", "foot"] = "authored"
     scale: float = Field(1.0, gt=0.00001, le=500)
 
@@ -1754,7 +1756,7 @@ ASSETS = {
         family="prop",
     ),
     "library.glb@1": Recipe(
-        "Pinned self-contained GLB (OPAQUE or MASK). Mesh reference, metres, +Y up, transform as one rigid object.",
+        "Pinned self-contained rigid GLB (OPAQUE or MASK), metres, +Y up. Optional aging in object space. Use study for material slots.",
         Prop,
         glb.build,
         family="glb",

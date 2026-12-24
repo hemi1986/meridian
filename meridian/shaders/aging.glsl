@@ -1,6 +1,6 @@
-// Additional exposure on a weathered kit. Coordinates are in upright object metres.
+// Additional exposure on a weathered prop. Coordinates are in upright object metres.
 // No screen noise or frame counter. The pressure mask comes from the actual impacts.
-void ageFinish(inout vec3 base, inout vec3 N, inout float rough,
+void ageFinish(int substrate, inout vec3 base, inout vec3 N, inout float rough,
                inout float metal, inout float coat, inout float cavity){
     vec3 x=localPoint;
     vec3 dx=dFdx(x), dy=dFdy(x);
@@ -31,10 +31,10 @@ void ageFinish(inout vec3 base, inout vec3 N, inout float rough,
     float aa=.012+min(.061,px*8.);
     float height=-.000059*age*fleck;
     float tooth=.061*age;
-    bool paint=kind==CAST||kind==ENAMEL||kind==FASCIA||kind==LIVERY||
-               kind==CARPAINT||kind==LACQUER||kind==PORCELAIN||kind==PRESSED;
-    bool alloy=kind==ZINC||kind==STEELWORK||kind==BRIGHTWORK||kind==TINPLATE||
-               kind==BRASS||kind==COPPER;
+    bool paint=substrate==CAST||substrate==ENAMEL||substrate==FASCIA||substrate==LIVERY||
+               substrate==CARPAINT||substrate==LACQUER||substrate==PORCELAIN||substrate==PRESSED;
+    bool alloy=substrate==ZINC||substrate==STEELWORK||substrate==BRIGHTWORK||substrate==TINPLATE||
+               substrate==BRASS||substrate==COPPER;
     // Fallen dust loses its clear reflection first, before the coating breaks.
     base*=1.-age*(.266*soil+.138*run);
     base=mix(base,vec3(.243,.196,.137)*(.4+.82*cloud.a),.233*powder);
@@ -52,10 +52,10 @@ void ageFinish(inout vec3 base, inout vec3 N, inout float rough,
         float corrosion=sat(.52*grit.corrosion+.26*flecks.corrosion+.25*cloud.w);
         vec3 oxide=mix(vec3(.016,.006,.003),vec3(.307,.079,.014),smoothstep(.28,.756,corrosion));
         vec3 stain=vec3(.246,.102,.034);
-        if(kind==COPPER||kind==BRASS){
+        if(substrate==COPPER||substrate==BRASS){
             oxide=mix(vec3(.032,.067,.039),vec3(.148,.285,.212),corrosion);
             stain=vec3(.119,.161,.072);
-        }else if(kind==ZINC){
+        }else if(substrate==ZINC){
             oxide=mix(vec3(.062,.066,.059),vec3(.394,.381,.337),corrosion);
         }
         base=mix(base,stain,halo*(.203+.29*run));
@@ -69,12 +69,12 @@ void ageFinish(inout vec3 base, inout vec3 N, inout float rough,
         height+=.00023*primer-.00057*lost-.00017*lost*grit.corrosion;
         tooth+=.25*lost+.046*primer;
         cavity*=1.-.19*lost*fleck;
-    }else if(kind==LEATHER||kind==TEXTILE||kind==VULCANIZED||kind==GUM||kind==PHENOLIC){
+    }else if(substrate==LEATHER||substrate==TEXTILE||substrate==VULCANIZED||substrate==GUM||substrate==PHENOLIC){
         vec2 st=w.y>.52?x.xz:w.x>.52?x.zy:x.xy;
         float folds=texture(randomMap,st*vec2(.968,3.8)+.12).a;
         float crack=age*edgeBand(folds+.27*stress+.11*fleck,.912,.984,aa);
         float rub=age*edgeBand(field+.174*edge+.188*stress+.194*spots.scar,.694,.754,aa);
-        vec3 fibres=(kind==LEATHER||kind==TEXTILE)?vec3(.275,.148,.066):vec3(.082,.073,.064);
+        vec3 fibres=(substrate==LEATHER||substrate==TEXTILE)?vec3(.275,.148,.066):vec3(.082,.073,.064);
         base=mix(base,fibres*(.61+.56*grit.corrosion),.78*rub);
         base*=1.-.65*crack;
         rough=mix(rough,.87,.82*rub+.15*crack);

@@ -1,0 +1,33 @@
+version: 1
+setting: workshop
+seed: 378
+density: bare
+glb_aging: {wear: 0.82, damage: 0.90, seed: 378}
+props:
+  archiv:
+    words: [Archivexemplar]
+    on: table
+    glb_aging: {wear: 0, damage: 0}
+    mesh:
+      file: assets/references/rc11ef59d0154.glb
+      sha256: c11ef59d0154d2ba33edaeca50b9b5ec6ad0c49421d01261faacbcad8560eae6
+      origin: authored
+      rights: own
+      credit: "Meridian · Original M26 · tools/make_carton.py"
+      use: Tonbandschachtel aus dem Archiv auf der Werkbank vergleichen.
+  fund:
+    words: [Fundstück]
+    on: table
+    mesh:
+      file: assets/references/rc11ef59d0154.glb
+      sha256: c11ef59d0154d2ba33edaeca50b9b5ec6ad0c49421d01261faacbcad8560eae6
+      origin: authored
+      rights: own
+      credit: "Meridian · Original M26 · tools/make_carton.py"
+      use: Tonbandschachtel aus dem Archiv auf der Werkbank vergleichen.
+objects:
+  archiv: {at: [-0.16, 0.05], yaw: -5}
+  fund: {at: [0.16, 0.05], yaw: -5}
+shots:
+  shot-001: {target: archiv, mode: approach, pitch: 53, yaw: 10, radius: 0.154, fov: 34, fill: 0.80, travel: 0.07, iris_mm: 2}
+  shot-002: {target: fund, mode: approach, pitch: 53, yaw: 10, radius: 0.154, fov: 34, fill: 0.80, travel: 0.07, iris_mm: 2}

@@ -36,6 +36,11 @@ def summarize(project):
                 indices=array_sha(mesh.f),
                 auxiliary=array_sha(getattr(mesh, "auxiliary", None)),
                 circuits=array_sha(getattr(mesh, "circuits", None)),
+                **(
+                    {"import_wear": array_sha(mesh.import_wear)}
+                    if getattr(mesh, "import_wear", None) is not None
+                    else {}
+                ),
             )
         models[name] = seen[id(mesh)]
     matrices = project.rig.matrices(0)

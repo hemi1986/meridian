@@ -40,7 +40,11 @@ Setze im Objekt die erhaltene ID als `params.source` und zusätzlich in `refs` e
 
 `origin: base` versetzt die Mitte der Unterseite auf den Ursprung. `center` verwendet die Mitte der umschließenden Box. `authored` bewahrt den exportierten Bezugspunkt. Prüfe nach `compile` die lokalen Maße und nach `inspect` die Weltlage. Vergleiche Vorder- und Rückseite, Lesbarkeit, Glanz und Kontakt mit der Auflage. Halte Dateihash und Maßannahmen fest.
 
-## Starre Requisiten
+## Alterung starrer GLB-Modelle
+
+Lies in `study DATEI.glb --json` die `aging_slots`. Prüfe für jede aktive Materialnummer den Namen, `surface` und `reason`. Wenn das Storyboard Schäden verlangt, ergänze vor `breakdown` die [Alterung](../../../docs/Modellbeschaffung.md#alterung-von-glb-modellen) in der Regie, etwa `glb_aging: {wear: 0.62, damage: 0.24, seed: 378}`. Für ein abweichendes Objekt ersetzt `props.ID.glb_aging` die globale Vorgabe. Trage dateispezifische `surfaces` und `protect` nur dort ein. Verwende bei einem bereits aufgebauten `library.glb@1` im Set `params.aging`.
+
+Kontrolliere nach `source-props` die tatsächliche Dreieckszahl, Auflage und Außenmaße sowie `objects.ID.model.aging`. Die SHA-256 gilt weiterhin für das ursprüngliche GLB. Sichere für den nächsten Dreh auch die Regie. Das [Beispiel mit zwei Kartons](../../../projects/bandmaschine/Kartons.yaml) zeigt zwei Zustände derselben Quelle.
 
 ## Offene Objektaufträge beschaffen
 

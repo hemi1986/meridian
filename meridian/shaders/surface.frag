@@ -23,6 +23,9 @@ in vec3 p, localPoint, n, tint;
 in vec4 gi;
 in vec2 uv, aoUV;
 in vec2 aging;
+#ifdef IMPORT_WEAR
+flat in int importedFinish;
+#endif
 in float opacity;
 flat in int kind;
 layout(location=0) out vec4 outColor;
@@ -453,7 +456,7 @@ void main(){
     }else if(kind>=160){
         workshop(a, N, V, rough, metal, microN, patina, cavity, emit, water);
     }
-    if(aging.y>0.) ageFinish(a,N,rough,metal,clearLayer,cavity);
+    if(kind>=160 && aging.y>0.) ageFinish(kind,a,N,rough,metal,clearLayer,cavity);
     if(imported(kind)){
         int layer=kind-32;
         vec4 params=texelFetch(propLayers,ivec2(layer,0),0);
@@ -513,6 +516,19 @@ void main(){
             }
 #endif
         }else{microN=vec2(0.);optics.y=0.;}
+#ifdef IMPORT_WEAR
+        if(importedFinish!=0){
+            // Resolve mixed materials from the sampled ORM, then weather the
+            // authored base and both clearcoat paths in place.
+            int finish=importedFinish==DIAL?(metal>.55?STEELWORK:PHENOLIC):importedFinish;
+            float retention=1.;
+            ageFinish(finish,a,N,rough,metal,retention,cavity);
+            optics.z*=retention;
+#ifdef GLTF_VARNISH
+            top.x*=retention;
+#endif
+        }
+#endif
     }
     emit*=luminosity;
     behind*=luminosity;

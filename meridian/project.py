@@ -99,6 +99,8 @@ class Mesh:
     f: np.ndarray
     auxiliary: np.ndarray | None = None
     circuits: np.ndarray | None = None
+    import_wear: np.ndarray | None = None
+    aging_report: dict | None = None
 
     def summary(self):
         kinds = np.unique(self.v[:, 11]).astype(int).tolist()
@@ -111,6 +113,7 @@ class Mesh:
             upper=self.v[:, :3].max(0),
             materials=kinds,
             finish_slots=finishes.slots(kinds),
+            **({"aging": self.aging_report} if self.aging_report is not None else {}),
         )
 
 
@@ -161,12 +164,18 @@ class Project:
     def mesh(self, asset, params, seed, draw, finish_map=None, edge_mm=0.0):
         # Limit the geometry dependency set to the selected builder. Changing a
         # room prop must not evict station meshes.
+        # A GLB variant shares only the original, undeformed disk cache. Material
+        # offsets, axis conversion and measured scale are part of that cache key.
+        glb_policy = params.get("aging") if asset == "library.glb@1" else None
+        raw_params = {k: v for k, v in params.items() if k != "aging"} if glb_policy else params
         key = digest(
-            asset, params, seed, revision("geo.py", "generators/hardware.py", *builder_sources(draw))
+            asset, raw_params, seed, revision("geo.py", "generators/hardware.py", *builder_sources(draw))
         )
         if edge_mm:
             key = digest(key, "edge-mm", edge_mm, revision("generators/finishes.py"))
         raw_key = key
+        if glb_policy:
+            key = digest(key, glb_policy, revision("glb_aging.py", "aging.py", "generators/finishes.py"))
         stamp = self.models[params["source"]].info.aging if asset == "library.prop@1" else None
         if finish_map:
             key = digest(raw_key, finish_map, revision("generators/finishes.py"))
@@ -184,7 +193,7 @@ class Project:
             except (ValueError, KeyError, OSError, EOFError):
                 v = None
         if v is None:
-            inputs = params.copy()
+            inputs = raw_params.copy()
             if asset in ("library.glb@1", "library.actor@1", "library.plate@1", "library.prop@1"):
                 inputs["model"] = self.models[inputs["source"]]
             # Props have already passed the mesh and normal checks. Preserve
@@ -229,7 +238,15 @@ class Project:
                 from .aging import register
 
                 local_points = register(v, channels, stamp)
-        item = Mesh(asset, key, v, f, local_points)
+        import_wear = report = None
+        if glb_policy:
+            from .glb_aging import ImportAging, dress
+
+            model = self.models[params["source"]]
+            v, f, local_points, import_wear, report = dress(
+                model, v, f, ImportAging.model_validate(glb_policy)
+            )
+        item = Mesh(asset, key, v, f, local_points, import_wear=import_wear, aging_report=report)
         self.meshes[key] = item
         return item
 
@@ -268,7 +285,7 @@ class Project:
                 mesh = Mesh(mesh.name, unique, vertices, mesh.f)
             if recipe(obj.asset).family in ("glb", "actor"):
                 coords = self.models[params["source"]].auxiliary
-                if coords is not None:
+                if coords is not None and mesh.auxiliary is None:
                     if len(coords) != len(mesh.v):
                         raise ValueError("inconsistent secondary vertex data")
                     mesh = Mesh(mesh.name, mesh.key, mesh.v, mesh.f, coords)
@@ -285,6 +302,8 @@ class Project:
                     mesh.f,
                     mesh.auxiliary,
                     np.full(len(mesh.v), channel, np.int32),
+                    mesh.import_wear,
+                    mesh.aging_report,
                 )
             # Keep the reference plane consistent for probes, direct, depth
             # and forward passes. Check the final transform even for a tiled

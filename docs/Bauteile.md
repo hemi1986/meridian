@@ -39,6 +39,8 @@ props:
 
 `kit_aging` gilt für Requisiten aus `.kit.yaml`. Die allgemeine Raumalterung `wear` in der Regie bleibt davon unabhängig. Verwende den ursprünglichen Katalog mit Rezepten für `source-props`. Prüfe danach `objects.rollwagen.model.aging` und `size_m` im neuen `breakdown.json`. In einem fertigen `.mprop` sind die Verformungen bereits gespeichert. Für eine andere Variante baue das Rezept erneut. Ein importiertes GLB erhält durch diese Option keine Schäden.
 
+Bei [importierten GLB-Modellen](Modellbeschaffung.md#alterung-von-glb-modellen) übernimmt `glb_aging` die Alterung. Dort kannst du ganze Materialien anhand ihrer Nummer im GLB schützen.
+
 Für einen einzelnen Bauplan steht `aging` auf derselben Ebene wie `parts`. Hier bleiben die Rollen und die Streben des Wagens unbeschädigt und sauber.
 
 ```yaml
