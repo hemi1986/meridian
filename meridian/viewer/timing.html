@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meridian · Regie</title>
+<style>
+:root{color-scheme:dark;--base:#111416;--line:#31373a;--fg:#f0ede6;--sub:#a7afb2;--cue:#ffbd66;--label:192px;--x:0%;font:15px/1.45 "Segoe UI",sans-serif;background:var(--base);color:var(--fg)}
+*{box-sizing:border-box}
+body{margin:0 auto;width:min(1310px,96%);padding:22px 10px 38px}
+header,.transport,.sub,.barhead,.badge{display:flex;align-items:center;gap:12px}
+header{margin-bottom:20px;justify-content:space-between}
+.badge,.micro{font-size:11px;font-weight:650;letter-spacing:1.9px;text-transform:uppercase}
+.badge{color:var(--cue)}.badge svg{width:26px;height:24px}
+h1{font-size:clamp(20px,2.1vw,31px);letter-spacing:-.7px;font-weight:580;margin:6px 0 0}
+h2{font-size:16px;margin:0;font-weight:600;letter-spacing:.1px}
+.mono,output,time,.badge span{font:13px/1.5 Consolas,monospace;font-variant-numeric:tabular-nums;letter-spacing:.15px}
+.meta{color:var(--sub);text-align:right}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(258px,27%,337px);gap:20px}
+.screen{background:black;display:grid;place-items:center;aspect-ratio:16/9;min-width:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+video{display:block;width:100%;height:100%;object-fit:contain;min-height:0;cursor:pointer}
+#slate{padding:10%;width:100%;height:100%;background:radial-gradient(ellipse at 70% 105%,#244044,#101719 82%);display:flex;flex-direction:column;justify-content:center}
+#slate strong{font-size:clamp(24px,4vw,48px);font-weight:550;letter-spacing:-1px}
+[hidden]{display:none!important}
+aside{display:flex;flex-direction:column;min-height:0;height:100%;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#1a1e21}
+#brief{padding:18px 19px 14px;border-bottom:1px solid var(--line)}
+#brief .micro{color:var(--cue)}
+#shot{font-size:22px;margin:3px 0 6px;font-weight:600}
+#note{margin:0;color:#d4d7d6;font-size:14px;line-height:1.45}
+aside h2{padding:13px 19px 7px}
+#marks{flex:1 1 0;overflow:auto;padding:2px 8px 8px}
+button,input,select{font:inherit;color:inherit}
+button,select{cursor:pointer;border:1px solid var(--line);border-radius:5px;background:#1c2124;padding:7px 12px}
+button:hover,select:hover{background:#30373c;color:white}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cue);outline-offset:1px}
+#marks button{background:transparent;display:flex;gap:9px;justify-content:space-between;align-items:center;border:0;width:100%;padding:7px 11px;text-align:left;overflow-wrap:anywhere;font-size:14px}
+#marks time{color:var(--sub);white-space:nowrap}
+#marks button[aria-current=true],#marks button:hover{background:#393127;color:var(--cue)}
+#marks [aria-current=true] time{color:inherit}
+.transport{margin:15px 0 24px;gap:6px}
+.transport button{padding:8px 10px;display:grid;place-items:center}
+.transport button svg{width:17px;height:17px;fill:currentColor}
+#play{background:var(--cue);border-color:transparent;color:#151618;padding:9px 16px}
+#play:hover{background:#ffd59c}
+#seek{accent-color:var(--cue);min-width:52px;cursor:pointer;flex:1;margin:0 12px}
+output{min-width:7em;color:var(--cue);font-size:15px}
+select{font-size:13px;height:35px}
+#bars{position:relative;max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:7px;background:#181b1e;scrollbar-color:#485054 #14171a}
+.barhead{justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+#filters{display:flex;gap:6px;flex-wrap:wrap}
+#filters button{font-size:12px;border-color:transparent;background:transparent;padding:4px 8px;color:var(--sub)}
+#filters button::before{content:"";display:inline-block;width:7px;height:7px;background:var(--ink,#c5cecc);border-radius:2px;margin-right:6px}
+#filters button[aria-pressed=true],#filters button:hover{background:#282f32;color:#fff;border:1px solid #444d4f}
+.row{height:31px;display:grid;grid-template-columns:var(--label) minmax(0,1fr);align-items:stretch}
+.row+.row{border-top:1px solid #272d30}
+.row .name{border-right:1px solid var(--line);padding:5px 12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rail{position:relative;cursor:crosshair;background-image:linear-gradient(to right,#ffffff0c 1px,transparent 1px);background-size:var(--grid) 100%}
+.rail:after{content:"";width:2px;position:absolute;left:var(--x);inset-block:0;background:#ffeaca;pointer-events:none;z-index:2}
+.block{position:absolute;height:70%;top:15%;border-radius:3px;padding:1px 5px;font:12px/1.5 Consolas,monospace;white-space:nowrap;overflow:hidden;border:0;min-width:3px;cursor:pointer;background:color-mix(in srgb,var(--ink) 35%,#15191b);border-left:2px solid var(--ink);text-align:left;color:#fff}
+.block:hover,.block.active{background:var(--ink);color:#0d1416}
+.block i{position:absolute;top:2px;width:2px;height:4px;background:var(--ink);pointer-events:none}
+.active i{background:#181b1e}
+#cuts{position:sticky;top:0;background:#272e32;z-index:3;height:36px;border-bottom:1px solid #3c4449}
+#cuts .name{padding-top:8px;color:var(--sub)}
+footer{color:var(--sub);margin-top:11px;font-size:12px}
+@media(min-width:950px){.screen{max-height:50vh;width:100%}video{max-height:50vh}main{grid-template-columns:minmax(0,1fr) clamp(302px,31%,385px)}}
+@media(max-width:770px){:root{--label:124px}body{padding:14px 5px}main{grid-template-columns:1fr;gap:12px}.meta{display:none}aside{height:auto}#brief{padding:10px 15px}#shot{font-size:19px}#marks{display:flex;overflow:auto;flex:0 0 auto;padding:6px}#marks button{white-space:nowrap;gap:7px}aside h2{display:none}#seek{flex-basis:100%;order:3;margin:10px 3px 0}.transport{flex-wrap:wrap;margin-bottom:18px}.transport select{margin-left:auto}.row .name{font-size:11px;padding:7px 8px}#bars{max-height:51vh}#filters{gap:1px}footer{display:none}}
+</style>
+<body>
+<header>
+<div><div class="badge"><svg viewBox="0 0 31 26" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M2 23V4l13.5 16L29 4v19M9 23V13m13 10V13"/></svg>Meridian <span> / </span> Regie</div><h1 id="title"></h1></div>
+<div class="meta mono" id="meta"></div>
+</header>
+<main>
+<div class="screen">
+<video id="film" hidden playsinline muted preload="auto" aria-label="Filmvorschau"></video>
+<div id="slate"><span class="micro" id="state">Zeitplan</span><strong id="board"></strong><span id="counter" class="mono"></span></div>
+</div>
+<aside>
+<div id="brief"><div id="number" class="micro"></div><div id="shot"></div><p id="note"></p></div>
+<h2 class="micro" id="listname">Einsätze</h2><nav id="marks" aria-label="Einsätze"></nav>
+</aside>
+</main>
+<div class="transport">
+<button id="play" aria-label="Abspielen" title="Leertaste"><svg viewBox="0 0 18 18"><path id="icon" d="M4 1 L17 9 L4 17Z"/></svg></button>
+<button id="prev" aria-label="Ein Bild zurück" title="Pfeil links"><svg viewBox="0 0 18 18"><path d="M2 2h2v14H2zM16 2L5 9l11 7z"/></svg></button>
+<button id="next" aria-label="Ein Bild weiter" title="Pfeil rechts"><svg viewBox="0 0 18 18"><path d="M14 2h2v14h-2zM2 2l11 7-11 7z"/></svg></button>
+<input id="seek" type="range" min="0" value="0" step="1" aria-label="Zum Bild springen">
+<output id="frame" for="seek"></output>
+<select aria-label="Geschwindigkeit" id="speed"><option value=".25">¼ ×</option><option value=".5">½ ×</option><option value="1" selected>1 ×</option></select>
+</div>
+<div class="barhead"><h2>Spuren</h2><div id="filters" role="group" aria-label="Spuren filtern"></div></div>
+<section id="bars" aria-label="Zeitachse"></section>
+<footer>Die Bildzählung beginnt bei 0. Klicke auf eine Spur, um zum Einsatz zu springen. Mit den Pfeiltasten gehst du bildweise vor und zurück. Die Leertaste startet und pausiert.</footer>
+<script>
+"use strict";
+const d=/*TIMING*/null;
+const el=id=>document.getElementById(id);
+const mk=(p,t,cls,label)=>{
+  const n=document.createElement(t); if(cls)n.className=cls;
+  if(label!=null)n.textContent=label; p.appendChild(n);return n;
+};
+const film=el('film'), seek=el('seek'), bars=el('bars'), end=d.frames-1, fps=d.fps;
+const fmt=i=>String(i).padStart(Math.max(3,String(end).length),'0');
+const pc=i=>100*i/d.frames+'%';
+const sec=i=>(i/fps).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' s';
+document.title=d.title+' · Meridian';
+el('title').textContent=d.title;seek.max=end;
+el('meta').textContent=d.frames+' Bilder  /  '+fps+' fps  /  '+sec(d.frames);
+bars.style.setProperty('--grid',pc(fps));
+let marks=Object.entries(d.marks).sort((a,b)=>a[1]-b[1]);
+if(!marks.length){marks=d.shots.map(s=>[s.id,s.first]);el('listname').textContent='Einstellungen'}
+for(const [name,t] of marks){
+  const n=mk(el('marks'),'button','',name); n.onclick=()=>jump(t); n.title=sec(t);
+  mk(n,'time','','F '+fmt(t));
+}
+const colors={camera:['Kamera','#7aaff7'],path:['Wege','#63c7c3'],clip:['Clips','#eb938a'],joint:['Gelenke','#ebafd5'],title:['Schrift','#c1a0ec'],light:['Licht','#ebb966'],effect:['Partikel','#b4d57c']};
+const groups=new Map();
+for(const tr of d.tracks){
+  const type=tr.kind in colors?tr.kind:'path';
+  if(!groups.has(type))groups.set(type,new Map());
+  const rows=groups.get(type);
+  const label=tr.joint?tr.target+' · '+tr.joint:tr.target;
+  if(!rows.has(label))rows.set(label,[]);
+  rows.get(label).push(tr);
+}
+const blocks=[];
+function line(type,name,spans){
+  const row=mk(bars,'div','row');row.dataset.type=type;
+  if(type==='cut')row.id='cuts';
+  const label=mk(row,'span','name mono',name);label.title=name;
+  const rail=mk(row,'div','rail');
+  rail.onclick=e=>jump(Math.floor(d.frames*(e.clientX-rail.getBoundingClientRect().left)/rail.clientWidth));
+  for (const tr of spans){
+    const {first:a,last:b}=tr, text=tr.id||tr.clip||tr.joint||tr.effect||(tr.kind==='axle'?'Achse':'');
+    const btn=mk(rail,'button','block'); const width=b+1-a;
+    btn.style.left=pc(a);btn.style.width=pc(width);
+    btn.style.setProperty('--ink',colors[type]?.[1]||'#f1c782');
+    btn.title=[name,text,'F '+a+' – '+b].filter(Boolean).join(' · ');
+    btn.setAttribute('aria-label',btn.title);
+    if(width/d.frames>.065)btn.textContent=text||a+' – '+b;
+    btn.onclick=e=>{e.stopPropagation();jump(a)};
+    for(const k of tr.keys||[]){const mark=mk(btn,'i');mark.style.left=100*(k-a+.5)/width+'%'}
+    blocks.push({a,b,btn});
+  }
+}
+line('cut','Schnitt',d.shots);
+for(const type of Object.keys(colors))for(const [name,spans] of groups.get(type)||[])line(type,name,spans);
+for(const type of ['all',...Object.keys(colors).filter(t=>groups.has(t))]){
+  const n=mk(el('filters'),'button','',colors[type]?.[0]||'Alle');
+  n.style.setProperty('--ink',colors[type]?.[1]||'#c5cecc');n.setAttribute('aria-pressed',type==='all');
+  n.onclick=()=>{
+    for(const b of el('filters').children)b.setAttribute('aria-pressed',b===n);
+    for(const r of bars.children)r.hidden=type!=='all'&&r.dataset.type!=='cut'&&r.dataset.type!==type;
+    bars.scrollTop=0;
+  };
+}
+let frame=-1, shot=-1, hasFilm=!!d.film, playing=false, start=0, from=0, raf;
+function draw(i){
+  i=Math.max(0, Math.min(end,i));if(frame===i)return;
+  frame=i;seek.value=i;el('frame').value='F '+fmt(i)+' / '+fmt(end);
+  el('counter').textContent=sec(i);bars.style.setProperty('--x',pc(i+.5));
+  const index=d.shots.findIndex(s=>i<=s.last);
+  if(index!==shot){
+    shot=index;const s=d.shots[shot];el('number').textContent='Einstellung '+String(shot+1).padStart(2,'0')+' / '+String(d.shots.length).padStart(2,'0')+'    ·    F '+s.first+' – '+s.last;
+    el('board').textContent=el('shot').textContent=s.id;el('note').textContent=s.note;
+  }
+  const current=marks.findLastIndex(m=>m[1]<=i);
+  Array.from(el('marks').children).forEach((n,j)=>n.setAttribute('aria-current',j===current));
+  for(const {a,b,btn} of blocks)btn.classList.toggle('active',i>=a&&i<=b);
+}
+function pause(){
+  playing=false;cancelAnimationFrame(raf);if(hasFilm)film.pause();
+  el('icon').setAttribute('d','M4 1 L17 9 L4 17Z');el('play').setAttribute('aria-label','Abspielen');
+}
+function jump(i){pause();draw(i);if(hasFilm)film.currentTime=(frame+.3)/fps}
+function tick(){
+  if(!playing)return;
+  const f=hasFilm?film.currentTime*fps:from+(performance.now()-start)*fps*Number(el('speed').value)/1000;
+  draw(Math.floor(f+.00001));if(f>=d.frames)pause();else raf=requestAnimationFrame(tick);
+}
+function toggle(){
+  if(playing){pause();return}
+  if(frame===end)jump(0);
+  start=performance.now();from=frame;playing=true;
+  el('icon').setAttribute('d','M3 2h4v14H3zM11 2h4v14h-4z');el('play').setAttribute('aria-label','Pausieren');
+  if(hasFilm)film.play().catch(()=>{if(film.paused)pause()});
+  tick();
+}
+if(hasFilm){
+  film.onerror=()=>{pause();hasFilm=false;film.hidden=true;el('slate').hidden=false;el('state').textContent='Film nicht verfügbar · Zeitplan'};
+  film.hidden=false; el('slate').hidden=true; film.src=d.film;
+  film.onended=()=>{pause();draw(end)};film.onclick=toggle;
+}
+seek.oninput=()=>jump(Number(seek.value));
+el('next').onclick=()=>jump(frame+1);el('prev').onclick=()=>jump(frame-1);
+el('play').onclick=toggle;
+el('speed').onchange=()=>{from=frame;start=performance.now();film.playbackRate=Number(el('speed').value)};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.code==='Space'){e.preventDefault();toggle()}
+  if(e.code==='ArrowRight'||e.code==='ArrowLeft'){e.preventDefault();jump(frame+(e.code==='ArrowRight'?1:-1))}
+});
+draw(0);
+</script>
+</body>
+</html>

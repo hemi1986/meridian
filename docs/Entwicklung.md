@@ -1,12 +1,10 @@
 # Meridian als Werkzeug für Agenten
 
-## Nächster Ausbau der Animation
+## Animierte Filmwelten und Choreografie
 
-**Animierte Filmwelten und Ensemble-Choreografie** stehen als eigener Punkt auf der Roadmap. Die erste Probe soll eine kurze Fahrt durch eine belebte Straße zeigen. Ein Agent soll aus Storyboard und Bildvorlagen Fassaden, mechanische Kulissen und Figurengruppen zusammenstellen und mit gemeinsamen Zeitmarken dirigieren. Die Nahaufnahme einzelner Menschen bleibt ein eigener Arbeitsschritt.
+Die [Parade](../fixtures/parade/README.md) zeigt eine gemeinsame [Choreografie](Choreografie.md) über drei Einstellungen. Fünf Pagen verwenden denselben Bewegungsclip mit zeitlich versetzten Bahnen. Die Schrittphase folgt der Wegstrecke. Eine zweite Kamera zeigt denselben Marsch von der Seite. Laternen hängen an den animierten Händen. Beim Salut folgen nacheinander die einzelnen Gesten, die Leuchtschrift und zwei Funkenfontänen.
 
-1. Wiederholte Figuren mit extern gelieferten Bewegungsclips als Gruppe platzieren. Schrittphase, Blickrichtung und Verzögerung pro Figur reproduzierbar variieren.
-2. Gemeinsame Einsätze für Gesten, bewegte Kulissen, Licht, Schrift und Kamerafahrt über Schnitte hinweg steuern. Kontakt zu einem gemeinsam bewegten Gegenstand und die Bewegung einer Fahne gesondert prüfen.
-3. Die gleiche Einstellung aus einer zweiten Perspektive abnehmen. Dabei auf Bodenkontakt, Durchdringungen, sichtbare Wiederholungsmuster und Renderkosten achten. Der Versuch soll zeigen, welche zusätzlichen Funktionen im Studio wirklich fehlen.
+Die Probe verwendet ein mechanisches Modell mit vorbereiteten Bewegungen. Einzelne Gelenke lassen sich über die vorhandenen Clips hinweg drehen, etwa für einen versetzten Blick zur Seite. Automatische Blickverfolgung, der Griff mehrerer Figuren an dieselbe Requisite, Stoffbewegung und glaubwürdige Nahaufnahmen von Menschen sind weiter offen.
 
 ## Was ein Agent heute selbst erledigen kann
 
@@ -22,6 +20,7 @@ Das ist am Pilotprojekt prüfbar. Die erste Inszenierung steuert die Kamera übe
 
 | Aufgabe | Quelle | Ergebnis |
 | --- | --- | --- |
+| [Choreografie](Choreografie.md) | `choreography.py`, `skin.py`, `timing.py` | Gruppeneinsätze, Wegsteuerung für Gehzyklen und eine lokale Zeitleiste mit Filmvorschau |
 | [Animierte 3D-Schrift](Schrift.md) | `titles.py`, `generators/lettering.py`, `motion.py` | Maßhaltige Schriftkörper mit Bühnenpositionen, Zeitmarken und Flugkurven |
 | Ein- und Ausgabe | `meridian/cli.py`, `io.py`, `spec.py` | Versionierte Verträge, eindeutige Schlüssel, lokale Pfade, eine JSON-Antwort pro Befehl |
 | [Formteile](Formteile.md) | `detail.py`, `generators/forming.py`, `generators/finishes.py`, `shaders/coatings.glsl` | Geometrie, Materialbelegung, Kanten und Maßvergleich |

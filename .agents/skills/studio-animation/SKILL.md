@@ -1,11 +1,19 @@
 ---
 name: studio-animation
-description: "Use for animated 3D typography, flying words, timed lettering, rigid-body motion, docking, pivots and oscillations in Meridian. Plane fliegende Schrift und prüfe präzise Landungen über Schnitte hinweg."
+description: "Use for choreography across shots, ensemble animation, walk cycles, mechanical sets, synchronized lights, camera, particles, 3D titles, docking and pivots in Meridian. Plane Gruppeneinsätze, Gehzyklen und fliegende Schrift mit gemeinsamen Zeitmarken."
 ---
 
 # Meridian · Animation
 
 <!--STUDIO_ROOT-->
+
+## Eine Filmwelt dirigieren
+
+1. Lies [Choreografie](../../../docs/Choreografie.md) und `schema choreography --json`. Notiere aus dem Storyboard je Einsatz Ziel, Startpose, Endpose, Zeit, Kontakt und Kamerawinkel. Verwende eine Gesamtansicht mit Maßstab, ein seitliches Kontaktbild und bei Bewegungsreferenzen die Quellbildrate und die entscheidenden Bilder. Dokumentiere Annahmen bei fehlenden Ansichten.
+2. Nutze `choreography` in Szene, Set oder Regie. Wähle `marks` relativ zum Schnitt für Ereignisse im Bild und absolute Setbilder für feste Einsätze. Fasse Teile mit `groups` aus einer Platzierung oder einer geordneten ID-Liste zusammen. Beschreibe `moves` ab lokalem Bild 0. Leite mit `stagger` und `reverse` eine Folge aus demselben Bewegungsablauf ab. Die [Parade](../../../fixtures/parade/studio/scene.yaml) zeigt zwei spiegelbildliche Lichtfächer.
+3. Prüfe angelieferte GLBs mit `study` und `studio-actor`. Starte die erste Pose bei Bild 0. Verwende `stride_m` nur für einen vermessenen, am Ort laufenden Zyklus mit gerader lokaler Z-Bahn. Gib den Weg für den ganzen Zyklus an. Lege bei einer Gruppe den Versatz auf die Bahnen oder die späteren Clipwechsel. Prüfe, dass ein Stopp in eine plausible Standpose fällt. Für eine zusätzliche Geste oder einen Blick zur Seite lege eine reine Drehung mit `joint` auf den Clip.
+4. Binde `lights`, `title_starts`, `effects` und `cameras` an dieselben Marken. Kontrolliere die aufgelösten Einsätze mit `plan PROJEKT --timing --timeline .work/Regie.html --json`. Bei Setproduktionen stehen die Quellmarken in `stage.json`. Prüfe einen kritischen Kontakt mit `inspect` und, falls nötig, derselben Bildnummer aus einer zweiten Perspektive mit `reframe`.
+5. Verwende zur Übergabe die bearbeitbare Quelle samt referenzierten Modellen. Ergänze bei Bedarf `--film VIDEO.mp4` für die Regieansicht. Halte den relativen Pfad zum Film bei der Weitergabe stabil. Nach einem Umschnitt aktualisiere Zeitplan und Vorschau.
 
 ## Schrift in der Welt animieren
 

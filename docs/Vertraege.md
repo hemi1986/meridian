@@ -2,6 +2,8 @@
 
 ## Vom Auftrag zum Dreh
 
+`schema choreography` beschreibt gemeinsame Einsätze für `story`, `venue` und `design`. `plan PROJEKT --timing --json` meldet die Schnitte, Marken und aufgelösten Spuren des Sets mit eingeschlossenen Bildgrenzen. `--timeline DATEI.html` schreibt die [Regieansicht](Choreografie.md). `--film VIDEO.mp4` verknüpft einen lokalen Film mit gleicher Bildrate und Länge. Die aufgelöste `scene` enthält gewöhnliche Bewegungen und konkrete Zeiten.
+
 `schema title` beschreibt einen Eintrag in `titles` für `schema story`, `schema venue` und `schema design`. Bei der Auflösung entstehen [Schriftkörper](Schrift.md) mit `kit.type@1` und gewöhnlichen Bewegungspfaden. `schema scene` beschreibt diesen aufgelösten Stand. Eine externe Schrift verwendet `role: font` und eine gebundene lokale TTF- oder OTF-Datei.
 
 `schema shape-check` beschreibt den [Formvergleich](Formvergleich.md) mit gelieferten Masken. `shape-check SET PLAN --out ORDNER --json` liefert `Shape.html` und `shape.json`. `groups.fit` und `groups.holdout` trennen Aufbau und Kontrolle.

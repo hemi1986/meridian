@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from .assembly import Assembly
+from .choreography import Choreography, Schedule
 from .io import local, read
 from .spec import (
     Anchor,
@@ -126,22 +127,42 @@ class Story(Scene):
 
     objects: list[Object] = Field(default_factory=list, max_length=512)
     titles: Titles = Field(default_factory=list, exclude_if=lambda x: not x)
+    choreography: Choreography | None = Field(None, exclude_if=lambda x: x is None)
     assembly: Assembly | None = None
     shots: list[Beat | Shot] = Field(default_factory=list, max_length=1000)
 
     def check_circuit_targets(self):
         # Layout validates the final names of prefabs and split words after expansion.
-        if not (self.assembly or self.titles):
+        if not (self.assembly or self.titles or self.choreography):
             super().check_circuit_targets()
 
     def expand(self, root=None):
-        result = self.model_dump(exclude={"assembly", "titles"})
-        if self.titles:
-            result["objects"].extend(expand_titles(self.titles, root, self.references, self.length))
-            result["environment"] = wire_titles(self.environment, self.titles)
+        result = self.model_dump(exclude={"assembly", "titles", "choreography", "objects", "shots"})
+        shots = [s.expand() if isinstance(s, Beat) else s for s in self.shots]
+        plan = Schedule(self.choreography, [(s.id, s.frames) for s in shots]) if self.choreography else None
+        titles = plan.titles(self.titles) if plan else self.titles
+        objects = [*self.objects, *expand_titles(titles, root, self.references, self.length)]
+        env = wire_titles(self.environment, titles)
         if self.assembly:
-            result["objects"].extend(self.assembly.instantiate(self.seed, root, 512 - len(self.objects)))
-        result["shots"] = [s.expand() if isinstance(s, Beat) else s for s in self.shots]
+            objects.extend(
+                self.assembly.instantiate(
+                    self.seed, root, 512 - len(objects), cast=plan.placements if plan else None
+                )
+            )
+        if plan:
+            objects = plan.objects(objects)
+            env = plan.lights(env)
+            result["effects"] = [*self.effects, *plan.effects()]
+            shots = [
+                s.model_copy(
+                    update={
+                        "camera": plan.camera(s.id, s.camera),
+                        "portrait": plan.camera(s.id, s.portrait),
+                    }
+                )
+                for s in shots
+            ]
+        result.update(environment=env, objects=objects, shots=shots)
         return Layout.model_validate(result)
 
 
@@ -222,6 +243,9 @@ def direct(root, layout, direction):
         for emitter in out.get("effects", []):
             emitter["start"] = retime(emitter["start"])
             emitter["stop"] = max(emitter["start"] + 1, retime(emitter["stop"]))
+        for circuit in out["environment"].get("circuits", []):
+            for key in circuit["keys"]:
+                key["frame"] = retime(key["frame"])
         for obj in out["objects"]:
             m = obj["motion"]
             if m and m["type"] == "dock":
@@ -233,6 +257,9 @@ def direct(root, layout, direction):
             if obj["asset"] == "library.plate@1":
                 obj["params"]["start"] = retime(obj["params"].get("start", 0))
             if obj["asset"] == "library.actor@1":
+                for turn in obj["params"].get("turns", {}).values():
+                    for key in turn["keys"]:
+                        key["frame"] = retime(key["frame"])
                 for expression in obj["params"].get("expressions", []):
                     for key in expression["keys"]:
                         key["frame"] = retime(key["frame"])

@@ -10,6 +10,7 @@ from pydantic import Field, model_validator
 
 from .assembly import Assembly, _angles, load_prefabs
 from .catalog import ArchiveFinish, HallFinish, recipe
+from .choreography import Choreography
 from .decor import Resolved
 from .detail import Detail
 from .geo import RY
@@ -136,6 +137,7 @@ class Venue(Record):
     dressing: Resolved | None = Field(None, exclude_if=lambda x: x is None)
     objects: list[Object] = Field(default_factory=list, max_length=512)
     titles: Titles = Field(default_factory=list, exclude_if=lambda x: not x)
+    choreography: Choreography | None = Field(None, exclude_if=lambda x: x is None)
     assembly: Assembly | None = None
     libraries: list[Name] = Field(default_factory=list, max_length=32)
     place: list[Place] = Field(default_factory=list, max_length=512)
@@ -201,7 +203,7 @@ class Group:
     surface: str | None = None
 
 
-def expand(venue, root, *, length=None):
+def expand(venue, root, *, length=None, plan=None):
     objects = list(venue.objects)
     if venue.hall:
         width, depth = venue.floor.size
@@ -210,7 +212,11 @@ def expand(venue, root, *, length=None):
         )
         objects.append(Object(id="hall", asset=venue.hall.asset, params=hall.model_dump()))
     if venue.assembly:
-        objects.extend(venue.assembly.instantiate(venue.seed, root, 512 - len(objects)))
+        objects.extend(
+            venue.assembly.instantiate(
+                venue.seed, root, 512 - len(objects), cast=plan.placements if plan else None
+            )
+        )
     library = load_prefabs(root, venue.libraries)
     groups = []
     batch = [(None, item) for item in venue.place]
@@ -265,7 +271,10 @@ def expand(venue, root, *, length=None):
         if obj.id not in used and obj.attach and obj.attach.partition(":")[0] in used:
             raise ValueError(f"{obj.id}: put all mounted parts of a placed object into its prefab")
     # A title is mounted after packing. Its flight must not enlarge the parent's footprint.
-    objects.extend(expand_titles(venue.titles, root, venue.references, length))
+    titles = plan.titles(venue.titles) if plan else venue.titles
+    objects.extend(expand_titles(titles, root, venue.references, length))
+    if plan:
+        objects = plan.objects(objects, fixed={g.name for g in groups})
     return objects, groups
 
 

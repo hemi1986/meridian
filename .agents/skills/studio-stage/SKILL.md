@@ -7,6 +7,8 @@ description: "Build new reusable Meridian sets and a portable multi-shot product
 
 <!--STUDIO_ROOT-->
 
+Plane [Choreografie](../../../docs/Choreografie.md) über mehrere Einstellungen in `venue.yaml` oder in der Regie von `design`. Verwende für `marks` die Shot-IDs dieses Sets. Beim Wechsel in eine andere Welt pausiert die Setzeit. Lege bewegliche Teile an einem festen Sockel an und halte den Bewegungsraum frei. Vermeide konkurrierende Aktionen auf dem Board. Vergleiche die aufgelösten Marken in `stage.json` mit den Vorgaben.
+
 Definiere [animierte Schrift](../../../docs/Schrift.md) unter `titles`. Verwende lokale Setbilder für den Flug. Bei einer automatisch platzierten Requisite nenne `attach` mit dem Anschluss, etwa `table:top`. Plane Raum für die gesamte Bewegung ein. Setze die Lichtwechsel in den Take. Kontrolliere die aufgelösten Gruppen-IDs und den Anschluss nach einem Schnitt.
 
 Lies im [Szenenauftrag](../../../docs/Szenenauftrag.md) die Auflagen, gewünschten Einstellungen und offenen Platzierungen. Prüfe vor dem Dreh `ready`, dann `design Besetzung/breakdown.json --out Entwurf --json`, `staged` und beide Kamerapläne. Eine offene Position verschwindet erst nach einer begründeten Wahl in der Regie. Halte den gesamten Besetzungsordner mit den gebauten Modellen zusammen. Die Quellrezepte werden separat aufgehoben.

@@ -18,6 +18,10 @@ $p = 'projects\mein-film'
 .\studio.cmd study eingang\figur.glb --json
 ```
 
+Für [Ensembles](../../../docs/Choreografie.md) brauchst du pro Figur eine eigene ID. Verwende dieselbe GLB für mehrere Instanzen. Bestimme bei einem Gehzyklus die Strecke zwischen zwei aufeinanderfolgenden Bodenkontakten desselben Fußes. Ein am Ort laufender Clip mit `loop: true` und `stride_m` folgt der lokalen Z-Bahn. Prüfe die Standphase beim Bremsen. Für eine gehaltene Requisite verwende einen benannten Anschluss mit `follow: pose` und überprüfe den Griff aus einer zweiten Perspektive.
+
+Für einen zusätzlichen Blick oder eine kleine Geste nutze `actions[].joint` mit dem genauen Gelenknamen aus `study`. Drehe mit `rot` in den lokalen Gelenkachsen. Beginne und ende mit Nullwinkeln, damit die zusätzliche Drehung aus der laufenden Pose heraus und wieder in sie zurückführt. Wiederverwendbare Beispiele stehen in [Choreografie](../../../docs/Choreografie.md).
+
 - Prüfe eingebettete Geometrie und Texturen, `skinned`, `joints`, `clips` in Sekunden, `morphs` mit Knoten und Zielnamen, `masked_materials` und Maße. Eine Figur mit Morph-Zielen kann ohne Skelett funktionieren. Für einen starren Körper ohne Verformungen gilt `library.glb@1`.
 - Fordere bei Bedarf eine metrische glTF-2.0-Binärdatei mit Y nach oben, TRIANGLES, vollständigen Bindungen und eigener Grundpose an. Verwende eingebettete PNG/JPEG-Karten und deckende oder binär maskierte Materialien. Exportiere die für die Handlung benötigten Bewegungen als benannte Clips und Ausdrücke als Morph-Ziele mit klaren Namen. Simulationsdaten, Groom-Haar oder ein anderes Laufzeit-Rig brauchen eine geeignete externe Aufbereitung.
 - Prüfe Verwendung und Quellen. Rechte und Urheberangaben im Beispiel gelten nur bei entsprechender Freigabe. Modifiziere die angelieferte Datei außerhalb des Studios nur im Rahmen des Auftrags.

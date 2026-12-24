@@ -1,0 +1,286 @@
+# Lichtspiele Nova · Mitternachtsparade. +Z points out towards the street.
+version: 1
+id: parade
+title: Lichtspiele Nova · Die große Parade
+fps: 24
+seed: 2711
+references:
+  r85460f848017:
+    role: mesh
+    origin: authored
+    rights: own
+    credit: Meridian Studio · Portier (MIT)
+    use: Fünf Kinopagen und ein Fahrer, mit Marsch, Gruß und Blick zur Straße
+    sha256: 85460f8480179f9fd25e8705d725709986e43ccba411b681cb40280454227ffe
+
+choreography:
+  marks:
+    street: 0
+    march: 8
+    runway: {shot: zug, frame: 0}
+    wings: {shot: zug, frame: 18}
+    salute: {shot: finale, frame: 0}
+    flash: {shot: finale, frame: 20}
+    wide: {shot: finale, frame: 56}
+  groups:
+    formation: {placement: pages, part: body}
+    west-bars: {placement: west, part: tube}
+    east-bars: {placement: east, part: tube}
+    left: {placement: west, part: slide}
+    right: {placement: east, part: slide, reverse: true}
+  moves:
+    drive:
+      - {frame: 0}
+      - {frame: 57, pos: [0, 0, 19.8], curve: linear}
+    advance:
+      - {frame: 0}
+      - {frame: 8, pos: [0, 0, 0.1875], curve: launch}
+      - {frame: 64, pos: [0, 0, 2.8125], curve: linear}
+      - {frame: 72, pos: [0, 0, 3], curve: brake}
+    unfold:
+      - {frame: 0, pos: [0, -3.32, 0]}
+      - {frame: 16, pos: [0, 0.11, 0], curve: ease}
+      - {frame: 21, pos: [0, 0, 0], curve: ease}
+    pulse:
+      - {frame: 0}
+      - {frame: 6, pos: [0, 0, 0.102], curve: ease}
+      - {frame: 14, curve: ease}
+  actions:
+    - {target: truck, move: drive, at: street}
+    - {target: formation, move: advance, at: march, stagger: 2}
+    - {target: left, move: unfold, at: wings, stagger: 3}
+    - {target: right, move: unfold, at: wings, stagger: 3}
+    - {target: nova, move: pulse, at: flash, repeat: 2}
+  clips:
+    - {target: driver, at: street, clip: Drive}
+    - {target: formation, at: 0, clip: March, loop: true, stride_m: 1}
+    - {target: formation, at: salute, clip: Salute, stagger: 3, blend: 3}
+  title_starts: {headline: {mark: salute, offset: -3}}
+  lights:
+    - {circuit: key, at: march, level: 0.27}
+    - {circuit: key, at: runway, level: 1.12, curve: linear}
+    - {circuit: key, at: salute, level: 0.92, curve: linear}
+    - {circuit: fans, at: {mark: wings, offset: 7}, level: 0.16}
+    - {circuit: fans, at: salute, level: 0.79, curve: linear}
+    - {circuit: sign, at: flash, level: 1.3}
+    - {circuit: sign, at: {mark: flash, offset: 3}, level: 0.63}
+    - {circuit: key, at: flash, level: 1.22}
+    - {circuit: key, at: {mark: flash, offset: 6}, level: 0.86, curve: linear}
+  effects:
+    - {id: west-sparks, at: flash, stop: 20, kind: sparks, attach: west-cap, pos: [0, 0, 0.084], rot: [90, 0, 0], velocity: [-0.83, 7.055, 0.25], rate: 232, radius: 0.0075, life: 0.936, tint: 'ffb75c'}
+    - {id: east-sparks, at: flash, stop: 20, kind: sparks, attach: east-cap, pos: [0, 0, 0.084], rot: [90, 0, 0], velocity: [0.83, 7.055, 0.25], rate: 232, radius: 0.0075, life: 0.936, tint: 'ffb75c'}
+  cameras:
+    finale: [salute, wide]
+
+titles:
+  - id: pretitle
+    text: DIE GROSSE
+    attach: display:front
+    pos: [0, 0.44, 0.03]
+    height: 0.363
+    depth: 0.092
+    width_scale: 0.81
+    tracking: 0.22
+    weight: 5
+    face: enamel
+    color: 'ffce86'
+    sides: brass
+    by: block
+  - id: headline
+    text: PARADE
+    attach: display:front
+    pos: [0, -0.247, 0.038]
+    height: 0.721
+    depth: 0.125
+    width_scale: 0.94
+    weight: 7
+    face: light
+    color: '72ffeb'
+    sides: brass
+    by: letter
+    enter: {start: 0, duration: 12, stagger: 2, offset: [-0.71, 3.8, 1.96], arc: [0, 0.4, 0.29], turn: [98, 12, -30], alternate: true}
+
+environment:
+  sun: [-0.81, 0.65, 0.5]
+  sun_rgb: [0.26, 0.38, 0.69]
+  ambient: [0.022, 0.026, 0.055]
+  fill: [0.083, 0.108, 0.2]
+  sky: '152346'
+  exposure: 0.12
+  bloom: 0.122
+  grain: 0.0026
+  denoise: 0.52
+  reflected_lights: true
+  panels:
+    - {pos: [-2.77, 5.84, 3.48], aim: [-0.82, 4.12, 1.53], size: [3.1, 0.73], radiance: [6.5, 3.9, 2.2]}
+    - {pos: [3.27, 4.08, 3.43], aim: [0, 4, 1.5], size: [1.73, 2.35], radiance: [0.64, 2, 2.92]}
+    - {pos: [0, 2.72, 1.63], aim: [0, 0.6, 2.8], size: [4.83, 0.69], radiance: [13, 6.21, 2.13]}
+    - {pos: [0, 3.14, 1.87], aim: [0, 4.2, 1.29], size: [4.28, 0.105], radiance: [0.12, 4.8, 4.2], circuit: sign, specular: 0.2}
+    - {pos: [-3.32, 2.44, 1.46], aim: [-3.64, 2.44, -0.5], size: [0.56, 4.14], radiance: [5.48, 1.34, 0.5]}
+    - {pos: [3.32, 2.44, 1.46], aim: [3.64, 2.44, -0.5], size: [0.56, 4.14], radiance: [5.48, 1.34, 0.5]}
+    - {pos: [-3.82, 3.89, 6.85], aim: [0, 1.24, 3.8], size: [3.52, 2.03], radiance: [14.2, 8.13, 4.91], circuit: key}
+    - {pos: [3.98, 2.31, 4.88], aim: [0, 1.1, 3.69], size: [1.13, 3.2], radiance: [1.8, 9.4, 12.21], circuit: key}
+    - {pos: [1.74, 3.1, -0.09], aim: [0, 1.3, 3.21], size: [3.03, 1.54], radiance: [12.4, 2.2, 1.63]}
+    - {pos: [0, 4.7, 9.54], aim: [0, 0.96, 5.1], size: [5.32, 1.76], radiance: [5.24, 6.15, 8.7]}
+    - {attach: truck:headlamp, pos: [0, 0, 0.19], aim: [0, -0.6, 3.2], size: [0.177, 0.177], cone_deg: [59, 38], radiance: [312, 233, 134]}
+    - {attach: truck:lamp, pos: [0, 0, 0.19], aim: [0, -0.6, 3.2], size: [0.177, 0.177], cone_deg: [59, 38], radiance: [312, 233, 134]}
+    - {attach: truck, pos: [-0.03, 1.53, 0.301], aim: [0.45, 1.36, -0.15], size: [0.27, 0.216], radiance: [4.1, 2.85, 1.43], specular: 0.28}
+    - {pos: [-12.6, 3.023, 5.84], aim: [-15.7, 2.75, 4], size: [1.01, 3.46], radiance: [12.4, 2.88, 1.51]}
+    - {pos: [-13.9, 2.4, 10.384], aim: [-16, 1.65, 10.384], size: [1.9, 1.03], radiance: [1.57, 7.68, 11.57]}
+    - {pos: [12.73, 2.657, 3.98], aim: [15, 2.75, 4], size: [1.01, 3.46], radiance: [11, 3.6, 1.84]}
+  panes:
+    - {attach: truck, pos: [0, 1.419, 0.612], rot: [-23.09, 0, 0], size: [1.618, 0.486], reflectance: 0.122, residue: 0.22, corner: 0.056, roughness: 0.037, beads: 0.16}
+    - {attach: truck, pos: [0, 1.401, -0.782], rot: [0, 180, 0], size: [1.383, 0.389], reflectance: 0.109, residue: 0.29, corner: 0.057, roughness: 0.037}
+    - {attach: truck, pos: [-0.904, 1.419, -0.027], rot: [0, -90, 0], size: [1.148, 0.442], reflectance: 0.174, residue: 0.24, corner: 0.051, roughness: 0.037, beads: 0.14}
+    - {attach: truck, pos: [0.904, 1.419, -0.027], rot: [0, 90, 0], size: [1.148, 0.442], reflectance: 0.149, residue: 0.24, corner: 0.051, roughness: 0.037}
+  circuits:
+    - {id: key, initial: 0.27}
+    - {id: sign, initial: 0.081, objects: [headline]}
+    - id: fans
+      initial: 0.026
+      objects: [west-bars, east-bars]
+
+objects:
+  - {id: front, asset: kit.solid@1, pos: [0, 4.2, -0.55], params: {size: [22, 8.5, 0.6], surface: masonry, color: '223545'}}
+  - {id: pavement, asset: kit.solid@1, pos: [0, -0.07, 2.06], params: {size: [48, 0.14, 5.74], surface: puddle, color: '374253'}}
+  - {id: entry, asset: kit.solid@1, pos: [0, 0.073, 0.166], params: {size: [5.6, 0.146, 0.802], surface: plinth, color: '344054'}}
+  - {id: ledge, asset: kit.press@1, pos: [0, 2.921, 0.72], params: {size: [6.95, 0.229, 2.02], corner: 0.096, edge: 0.022, surface: brass, color: 'bd8347'}}
+  - {id: housing, asset: kit.press@1, pos: [0, 4.09, 0.63], params: {size: [6.46, 2.26, 1.65], corner: 0.2, edge: 0.031, surface: lacquer, color: '551d29'}}
+  - {id: bezel, asset: kit.press@1, pos: [0, 4.09, 1.465], params: {size: [5.56, 2.04, 0.138], corner: 0.17, edge: 0.022, surface: brass, color: 'dda363'}}
+  - {id: display, asset: kit.press@1, pos: [0, 4.09, 1.545], params: {size: [5.426, 1.886, 0.067], corner: 0.135, edge: 0.014, surface: enamel, color: '102532'}}
+  - {id: crest, asset: kit.press@1, pos: [0, 5.236, 0.646], params: {size: [6.85, 0.156, 1.79], corner: 0.06, edge: 0.017, surface: brass, color: 'bb8347'}}
+  - {id: crown, asset: kit.press@1, pos: [0, 5.614, 0.75], params: {size: [3.44, 0.77, 0.955], corner: 0.23, edge: 0.034, surface: lacquer, color: '113944'}}
+  - {id: nova, asset: kit.type@1, pos: [0, 5.627, 1.248], params: {text: NOVA, height: 0.402, width_scale: 0.87, tracking: 0.706, depth: 0.086, face: light, color: 'ff7741', sides: brass}}
+  - {id: line, asset: kit.neon@1, pos: [0, 2.899, 1.75], params: {points: [[-3.31, 0], [3.31, 0]], color: 'ff4b23', radius: 0.018, mounts: false}}
+  - {id: upper, asset: kit.neon@1, pos: [0, 5.229, 1.55], params: {points: [[-3.29, 0], [3.29, 0]], color: 'ff5028', radius: 0.015, mounts: false}}
+  - {id: band, asset: kit.press@1, pos: [0, 2.507, 0.225], params: {size: [3.81, 0.344, 0.241], corner: 0.069, surface: lacquer, color: '102637'}}
+  - {id: lintel, asset: kit.type@1, pos: [0, 2.51, 0.37], params: {text: LICHTSPIELE, height: 0.17, depth: 0.037, tracking: 0.396, face: light, color: 'b17e4f', sides: brass}}
+  - {id: truck, asset: layby.pickup@2, pos: [-6.74, 0, 6.54], rot: [0, 90, 0], params: {paint: '18665f', trim: 'f0d7aa'}}
+  - {id: front-wheels, asset: layby.axle@2, attach: truck:front, motion: {type: axle, radius: 0.37}}
+  - {id: rear-wheels, asset: layby.axle@2, attach: truck:rear, motion: {type: axle, radius: 0.37}}
+  - {id: driver, attach: truck, asset: library.actor@1, pos: [0.445, 0.324, -0.202], params: {source: r85460f848017, scale: 0.8}}
+  - {id: van, attach: truck, pos: [-0.964, 0.715, -0.057], rot: [0, -90, 0], asset: kit.type@1, params: {text: NOVA, height: 0.171, depth: 0.017, tracking: 0.165, width_scale: 0.92, slant: 9, face: enamel, color: 'ffe5a7'}}
+  - {id: street-end, asset: city.block@1, pos: [-16, -0.04, 4.1], rot: [0, 90, 0], params: {bays: 9, floors: 3, wall: '714445', trim: 'aca69d', roof: '282937'}}
+  - {id: side, asset: city.block@1, pos: [15.8, -0.04, 4], rot: [0, -90, 0], params: {bays: 8, floors: 3, wall: '524150', trim: '7c7184', roof: '2a2539'}}
+  - {id: cross, asset: city.block@1, pos: [-12.6, -0.07, -0.58], params: {bays: 3, floors: 4, wall: '253849', trim: '738599', roof: '292531'}}
+  - {id: hotel, asset: kit.press@1, pos: [-13.92, 3.27, 4.62], rot: [0, 76, 0], params: {size: [1.4, 6.06, 0.321], corner: 0.46, edge: 0.033, surface: lacquer, color: '3c1a30'}}
+  - {id: vert, attach: hotel, asset: kit.type@1, pos: [0, 0, 0.18], params: {text: "H\nO\nT\nE\nL", height: 0.77, depth: 0.094, weight: 5, face: light, color: 'ff562f'}}
+  - {id: hotel-bar, attach: hotel, pos: [0, 0, 0.194], asset: kit.neon@1, params: {points: [[-0.58, -2.778], [-0.58, 2.778], [0.58, 2.778], [0.58, -2.778]], bend: 0.21, color: 'ffb456', radius: 0.021, mounts: false}}
+  - {id: west-cap, asset: kit.solid@1, pos: [-3.846, 0.07, 3.8], rot: [-90, 0, 0], params: {shape: cylinder, size: [0.232, 0.232, 0.14], surface: brass, color: 'cf8848'}}
+  - {id: east-cap, asset: kit.solid@1, pos: [3.846, 0.07, 3.8], rot: [-90, 0, 0], params: {shape: cylinder, size: [0.232, 0.232, 0.14], surface: brass, color: 'cf8848'}}
+  - {id: kiosk, asset: kit.press@1, pos: [-6.82, 2.85, 0.02], params: {size: [2.67, 4.93, 0.58], corner: 0.11, edge: 0.02, surface: lacquer, color: '102333'}}
+  - {id: ticket, attach: kiosk, asset: kit.type@1, pos: [0, 1.94, 0.329], params: {text: 'TICKETS', height: 0.34, depth: 0.082, width_scale: 0.77, tracking: 0.129, face: light, color: '6de8ff'}}
+  - {id: counter, attach: kiosk, asset: kit.press@1, pos: [0, -1.7, 0.51], params: {size: [2.64, 0.16, 0.63], corner: 0.055, edge: 0.015, surface: brass, color: 'ffb967'}}
+  - {id: posterboard, asset: kit.press@1, pos: [6.82, 2.85, 0.02], params: {size: [2.67, 4.93, 0.58], corner: 0.11, edge: 0.02, surface: lacquer, color: '102333'}}
+  - {id: poster-title, attach: posterboard, asset: kit.type@1, pos: [0, 1.94, 0.329], params: {text: 'SOIREE', height: 0.34, depth: 0.082, width_scale: 0.77, tracking: 0.16, face: light, color: '6de8ff'}}
+  - {id: street, asset: kit.solid@1, pos: [0, -0.08, 10.845], params: {size: [48, 0.16, 11.69], surface: puddle, color: '292337'}}
+  - {id: kerb, asset: kit.solid@1, pos: [0, -0.066, 4.93], params: {size: [48, 0.134, 0.14], surface: steelwork, color: 'bf8759'}}
+
+assembly:
+  version: 1
+  prefabs:
+    globe:
+      - {id: socket, asset: kit.solid@1, params: {shape: cylinder, size: [0.106, 0.106, 0.046], surface: brass, color: '976632'}}
+      - {id: opal, attach: socket, asset: kit.solid@1, pos: [0, 0, 0.024], params: {shape: ellipsoid, size: [0.073, 0.073, 0.094], surface: light, color: 'ffbc69'}}
+    column:
+      - {id: pier, asset: kit.press@1, params: {size: [0.503, 6.66, 0.44], corner: 0.074, edge: 0.02, surface: lacquer, color: '174350'}}
+      - {id: cap, attach: pier, asset: kit.press@1, pos: [0, -2.943, 0.11], params: {size: [0.65, 0.79, 0.418], corner: 0.04, edge: 0.015, surface: brass, color: 'a7773e'}}
+      - {id: bar, attach: pier, asset: kit.press@1, pos: [0, 0.32, 0.217], params: {size: [0.226, 5.79, 0.112], corner: 0.057, edge: 0.023, surface: brass, color: 'e0ae64'}}
+      - {id: neon, attach: pier, asset: kit.neon@1, pos: [0, 0.32, 0.281], params: {points: [[0, -2.64], [0, 2.64]], color: 'ff6e35', radius: 0.019, mounts: false}}
+    door:
+      - {id: door, asset: kit.press@1, params: {size: [0.928, 2.151, 0.167], corner: 0.041, edge: 0.012, surface: lacquer, color: '124154'}}
+      - {id: edge, attach: door, pos: [0, 0.116, 0.086], asset: kit.press@1, params: {size: [0.745, 1.722, 0.067], corner: 0.19, edge: 0.012, surface: brass, color: 'cb9253'}}
+      - {id: glass, attach: door, pos: [0, 0.119, 0.122], asset: kit.press@1, params: {size: [0.692, 1.664, 0.024], corner: 0.172, edge: 0.006, surface: enamel, color: '213940'}}
+      - {id: kick, attach: door, pos: [0, -0.886, 0.09], asset: kit.solid@1, params: {size: [0.856, 0.194, 0.034], surface: brass, color: 'b17d3c'}}
+      - {id: handle, attach: door, pos: [0, -0.15, 0.22], asset: kit.solid@1, rot: [0, 90, 0], params: {shape: cylinder, size: [0.056, 0.056, 0.843], surface: brass, color: 'eeb366'}}
+      - {id: arch, attach: door, asset: kit.neon@1, pos: [0, 0.177, 0.136], params: {points: [[0, -0.496], [0.205, 0.045], [0, 0.592], [-0.205, 0.045], [0, -0.496]], radius: 0.008, bend: 0.036, color: 'ffb562', mounts: false}}
+    rib:
+      - {id: trim, asset: kit.solid@1, params: {size: [0.071, 8.19, 0.226], surface: steelwork, color: '776350'}}
+    whisker:
+      - {id: trim, asset: kit.press@1, params: {size: [1.73, 0.063, 0.11], corner: 0.03, edge: 0.008, surface: brass, color: 'ffc668'}}
+    chevron:
+      - {id: strip, asset: kit.neon@1, params: {points: [[-0.18, 0.12], [0, -0.129], [0.18, 0.12]], radius: 0.014, bend: 0.035, color: 'ff5822', mounts: false}}
+    poster:
+      - {id: holder, asset: kit.press@1, params: {size: [1.62, 2.34, 0.38], corner: 0.11, edge: 0.024, surface: brass, color: 'c48c50'}}
+      - {id: print, attach: holder, pos: [0, 0, 0.199], asset: kit.press@1, params: {size: [1.48, 2.2, 0.032], corner: 0.086, edge: 0.004, surface: lacquer, color: '58112b'}}
+      - {id: sun, attach: holder, pos: [0, 0.195, 0.224], asset: kit.solid@1, params: {shape: cylinder, size: [1.13, 1.13, 0.011], surface: light, color: 'ff723c'}}
+      - {id: moon, attach: holder, pos: [0.13, 0.289, 0.232], asset: kit.solid@1, params: {shape: cylinder, size: [1.021, 1.021, 0.01], surface: enamel, color: '171a2f'}}
+      - {id: year, attach: holder, pos: [0, -0.68, 0.221], asset: kit.type@1, params: {text: '20.30', height: 0.19, depth: 0.026, face: light, color: 'ffcc71', tracking: 0.21}}
+    usher:
+      - id: body
+        asset: library.actor@1
+        params:
+          source: r85460f848017
+          sockets:
+            palm: {joint: Glove.L, follow: pose}
+            eye: {joint: Head, follow: position}
+      - {id: handle, attach: 'body:palm', asset: kit.solid@1, pos: [0, -0.04, 0], rot: [90, 0, 0], params: {shape: cylinder, size: [0.031, 0.031, 0.291], surface: brass, color: 'ffc762'}}
+      - {id: lamp, attach: 'body:palm', asset: kit.solid@1, pos: [0, -0.23, 0], params: {shape: ellipsoid, size: [0.142, 0.186, 0.142], surface: light, color: '37ffdc'}}
+      - {id: wick, attach: 'body:palm', asset: kit.solid@1, pos: [0, -0.16, 0], rot: [90, 0, 0], params: {shape: cylinder, size: [0.119, 0.119, 0.053], surface: brass, color: 'ffbc69'}}
+      - {id: foot, attach: 'body:palm', asset: kit.solid@1, pos: [0, -0.309, 0], rot: [90, 0, 0], params: {shape: cylinder, size: [0.126, 0.126, 0.038], surface: brass, color: 'a2763c'}}
+    spoke:
+      - {id: slide, asset: kit.solid@1, params: {shape: cylinder, size: [0.05, 0.05, 0.067], surface: steelwork, color: '976632'}}
+      - {id: blade, attach: slide, asset: kit.press@1, pos: [0, 1.299, 0], params: {size: [0.096, 2.541, 0.109], corner: 0.034, edge: 0.009, surface: brass, color: 'dd9551'}}
+      - {id: tube, attach: slide, asset: kit.neon@1, pos: [0, 1.298, 0.072], params: {points: [[0, -1.216], [0, 1.21]], color: 'ff7a24', radius: 0.021, mounts: false}}
+      - {id: gem, attach: slide, asset: kit.solid@1, pos: [0, 2.578, 0.016], params: {shape: ellipsoid, size: [0.124, 0.131, 0.133], surface: light, color: '7cfff0'}}
+    line:
+      - {id: stripe, asset: kit.solid@1, params: {size: [1.73, 0.004, 0.111], surface: paint, color: 'ceb067'}}
+    window:
+      - {id: pane, asset: kit.solid@1, params: {size: [0.601, 1.258, 0.016], surface: light, color: 'f79444'}}
+    ticket-bars:
+      - {id: bar, asset: kit.solid@1, params: {size: [0.037, 3.285, 0.066], surface: brass, color: 'deb778'}}
+    trim:
+      - {id: lip, asset: kit.neon@1, params: {points: [[-1.22, -1.89], [-1.22, 1.89], [1.22, 1.89], [1.22, -1.89]], bend: 0.08, radius: 0.016, color: 'ff7628', mounts: false}}
+  placements:
+    - {id: ribs, type: grid, prefab: rib, columns: 77, rows: 1, step: [0.185, 1], pos: [0, 4.07, -0.153]}
+    - {id: deco, type: grid, prefab: column, columns: 2, rows: 1, step: [5.068, 1], pos: [0, 3.325, 0.204]}
+    - {id: outer, type: grid, prefab: column, columns: 2, rows: 1, step: [10.08, 1], pos: [0, 3.325, 0.194]}
+    - {id: entrance, type: grid, prefab: door, columns: 4, rows: 1, step: [0.959, 1], pos: [0, 1.236, 0.134]}
+    - {id: time, type: grid, prefab: poster, columns: 2, rows: 1, step: [7.736, 1], pos: [0, 1.627, 0.251]}
+    - {id: wings, type: grid, prefab: whisker, columns: 2, rows: 3, step: [5.164, 0.126], pos: [0, 5.592, 0.883]}
+    - {id: arrows, type: grid, prefab: chevron, columns: 2, rows: 5, step: [5.971, 0.364], pos: [0, 4.086, 1.464]}
+    - {id: bulbs, type: grid, prefab: globe, columns: 27, rows: 2, step: [0.19, 1.651], pos: [0, 4.09, 1.599]}
+    - {id: edge, type: grid, prefab: globe, columns: 2, rows: 7, step: [5.041, 0.212], pos: [0, 4.09, 1.599]}
+    - {id: lobby, type: grid, prefab: globe, columns: 13, rows: 1, step: [0.434, 1], pos: [0, 2.78, 1.478], rot: [90, 0, 0]}
+    - {id: east-lights, type: grid, prefab: window, columns: 8, rows: 2, step: [2.86, 3.352], pos: [15.642, 3.003, 4.342], rot: [0, -90, 0], skip: [1, 4, 6, 8, 10, 11, 12, 14]}
+    - {id: hotel-lights, type: grid, prefab: window, columns: 8, rows: 2, step: [2.86, 3.352], pos: [-15.842, 3.003, 5.188], rot: [0, 90, 0], skip: [2, 5, 6, 9, 12, 14]}
+    - {id: pages, type: grid, prefab: usher, columns: 5, rows: 1, step: [1.134, 1], pos: [0, 0, 1.09]}
+    - {id: west, type: ring, prefab: spoke, count: 7, radius: 0.133, start: -28, sweep: 90, pos: [-3.6, 0.055, 1.4]}
+    - {id: east, type: ring, prefab: spoke, count: 7, radius: 0.133, start: -62, sweep: 90, pos: [3.6, 0.055, 1.4]}
+    - {id: lines, type: grid, prefab: line, columns: 9, rows: 1, step: [3.67, 1], pos: [0, 0.001, 8.29]}
+    - {id: teller, type: grid, prefab: ticket-bars, columns: 16, rows: 1, step: [0.146, 1], pos: [-6.82, 2.897, 0.373]}
+    - {id: teller-trim, type: grid, prefab: trim, columns: 2, rows: 1, step: [13.64, 1], pos: [0, 2.544, 0.527]}
+    - {id: second, type: single, prefab: poster, pos: [6.82, 2.54, 0.356]}
+
+shots:
+  - id: ankunft
+    frames: 44
+    note: Am nassen Bordstein fährt der grüne Wagen vorüber. Dahinter setzt sich die Formation in Bewegung.
+    camera:
+      iris_mm: 31
+      keys:
+        - {t: 0, eye: [0.12, 0.62, 9.02], aim: [-4.6, 0.98, 6.12], fov: 34.6, roll: -4}
+        - {t: 0.31, eye: [1.32, 1.19, 9.87], aim: [-0.89, 1.14, 6.21], fov: 38.3, roll: -1.6}
+        - {t: 0.55, eye: [1.31, 1.6, 9.94], aim: [1.19, 1.142, 6.23], fov: 37.5, roll: 0}
+        - {t: 0.79, eye: [0.19, 1.16, 9.4], aim: [0.32, 1.53, 2.92], fov: 39, roll: 1.3}
+        - {t: 1, eye: [-0.681, 0.86, 8.67], aim: [0, 1.65, 2.01], fov: 34.6, roll: 0}
+  - id: zug
+    frames: 46
+    note: Auf Augenhöhe entlang der Pagen. Links schwingt jeweils die Laterne, im Hintergrund fahren die Lichtfächer aus.
+    camera:
+      iris_mm: 51
+      keys:
+        - {t: 0, eye: [-3.005, 0.66, 4.12], aim: [-1.46, 1.07, 2.59], fov: 39.5, roll: -3}
+        - {t: 0.44, eye: [-1.46, 1.13, 5.173], aim: [-0.327, 1.207, 3.424], fov: 39, roll: -0.5}
+        - {t: 0.79, eye: [-0.355, 1.413, 6.054], aim: [0.047, 1.196, 4.03], fov: 33.36, roll: 0}
+        - {t: 1, eye: [0.086, 1.39, 6.35], aim: [0, 1.243, 4.09], fov: 32, roll: 0}
+  - id: finale
+    frames: 66
+    note: Ein Gruß läuft durch die Reihe. Die Fahrt zurück zeigt die beleuchtete Fassade und das Spiegelbild im Asphalt.
+    camera:
+      iris_mm: 24
+      keys:
+        - {t: 0, eye: [1.55, 0.704, 8.3], aim: [0.21, 1.45, 3.07], fov: 42, roll: 1.67}
+        - {t: 0.36, eye: [0.417, 0.81, 10.778], aim: [0, 2.21, 2.4], fov: 42.6, roll: 0}
+        - {t: 0.76, eye: [-0.92, 0.945, 12.31], aim: [0, 2.23, 1.62], fov: 42.12, roll: -0.5}
+        - {t: 1, eye: [-1.82, 1.067, 12.687], aim: [0, 2.276, 1.78], fov: 41.24, roll: 0}

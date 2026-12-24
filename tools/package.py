@@ -15,6 +15,7 @@ from meridian.project import Project
 # Pin only the public sample media. A newly supplied file with the same name is
 # still a different asset and must never silently become part of a release.
 PUBLIC_MEDIA = {
+    "fixtures/parade/assets/references/portier.glb": "85460f8480179f9fd25e8705d725709986e43ccba411b681cb40280454227ffe",
     "docs/lark.png": "cc5e7d959bcf784165a13d8825db5b35b094cb380b339501be70af7c173e1c88",
     "docs/orbital.jpg": "c3093425e35ada503d3cac1c6cd0357b67d6940f44312bfa52555cd445dc2704",
     "projects/orbital/audio/song.wav": "d73b0bb68df271ee8c84ef7004071eb6b9bfa7c0a183ae0059dad6eefceeb7a8",
@@ -44,6 +45,7 @@ CODE = (
     "meridian/generators/*.py",
     "meridian/viewer/screen.*",
     "meridian/viewer/stage.*",
+    "meridian/viewer/timing.html",
     "meridian/viewer/compare.*",
     "meridian/viewer/shape.html",
     "meridian/viewer/blockout.*",
@@ -93,6 +95,11 @@ CODE = (
     "fixtures/rooms/Regie.yaml",
     "fixtures/glass/studio/scene.yaml",
     "fixtures/nova/studio/scene.yaml",
+    "fixtures/parade/studio/scene.yaml",
+    "fixtures/parade/references.yaml",
+    "fixtures/parade/Seite.yaml",
+    "fixtures/parade/README.md",
+    "fixtures/parade/assets/references/portier.glb",
     "fixtures/sourcing/Storyboard.md",
     "fixtures/sourcing/Regie.yaml",
     "fixtures/sourcing/Katalog.yaml",

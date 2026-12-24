@@ -7,6 +7,8 @@ description: "Use for end-to-end Meridian Studio work from a brief, script or st
 
 <!--STUDIO_ROOT-->
 
+Für [gemeinsame Einsätze](../../../docs/Choreografie.md) von Figuren, Kulissen, Schrift, Licht, Effekten und Kamera verwende `studio-animation`. Erstelle eine Liste der Aktionen und ihrer Zeitmarken. Prüfe mit `plan PROJEKT --timing --json`, welche Objekte tatsächlich über den Schnitt hinweg in Bewegung bleiben. Die [Parade](../../../fixtures/parade/README.md) enthält ein direkt verwendbares Beispiel mit zweiter Kamera.
+
 Für [fliegende Wörter und räumliche Titel](../../../docs/Schrift.md) verwende `studio-animation` und `schema title --json`. Lege für jeden Einsatz Schreibweise, Landebild, Haltezeit und Träger fest. Ein Verweis auf einen Videostil dient zur Beurteilung von Flugbahn, Timing und Perspektive. Übernimm Text, Typografie und Bildidee aus dem jeweiligen Auftrag. Das [Kino Nova](../../../fixtures/nova/studio/scene.yaml) zeigt die Montage am Set und die Bewegung im Vordergrund in einer Kamerafahrt.
 
 Für Glasflaschen, Trinkgläser, Flüssigkeiten und beschädigte Scheiben nutze die [Glas-Anleitung](../../../docs/Glas.md) und `describe set.glass@1 --json`. Prüfe Höhe, Breite, Füllstand und Durchlassfarbe an der Vorlage. Prüfe die Brechung im Filmbild von zwei Seiten. Bei einer Flasche im Bildzentrum gib ihr eine eigene Objekt-ID und setze `close_detail: true`.

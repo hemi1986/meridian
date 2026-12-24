@@ -1,5 +1,7 @@
 # Meridian Studio
 
+[Choreografie](docs/Choreografie.md) verbindet Figuren, Kulissen, Licht, Schrift, Partikel und Kamera über gemeinsame Zeitmarken. Bei der [Parade vor dem Kino](fixtures/parade/README.md) gibt ein vorbeifahrender Wagen den Blick auf fünf marschierende Pagen frei. Ein einziges GLB enthält alle drei Bewegungsclips. `python studio.py plan fixtures/parade --timeline .work/Regie.html --json` erzeugt die lokale Regieansicht.
+
 [Animierte 3D-Schrift](docs/Schrift.md) fliegt als Wort, Zeile, Buchstabe oder ganzer Block auf eine Tafel oder frei durch die Szene. Im [Kino Nova](fixtures/nova/studio/scene.yaml) treffen die Wörter nacheinander auf der Fassade ein. Der zweite Schriftzug dreht sich vor der Kamera und fliegt wieder ab. Die sechs Sekunden sind mit `titles`, der Kamerabahn und Lichtkreisen in einer YAML-Datei beschrieben.
 
 [Glas und Flüssigkeiten](docs/Glas.md) nutzen geformte Innen- und Außenwände, Lichtbrechung und einen einstellbaren Füllstand. Die [Apotheke](fixtures/glass/studio/scene.yaml) zeigt vier Ansichten von farbigem Glas, Flüssigkeiten, Milchglas und einer eingeschlagenen Scheibe.

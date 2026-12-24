@@ -389,6 +389,7 @@ def parser():
             "venue",
             "effect",
             "assembly",
+            "choreography",
             "prefabs",
             "direction",
             "reference",
@@ -409,6 +410,12 @@ def parser():
         c = cmd(k, help)
         c.add_argument("project", type=Path, help="folder containing studio/scene.yaml, or scene YAML/JSON")
         c.add_argument("--cache", type=Path, help="optional shared cache")
+        if k == "plan":
+            c.add_argument(
+                "--timing", action="store_true", help="Summarize cut times, cues and motion tracks"
+            )
+            c.add_argument("--timeline", type=Path, help="Write an offline HTML timeline")
+            c.add_argument("--film", type=Path, help="Link a matching local video to the timeline")
         if k in (
             "bake",
             "tour",
@@ -1008,6 +1015,7 @@ def execute(a):
         from .blockout import Blockout
         from .briefing import Briefing, Credit
         from .check_plan import CheckPlan
+        from .choreography import Choreography
         from .compare import Comparison
         from .coverage import Brief
         from .director import Direction, Move, Story
@@ -1051,6 +1059,7 @@ def execute(a):
                 "effect": Emitter,
                 "story": Story,
                 "title": Title,
+                "choreography": Choreography,
                 "assembly": Assembly,
                 "prefabs": Prefabs,
                 "direction": Direction,
@@ -1166,7 +1175,16 @@ def execute(a):
     if k == "references":
         return dict(references=p.refs)
     if k == "plan":
-        result = p.describe()
+        if a.timing or a.timeline or a.film:
+            from .timing import timing
+
+            if a.timeline and a.out and a.timeline.resolve() == a.out.resolve():
+                raise ValueError("use distinct HTML and JSON outputs")
+            if a.film and a.film.resolve() in {x.resolve() for x in (a.timeline, a.out) if x}:
+                raise ValueError("keep the input film separate from the timeline outputs")
+            result = timing(p, a.timeline, a.film)
+        else:
+            result = p.describe()
     elif k == "compile":
         result = p.manifest()
         if a.instances:

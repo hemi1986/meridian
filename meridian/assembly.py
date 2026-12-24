@@ -211,7 +211,7 @@ class Assembly(Record):
             check_parts(name, parts)
         return self
 
-    def instantiate(self, seed: int, root: Path | None, capacity=512):
+    def instantiate(self, seed: int, root: Path | None, capacity=512, *, cast=None):
         catalog = load_prefabs(root, self.libraries, self.prefabs)
         objects = []
         for pattern in self.placements:
@@ -224,6 +224,8 @@ class Assembly(Record):
             rng = random.Random(digest("assembly-v1", seed, pattern.id, "position"))
             for index, offset, angle in pattern.slots(rng):
                 prefix = f"{pattern.id}-{index:03d}-"
+                if cast is not None:
+                    cast.setdefault(pattern.id, []).append(prefix)
                 choice = random.Random(digest("assembly-v1", seed, prefix, "type")).choice(types)
                 parts = catalog[choice]
                 if len(objects) + len(parts) > capacity:

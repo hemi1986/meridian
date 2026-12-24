@@ -321,7 +321,10 @@ def electrify(env, schedule, inherited):
 
 
 def preflight(name, folder, board, venue, takes, schedule, tmp, cache, opening, inherited, rain_start=None):
-    objects, groups = expand(venue, folder, length=schedule[-1]["local"][1])
+    from .choreography import Schedule
+
+    cues = Schedule(venue.choreography, [(t.shot, t.frames) for t in takes]) if venue.choreography else None
+    objects, groups = expand(venue, folder, length=schedule[-1]["local"][1], plan=cues)
     if len({o.id for o in objects}) != len(objects):
         raise ValueError(f"{name}: duplicate object id after placement")
     roles = bindings(folder, venue, objects, takes)
@@ -331,6 +334,8 @@ def preflight(name, folder, board, venue, takes, schedule, tmp, cache, opening, 
         if t.reflector and not any(o.id == t.reflector.receiver for o in objects):
             raise ValueError(f"{t.shot}: unknown reflection receiver {t.reflector.receiver}")
         intent = coverage.Intent.model_validate(t.model_dump(include=set(coverage.Intent.model_fields)))
+        if cues:
+            intent = cues.camera(t.shot, intent)
         intents.append(intent)
         shots.append(
             Shot(
@@ -345,6 +350,8 @@ def preflight(name, folder, board, venue, takes, schedule, tmp, cache, opening, 
     from .titles import wire_titles
 
     env = electrify(wire_titles(venue.environment, venue.titles), schedule, inherited)
+    if cues:
+        env = cues.lights(env)
     if rain_start is not None:
         if not env.rain:
             raise ValueError(f"{name}: rain_after requires a rain volume")
@@ -361,7 +368,8 @@ def preflight(name, folder, board, venue, takes, schedule, tmp, cache, opening, 
             e.model_copy(update={"start": row["local"][0] + e.start, "stop": row["local"][0] + e.stop})
             for t, row in zip(takes, schedule, strict=True)
             for e in t.effects
-        ],
+        ]
+        + (list(cues.effects()) if cues else []),
         objects=animated,
         references=roles,
         shots=shots,
@@ -479,6 +487,8 @@ def preflight(name, folder, board, venue, takes, schedule, tmp, cache, opening, 
         plan["detail"] = detail_report(p, venue.detail, changes, nominal)
         if source_error:
             plan["detail"]["source_layout_error"] = source_error
+    if cues:
+        plan["marks"] = cues.marks
     if env.rain:
         plan["rain_in_s"] = env.rain.offset_s
         plan["rain_out_s"] = env.rain.offset_s + scene.length / scene.fps

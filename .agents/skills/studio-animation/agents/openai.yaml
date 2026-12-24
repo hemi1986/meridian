@@ -1,4 +1,4 @@
 interface:
   display_name: "Meridian · Animation"
-  short_description: "3D-Schrift und Objektbewegungen bildgenau planen"
-  default_prompt: "Nutze $studio-animation, um Schrift oder Objekte nach Zeitmarken zu animieren und ihre Landung im Set zu prüfen."
+  short_description: "Gruppen, Kulissen und 3D-Schrift choreografieren"
+  default_prompt: "Nutze $studio-animation, um die Einsätze für Figuren, Kulissen, Kamera und Schrift aus dem Storyboard zu planen und die Choreografie auf einer gemeinsamen Zeitleiste zu prüfen."

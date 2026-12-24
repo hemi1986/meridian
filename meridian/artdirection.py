@@ -16,6 +16,7 @@ from pydantic import Field, model_validator
 
 from .aging import Aging
 from .briefing import story_lines
+from .choreography import Choreography
 from .decor import Dressing
 from .decor import resolve as resolve_dressing
 from .glb_aging import ImportAging
@@ -564,6 +565,7 @@ class Guide(Record):
     exclude: list[Name] = Field(default_factory=list, max_length=100)
     objects: dict[Name, Request] = Field(default_factory=dict, max_length=128)
     titles: Titles = Field(default_factory=list, exclude_if=lambda x: not x)
+    choreography: Choreography | None = Field(None, exclude_if=lambda x: x is None)
     props: dict[Name, PropEntry] = Field(default_factory=dict, max_length=128)
     shots: dict[Name, Framing] = Field(default_factory=dict, max_length=999)
     room: tuple[float, float, float] | None = None

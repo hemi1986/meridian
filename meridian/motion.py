@@ -268,6 +268,10 @@ def joint(drive, t, fps):
     return np.eye(4)
 
 
+def forward(path):
+    return not any(any((*k.pos[:2], *k.rot)) or (k.arc and any(k.arc[:2])) for k in path.keys)
+
+
 class Rig:
     def __init__(self, scene, models=None):
         self.scene = scene
@@ -328,7 +332,10 @@ class Rig:
 
                 if not models or config.source not in models or models[config.source].skin is None:
                     raise ValueError(f"{o.id}: expected GLB skin or morph targets")
-                self.actors[o.id] = Player(models[config.source].skin, config, scene.fps)
+                if any(c.stride_m is not None for c in config.cues) and (
+                    not isinstance(o.motion, PathMotion) or not forward(o.motion)
+                ):
+                    raise ValueError(f"{o.id}: stride_m needs a path along local Z only")
             elif item.family == "glb" and models and config.source in models and models[config.source].skin:
                 raise ValueError(f"{o.id}: use library.actor@1 for skins or morphs")
             self.static[o.id] = (
@@ -366,10 +373,7 @@ class Rig:
                 if not parent or not isinstance(self.ids[parent].motion, PathMotion):
                     raise ValueError(f"{o.id}: an axle requires a parent with path motion")
                 mount = self.anchors[parent].get(o.attach, np.eye(4)) @ self.base[o.id]
-                if not np.allclose(mount[:3, :3], np.eye(3)) or any(
-                    any((*k.pos[:2], *k.rot)) or (k.arc and any(k.arc[:2]))
-                    for k in self.ids[parent].motion.keys
-                ):
+                if not np.allclose(mount[:3, :3], np.eye(3)) or not forward(self.ids[parent].motion):
                     raise ValueError(f"{o.id}: align axle with parent axes and move parent along Z only")
                 self.drives[o.id] = o.motion
             elif isinstance(o.motion, PathMotion) and any(k.curve != "pchip" for k in o.motion.keys):
@@ -380,6 +384,10 @@ class Rig:
                 )
             else:
                 self.drives[o.id] = o.motion
+            if item.family == "actor":
+                self.actors[o.id] = Player(
+                    models[config.source].skin, config, scene.fps, drive=self.drives[o.id]
+                )
 
         for o in scene.objects:
             visit(o)

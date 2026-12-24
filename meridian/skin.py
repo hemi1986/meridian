@@ -10,7 +10,7 @@ from pydantic import Field, model_validator
 from scipy.spatial.transform import Rotation
 
 from .glb import put, require, take, vector
-from .spec import Frame, Name, Record, RefId
+from .spec import Frame, Name, PathMotion, Record, RefId
 
 Label = Annotated[str, Field(min_length=1, max_length=256)]
 
@@ -20,6 +20,19 @@ class Clip(Record):
     speed: float = Field(1.0, ge=-12, le=12)
     offset_s: float = Field(0.0, ge=-100000, le=100000)
     loop: bool = False
+    stride_m: float | None = Field(
+        None,
+        gt=0.001,
+        le=10000,
+        exclude_if=lambda v: v is None,
+        description="Local +Z travel in metres per complete cycle of an in-place loop.",
+    )
+
+    @model_validator(mode="after")
+    def travel(self):
+        if self.stride_m is not None and (not self.loop or self.speed != 1):
+            raise ValueError("stride_m requires loop and replaces clip speed")
+        return self
 
 
 class Cue(Clip):
@@ -60,6 +73,7 @@ class ActorSpec(Record):
     cues: list[Cue] = Field(default_factory=list, max_length=1024)
     sockets: dict[Name, Socket] = Field(default_factory=dict, max_length=128)
     expressions: list[Expression] = Field(default_factory=list, max_length=512)
+    turns: dict[Label, PathMotion] = Field(default_factory=dict, max_length=128, exclude_if=lambda v: not v)
 
     @model_validator(mode="after")
     def valid(self):
@@ -68,6 +82,9 @@ class ActorSpec(Record):
         for a, b in zip(self.cues, self.cues[1:]):
             if a.frame + max(1, a.blend) > b.frame:
                 raise ValueError("put clips in increasing frame order without overlapping blends")
+        for joint, path in self.turns.items():
+            if any(any(k.pos) or k.arc is not None for k in path.keys):
+                raise ValueError(f"{joint}: joint turns use only rotation keys")
         return self
 
 
@@ -538,13 +555,28 @@ class Track:
 class Player:
     """One clock per instance, independent of the order in which frames are requested."""
 
-    def __init__(self, skin, spec, fps):
+    def __init__(self, skin, spec, fps, *, drive=None):
         self.skin = skin
         self.spec = spec
         self.fps = fps
+        self.drive = drive
         for cue in spec.cues:
             require(cue.clip in skin.clips, f"unknown clip {cue.clip!r}, available {sorted(skin.clips)}")
+            if cue.stride_m is not None:
+                require(
+                    drive is not None and skin.clips[cue.clip].duration > 0,
+                    "stride_m needs a forward path and a nonempty clip",
+                )
         self.starts = np.array([cue.frame for cue in spec.cues])
+        self.turns = {}
+        if spec.turns:
+            from .motion import TimedPath
+
+            for name, path in spec.turns.items():
+                ids = skin.names.get(name, ())
+                require(len(ids) == 1 and name in skin.bones, f"missing or ambiguous joint {name!r}")
+                require(ids[0] not in skin.constants, f"{name}: joint turns require TRS")
+                self.turns[name] = (ids[0], TimedPath(path.keys))
         self.sockets = {}
         for name, specification in spec.sockets.items():
             ids = skin.names.get(specification.joint, ())
@@ -569,16 +601,30 @@ class Player:
         self.time = None
         self.current = None
 
+    def _time(self, cue, frame):
+        animation = self.skin.clips[cue.clip]
+        if cue.stride_m is not None:
+
+            def z(t):
+                return self.drive(min(max(t, self.drive.x[0]), self.drive.x[-1]))[2]
+
+            local = cue.offset_s + (z(frame) - z(cue.frame)) * animation.duration / cue.stride_m
+        else:
+            local = cue.offset_s + (frame - cue.frame) * cue.speed / self.fps
+        if cue.loop and animation.duration > 0:
+            return local % animation.duration
+        return min(animation.duration, max(0, local))
+
     def _sample(self, cue, frame):
         animation = self.skin.clips[cue.clip]
-        local = cue.offset_s + (frame - cue.frame) * cue.speed / self.fps
-        if cue.loop and animation.duration > 0:
-            local %= animation.duration
-        else:
-            local = np.clip(local, 0, animation.duration)
+        local = self._time(cue, frame)
         trs = tuple(a.copy() for a in self.skin.base)
         animation.apply(local, trs)
         return trs
+
+    def _angles(self, frame):
+        for name, (node, path) in self.turns.items():
+            yield name, node, path(min(max(frame, path.x[0]), path.x[-1]))[3:]
 
     def sample(self, frame):
         if self.time == frame:
@@ -601,6 +647,13 @@ class Player:
                     a[2] + u * (trs[2] - a[2]),
                     a[3] + u * (trs[3] - a[3]),
                 )
+        if self.turns:
+            # Apply in joint-local space after blending. Multiple actors share the bind pose.
+            rot = trs[1].copy()
+            for _, node, angles in self._angles(frame):
+                delta = Rotation.from_euler("xyz", angles, degrees=True)
+                rot[node] = (Rotation.from_quat(rot[node]) * delta).as_quat()
+            trs = (trs[0], rot, trs[2], trs[3])
         weights = trs[3].copy()
         for slot, track in self.tracks.items():
             weights[slot] = track.at(frame)
@@ -661,6 +714,8 @@ class Player:
 
     def state(self, frame):
         shapes = {}
+        if self.turns:
+            shapes["turns"] = {name: v.tolist() for name, _, v in self._angles(frame)}
         if self.skin.targets:
             self.sample(frame)
             shapes["morphs"] = [
@@ -678,9 +733,7 @@ class Player:
             return dict(rest=True, **shapes)
         index = max(0, int(self.starts.searchsorted(frame, side="right")) - 1)
         cue = self.spec.cues[index]
-        duration = self.skin.clips[cue.clip].duration
-        seconds = cue.offset_s + (frame - cue.frame) * cue.speed / self.fps
-        local = seconds % duration if cue.loop and duration > 0 else min(duration, max(0, seconds))
+        local = self._time(cue, frame)
         return dict(
             clip=cue.clip,
             time_s=float(local),
