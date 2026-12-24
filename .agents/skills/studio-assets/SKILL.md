@@ -7,6 +7,8 @@ description: "Select and source Meridian props using requests.json, source-props
 
 <!--STUDIO_ROOT-->
 
+Bei `unresolved_exterior` darfst du den Fundus schon zusammenstellen. Prüfe nach `source-props` die Einträge unter `selected` in `selection.json`. Mehrere Wörter können auf dasselbe Modell verweisen. Kläre vor dem Platzieren, ob sie ein Objekt, mehrere Exemplare oder bereits enthaltene Teile beschreiben. Die offene Außenkulisse hält `ready` auch bei vollständiger Modellauswahl auf `false`.
+
 Arbeite im Studio-Stamm. Inventar und Parameter kommen aus dem installierten Katalog.
 
 ```powershell

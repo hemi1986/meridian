@@ -365,7 +365,9 @@ def acquire(path, out, *, catalog=(), fetch_from=()):
                     :16
                 ]
             reusable[candidate] = record
-        report["ready"] = not report["missing"] and not report["needs_placement"]
+        report["ready"] = (
+            report["setting"] != "exterior" and not report["missing"] and not report["needs_placement"]
+        )
         report["selections"] = {
             key: obj["model"]["provenance"]["candidate"]
             for key, obj in report["objects"].items()

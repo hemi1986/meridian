@@ -801,6 +801,8 @@ def phrases(text, lookup):
 
 
 def stock_words(word):
+    if word.startswith("tuerkis"):  # A colour, not a match for the door prefix "tuer*".
+        return []
     # A desk lamp is a lamp. Its shorter desk prefix is a support, not a
     # second main subject. Equal-length matches keep catalog ordering.
     best, choices = 0, []
@@ -935,13 +937,26 @@ def timed_location(token):
     return token, None
 
 
+# An inventory can describe a street even when no automatic set builder fits.
+# Do not advertise this as an executable setting in Guide or design-library.
+EXTERIOR = (
+    "aussenaufnahme* aussenbereich* aussenszene* strasse strassen fahrbahn* buergersteig* "
+    "bordstein* kreuzung* grossstadt* innenstadt* stadtplatz* marktplatz* autobahn* landstrasse* "
+    "parkplatz* fussgaengerzone* outdoor outdoors exterior street streets sidewalk* highway* downtown "
+    "avenue crosswalk* boulevard* roadside"
+)
+
+
 def location(text, explicit, hits, *, fallback=None, interior_plan=False):
     if explicit:
         return explicit
     scores = {k: 0 for k in SETTINGS}
-    for _, token, minus in clauses(text):
+    exterior = False
+    for before, token, minus in clauses(text):
         if not minus:
             place, _ = timed_location(token)
+            if matches(place, EXTERIOR) or (place == "freien" and before[-1:] == ["im"]):
+                exterior = True
             for k, pattern in SETTINGS.items():
                 scores[k] += int(matches(place, pattern))
     # A pump or a desk belongs in many places. A named setting outranks a single prop.
@@ -957,6 +972,8 @@ def location(text, explicit, hits, *, fallback=None, interior_plan=False):
         return "valley"
     if interior_plan and "houseglass" not in hits:
         return "interior"
+    if exterior and not scores["interior"]:
+        return "exterior"
     if "pump" in hits:
         return "pump-room"
     if hits.keys() & {"case", "tools", "switchgear", "oil", "tyres"}:
@@ -1025,7 +1042,9 @@ def condition(text, guide, *, default_light="day"):
 
     stopped = bool(
         re.search(
-            r"(?:regen|rain).{0,55}(?:aufgehoert|stopped|ended)|(?:nach dem regen|after the rain)",
+            r"\b(?:regen|rain)\b[^.!?\n]{0,55}\b(?:aufgehoert|stopped|ended)\b"
+            r"|\b(?:regen (?:ist |war )?(?:gerade |eben |schon )?vorbei|rain (?:is |was )(?:just )?over"
+            r"|nach dem regen|after the rain)\b",
             plain(text),
         )
     )
@@ -1365,6 +1384,16 @@ def describe(doc, text, guide, *, default_light="day", fallback_setting=None, re
         fallback=default or fallback_setting,
         interior_plan=proposed,
     )
+    if setting == "exterior":
+        if default or guide.room or guide.windows is not None:
+            setting = default or "interior"
+        elif fallback_setting is None:
+            raise ValueError("unresolved exterior: use a custom set or choose a supported setting in guide")
+        else:
+            review.append(dict(issue="unresolved_exterior"))
+            # The stock house is a complete rural building, not a generic city facade or door.
+            found.pop("house", None)
+            hints.pop("house", None)
     if setting == "interior" and ("house" in found or "house" in negative):
         found, negative, hints = mentions(story, lookup, interior=True)
     conditions = condition(story, guide, default_light=default_light)
@@ -1407,6 +1436,8 @@ def describe(doc, text, guide, *, default_light="day", fallback_setting=None, re
         shot_text = directions[i - 1]
         key = f"shot-{i:03}"
         signals, omitted, _ = mentions(shot_text, lookup, interior=setting == "interior")
+        if setting == "exterior":
+            signals.pop("house", None)
         for label, kind in insert_targets(guide, key, shot_text, signals, omitted, suppress).items():
             inserts.setdefault(label, []).append(key)
             if kind == "mug" and (drink := drink_cue(shot_text)):
@@ -1455,6 +1486,13 @@ def describe(doc, text, guide, *, default_light="day", fallback_setting=None, re
 
             if named := subject(shot_text, lookup, signals):
                 row["composition_target"] = named
+            elif re.match(r"^(?:naeher (?:am|an der)|closer (?:at|to))\b", plain(shot_text)):
+                # "Closer at the curb. A cyclist passes." Keep the curb in the
+                # inventory, but focus the lens on the action after the cue.
+                action = shot_text.partition(".")[2]
+                subjects_in_action, _, _ = mentions(action, lookup)
+                if focus := next((k for k in subjects_in_action if k in signals), None):
+                    row["composition_target"] = focus
         if target:
             row["architecture"] = target
         rows.append(row)

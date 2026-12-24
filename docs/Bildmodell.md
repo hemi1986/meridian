@@ -1,4 +1,4 @@
-# Modellierung nach Bildern · 0.7 in Entwicklung
+# Modellierung nach Bildern
 
 `fit-prop` erzeugt eine starre, metrische Requisite für den [Modellfundus](Modellfundus.md). Der Agent legt das Objekt, den Maßstab, die verfügbaren Ansichten und die unsicheren Maße fest. Meridian baut die Geometrie, projiziert sie in die Bilder und misst die Abweichungen. Die Berechnung läuft lokal auf der CPU. Bilder können aus Aufnahmen oder von einem externen Modell stammen. Das Studio enthält keine Bildgenerierung und keine automatische Segmentierung.
 

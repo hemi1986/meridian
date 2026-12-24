@@ -81,6 +81,58 @@ Background: signal flag, dials
         self.assertIn("telescope", data["excluded"])
         self.assertNotIn("<script>", result["viewer"].read_text("utf-8"))
 
+    def test_street_inventory_does_not_invent_a_room(self):
+        source = self.root / "street.md"
+        write(
+            source,
+            """# Spätschicht
+Freitagabend. Der Regen ist gerade vorbei. In der Großstadt weht der Wind.
+
+| Zeit | Bild |
+| --- | --- |
+| 0–2 | Die nasse Straße bei Nacht. Gebrochene Lichtstreifen auf der Fahrbahn. |
+| 2–4 | Näher am Bordstein. Eine türkise Limousine fährt an den Häusern vorbei. |
+| 4–5 | Eine Böe erfasst die Fahnen. Am Schluss stehen sie still. |
+""",
+        )
+        result = breakdown(source, self.root / "street")
+        report = read(result["report"])
+        self.assertEqual(report["setting"], "exterior")
+        self.assertIsNone(report["room_m"])
+        self.assertNotIn("setting", read(result["guide"]))
+        self.assertIn("unresolved_exterior", [row["issue"] for row in report["review"]])
+        self.assertEqual(
+            set(report["objects"]), {"strasse", "fahrbahn", "bordstein", "limousine", "fahnen"}
+        )
+        self.assertEqual(report["shots"][1]["target"], "limousine")
+        self.assertEqual(report["condition"]["light"], "night")
+        self.assertTrue(report["condition"]["after_rain"])
+        self.assertFalse(report["condition"]["rain"])
+        broken = [r["word"] for r in report["reading"]["states"] if "broken" in r.get("states", [])]
+        self.assertEqual(broken, ["lichtstreifen"])
+        self.assertIn("Außenkulisse offen", result["viewer"].read_text("utf8"))
+        with self.assertRaisesRegex(ValueError, "unresolved exterior"):
+            design(result["report"], self.root / "bad", draft_only=True)
+
+    def test_exterior_remains_open_without_missing_models(self):
+        from meridian.sourcing import acquire
+
+        source = self.root / "outside.md"
+        write(
+            source,
+            "# Night\nOutdoors. The rain is over.\n| Time | Shot |\n| --- | --- |\n| 0-1 | Wind. |\n",
+        )
+        result = breakdown(source, self.root / "outside")
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["missing"], [])
+        self.assertIsNone(read(result["report"])["shots"][0]["target"])
+        self.assertFalse(acquire(result["report"], self.root / "again")["ready"])
+        guide = self.root / "inside.yaml"
+        write_yaml(guide, dict(version=1, setting="interior", props={"fan": {"words": ["Wind"]}}))
+        revised = breakdown(result["brief"], self.root / "explicit", guide=guide)
+        self.assertEqual(read(revised["report"])["setting"], "interior")
+        self.assertEqual(revised["missing"], ["fan"])
+
     def test_repeated_builds_and_overrides(self):
         path = EXAMPLE / "Ventilator.kit.yaml"
         jsonschema.validate(read(path), kit_schema())

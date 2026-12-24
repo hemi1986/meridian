@@ -194,7 +194,6 @@ def cabinet_targets(guide):
 def choose(analysis, guide):
     setting = analysis["setting"]
     disabled = set(analysis["excluded"])
-    primary, *levels = furnishings(analysis)
     items = {}
 
     def suggest(kind, why):
@@ -212,6 +211,10 @@ def choose(analysis, guide):
         suggest(k, "observation")
     for k in prop_targets(guide):
         suggest(k, "camera")
+    if setting == "exterior":
+        # Keep the requested inventory. No primary table, automatic supports or room decor.
+        return items
+    primary, *levels = furnishings(analysis)
     if reading_room(analysis):
         if any(cabinet_targets(guide)):
             suggest("drawers", "camera")
@@ -432,7 +435,7 @@ class Arrangement:
             self.height = guide.floorplan.height
         self.rooms = {}
 
-        self.primary = furnishings(analysis)[0]
+        self.primary = None if self.setting == "exterior" else furnishings(analysis)[0]
 
     def stream(self, key):
         return random.Random(digest("distribution", self.seed, key))

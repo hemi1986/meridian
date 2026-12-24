@@ -7,6 +7,8 @@ description: "Use for end-to-end Meridian Studio work from a brief, script or st
 
 <!--STUDIO_ROOT-->
 
+Prüfe zuerst den Schauplatz in `breakdown.json`. Bei `setting: exterior` und `unresolved_exterior` sind die Kameraziele und Modellanfragen bereits nutzbar. Gleiche die Umgebung mit `design-library` ab. Passt kein Aufbau, plane ein [eigenes Außenset](../../../docs/Szenenauftrag.md#eine-straße-nach-dem-regen). Halte die gewählte Lösung in der Produktionsregie fest. `exterior` beschreibt nur den Befund und bleibt aus `guide.yaml` heraus.
+
 Für Fahnen, Wimpel und Vorhänge verwende `studio-animation` und [Stoff im Wind](../../../docs/Stoff.md). Lege Maße und Aufhängung aus der Gesamtansicht fest. Trenne das flache Druckmotiv von den Ansichten für Form und Bewegung. Plane `choreography.gusts` mit dem Schnitt, wenn der Stoff einen Blick freigeben soll.
 
 Für [gemeinsame Einsätze](../../../docs/Choreografie.md) von Figuren, Kulissen, Schrift, Licht, Effekten und Kamera verwende `studio-animation`. Erstelle eine Liste der Aktionen und ihrer Zeitmarken. Prüfe mit `plan PROJEKT --timing --json`, welche Objekte tatsächlich über den Schnitt hinweg in Bewegung bleiben. Die [Parade](../../../fixtures/parade/README.md) enthält ein direkt verwendbares Beispiel mit zweiter Kamera.

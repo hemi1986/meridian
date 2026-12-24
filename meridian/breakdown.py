@@ -94,7 +94,7 @@ def views(doc, a, objects):
         target = aim.target if aim else None
         if not target and beat.get("architecture"):
             target = "hall:" + beat["architecture"]
-        if not target and objects:
+        if not target and objects and (a.setting != "exterior" or beat["words"]):
             target = subject(proxy, beat, text)
         key = (target or "").partition(":")[0]
         if key in objects:
@@ -176,6 +176,7 @@ def inventory(root, folder, doc, roles, guide):
         root / "guide.yaml", dict(version=1, **guide.model_dump(exclude_unset=True, exclude={"version"}))
     )
     shots = views(doc, a, objects)
+    outside = a.setting in ("shore", "valley", "exterior")
     return dict(
         version=1,
         id=doc.id,
@@ -186,9 +187,9 @@ def inventory(root, folder, doc, roles, guide):
         frames=doc.shots[-1].frames[1],
         setting=a.setting,
         seed=a.seed,
-        room_m=None if a.setting in ("shore", "valley") else [a.width, a.depth, a.height],
+        room_m=None if outside else [a.width, a.depth, a.height],
         room_source=None
-        if a.setting in ("shore", "valley")
+        if outside
         else "guide"
         if room_override
         else "storyboard"
@@ -206,7 +207,7 @@ def inventory(root, folder, doc, roles, guide):
         review=analysis["review"],
         missing=missing,
         needs_placement=positions,
-        ready=not missing and not positions,
+        ready=a.setting != "exterior" and not missing and not positions,
     )
 
 
@@ -268,6 +269,8 @@ def resolve_plan(root, doc, guide, report):
     if report.get("source") != doc.source_sha256:
         raise ValueError("the storyboard changed. Run breakdown again")
     guide, analysis, _, hosts, _ = analyze(doc, source_file(root / "Storyboard.md"), guide)
+    if analysis["setting"] == "exterior":
+        raise ValueError("unresolved exterior: use a custom set or choose a supported setting in guide")
     selected = choose(analysis, guide)
     required = {
         k for k, row in report["objects"].items() if row["reason"] not in ("context", "setting", "support")

@@ -1,4 +1,4 @@
-# Szenenauftrag und Geometriebaukasten · 0.7 in Entwicklung
+# Szenenauftrag und Geometriebaukasten
 
 Die Eingabe ist eine [Zeittabelle](../fixtures/workshop/Storyboard.md). `breakdown` erzeugt eine Objektliste, Fundstellen, vorgeschlagene Einstellungen und eine bearbeitbare Regie. Ein Agent kann fehlende Objekte aus dem Fundus beziehen, selbst als Datenrezept beschreiben oder lokal als starres GLB liefern. Die Ausgabe passt in den üblichen Ablauf aus [Weltenbau](Weltenbau.md), Kameraplan und Filmrender.
 
@@ -20,6 +20,16 @@ python studio.py design Arbeit/Besetzung/breakdown.json --out Arbeit/Entwurf --p
 3. **Stellprobe.** Erst bei `ready: true` sind die erkannten Modell- und Aufstellaufträge erledigt. `design` prüft die Bindungen beim Einlesen erneut. `staged: true` bestätigt den technisch aufgestellten Entwurf. Lies `review`, öffne `Design.html` und kontrolliere beide Kamerapläne. Die JPEGs sind schnelle CPU-Vorschauen. Details der Oberfläche und des Lichts beurteilst du am Filmbild.
 
 Wenn die Regie schon fertig vorliegt, genügt nach der ersten Analyse auch `python studio.py design Arbeit/Auftrag/breakdown.json --guide fixtures/workshop/Regie.yaml --out Arbeit/Direkt --json`. Ein vorhandenes `brief.json` bindet Bilder, ID, Credits und Bildrate. Verwende beim ersten Import aus Markdown einen eigenen Studienordner mit `--images` und bei Bedarf `--credits`. Gelieferte Bildbeobachtungen werden wie bei `design` verarbeitet.
+
+## Eine Straße nach dem Regen
+
+„Freitagabend. Der Regen ist gerade vorbei. Näher am Bordstein. Eine Limousine fährt vorbei.“ Bei dieser Beschreibung schlägt Meridian den Wagen als Kameraziel vor. Die Uhrzeit und die Regieanweisung bleiben unter `reading.states` nachvollziehbar. `condition.after_rain` bezeichnet die nasse Phase nach dem Regen. Ein Effekt wie „gebrochene Lichtstreifen auf der Fahrbahn“ beschädigt die Straße nicht.
+
+Für erkennbare Außenaufnahmen ohne passenden automatischen Aufbau gilt Folgendes.
+
+- `breakdown.json` enthält `setting: exterior`, `room_m: null` und den Hinweis `unresolved_exterior`. Meridian ergänzt keine Zimmermöbel. Die Analyse ist eine Entscheidungshilfe. `exterior` ist kein auswählbares Rezept für `guide.yaml`.
+- `source-props` kann bereits Modelle auswählen. `ready` bleibt auch bei vollständigem Fundus falsch, bis die Umgebung geklärt ist. Prüfe, ob zwei Begriffe dieselbe Requisite meinen oder mehrere Exemplare verlangen. Eine Fassade kann ein Vordach schon enthalten.
+- Passt ein Eintrag aus `design-library`, trage ihn unter `setting` in der Regie ein und wiederhole `breakdown` mit `brief.json` und `--guide` in einen neuen Ordner. Sonst baue ein [eigenes Set](Szenenbau.md) und verwende die gewählten [Modelle](Modellfundus.md) dort. Eine Kulisse wie ein Straßenzug erfordert eigene Geometrie.
 
 ## Was der Agent kontrolliert
 

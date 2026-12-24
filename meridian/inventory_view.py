@@ -190,6 +190,7 @@ def write_inventory(root, report, decisions=None):
             filter(
                 None,
                 [
+                    "Außenkulisse offen" if report["setting"] == "exterior" else "",
                     (f"{missing} Modelle fehlen" if missing > 1 else "Ein Modell fehlt") if missing else "",
                     (f"{pending} Platzierungen offen" if pending > 1 else "Eine Platzierung offen")
                     if pending
@@ -199,6 +200,12 @@ def write_inventory(root, report, decisions=None):
         )
     )
     review = "".join(f"<li>{escape(r.get('shot', ''))} {escape(r['issue'])}</li>" for r in report["review"])
+    next_step = (
+        "Baue die Kulisse als eigenes Set oder wähle in der Regie ein passendes setting aus design-library. "
+        "Die Modellsuche ist bereits möglich."
+        if report["setting"] == "exterior"
+        else "Die Analyse ist ein Vorschlag. Geometrie, Sicht und Bildausschnitt prüft der nächste Schritt mit <code>design</code>."
+    )
     links = '<a href="requests.json">Suchaufträge</a>' if missing else ""
     if decisions is not None:
         links += '<a href="selection.json">Auswahl</a><a href="catalog.yaml">Fundus</a>'
@@ -227,6 +234,6 @@ details,article{{overflow-wrap:anywhere}}summary{{cursor:pointer;color:#9ccbc7}}
 {reading_notes(report)}
 <h2>Einstellungen</h2><section>{shots}</section>
 {f"<h2>Zu prüfen</h2><ul>{review}</ul>" if review else ""}
-<p>Die Analyse ist ein Vorschlag. Geometrie, Sicht und Bildausschnitt prüft der nächste Schritt mit <code>design</code>.</p>
+<p>{next_step}</p>
 </body></html>""",
     )

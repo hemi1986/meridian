@@ -1,4 +1,4 @@
-# Visuelle Selbstkontrolle · 0.7 in Entwicklung
+# Visuelle Selbstkontrolle
 
 `self-check` prüft einen vollständig aufgebauten Entwurf aus [design](Weltenbau.md). Das Studio vermisst die Szene und erzeugt auf der CPU kleine Bilder. Ein Agent oder ein Mensch beurteilt anschließend die Bildwirkung. Der Auftrag hat insgesamt zwei Korrekturrunden. Eine reine Sichtung verbraucht keine Runde.
 

@@ -1,5 +1,21 @@
 # Meridian Studio
 
+Meridian rendert lokal aus einer 3D-Szene und einem Kameraplan einen Film. Die Szenen stehen in YAML, die Geometrie entsteht in Code. Über dieselbe Kommandozeile können Menschen, Codex, andere Agenten und Schnittprogramme Aufnahmen planen, prüfen und rendern.
+
+**[Meridian Studio 0.7.0 herunterladen](https://github.com/hemi1986/meridian/releases/download/v0.7.0/Meridian-Studio-0.7.0.zip)** · [Release und Prüfsumme](https://github.com/hemi1986/meridian/releases/tag/v0.7.0) · [Installation](#erster-durchlauf) · [Für Agenten](AGENTS.md) · [Schnittstelle](docs/Vertraege.md)
+
+[![Ein Frachter im Anflug auf das Ringhabitat über der Erde](docs/orbital.jpg)](projects/orbital/studio/scene.yaml)
+
+*ORBITAL, eine gerenderte Einstellung aus der enthaltenen [Raumstation](projects/orbital). [Bildquellen und Credits](docs/Quellen.md).*
+
+## Neu in 0.7.0
+
+Für einen ersten Auftrag starte nach der Installation mit `python studio.py breakdown fixtures/workshop/Storyboard.md --out Arbeit/Auftrag --json`. Öffne `Arbeit/Auftrag/Auftrag.html`. Dort siehst du die erkannten Motive, die Kameraziele und die noch fehlenden Modelle. Die [Anleitung](docs/Szenenauftrag.md) führt von diesem Bericht zur Stellprobe.
+
+Bei einer Straße oder einem anderen erkannten Außenort ohne passenden Aufbau meldet die Analyse `exterior`. Die Modellsuche kann beginnen. Für die Kulisse braucht es noch eine Regieentscheidung. Bei „Näher am Bordstein. Eine Limousine fährt vorbei.“ bleibt der Bordstein im Inventar und die Analyse schlägt den Wagen als Kameraziel vor.
+
+### Animation und Materialien
+
 [Stoff im Wind](docs/Stoff.md) bewegt Fahnen, Wimpel und Vorhänge als 3D-Geometrie. In [Morgenwind](fixtures/wind/README.md) steigt am See eine bedruckte Fahne am Mast auf. Dann erfasst eine Böe drei Tücher nacheinander. Mit `python studio.py describe set.cloth@1 --json` findest du die Maße, Stoffe, Befestigungen und den Anschluss für ein eigenes Motiv.
 
 [Choreografie](docs/Choreografie.md) verbindet Figuren, Kulissen, Licht, Schrift, Partikel und Kamera über gemeinsame Zeitmarken. Bei der [Parade vor dem Kino](fixtures/parade/README.md) gibt ein vorbeifahrender Wagen den Blick auf fünf marschierende Pagen frei. Ein einziges GLB enthält alle drei Bewegungsclips. `python studio.py plan fixtures/parade --timeline .work/Regie.html --json` erzeugt die lokale Regieansicht.
@@ -12,7 +28,9 @@ Die [automatische Raumausstattung](docs/Ausstattung.md) setzt Requisiten auf fre
 
 Der [Architekturbaukasten](docs/Grundriss.md) erzeugt verbundene Räume, ausgesparte Türen und Fenster sowie Installationen. Beim [Beispiel Pförtnerloge](fixtures/rooms/Storyboard.md) reichen Storyboard und [Regie](fixtures/rooms/Regie.yaml) für den Blick vom Flur in die Loge und zurück. `Auftrag.html` zeigt den vorgeschlagenen Grundriss und die Zuordnung von Bauteilen zu Requisiten.
 
-**0.7 in Entwicklung** · Der [Szenenauftrag und Geometriebaukasten](docs/Szenenauftrag.md) führt vom Storyboard über eine Objektliste bis zum aufgestellten Set. In der [Werkstatt](fixtures/workshop/Storyboard.md) entstehen ein verstellbarer Ventilator und eine gelochte Werkzeugtafel aus zwei YAML-Rezepten. Die fertigen Modelle lassen sich in andere Projekte übernehmen.
+### Szenenbau und Modellierung
+
+Der [Szenenauftrag und Geometriebaukasten](docs/Szenenauftrag.md) führt vom Storyboard über eine Objektliste bis zum aufgestellten Set. In der [Werkstatt](fixtures/workshop/Storyboard.md) entstehen ein verstellbarer Ventilator und eine gelochte Werkzeugtafel aus zwei YAML-Rezepten. Die fertigen Modelle lassen sich in andere Projekte übernehmen.
 
 Mit `python studio.py kit-library --json` findest du [sieben mechanische Bauteile und drei veränderbare Modelle](docs/Bauteile.md). Im [Beispiel](fixtures/hardware/Storyboard.md) baut Meridian eine Liege, einen Rollwagen und eine abgehängte Leuchte aus einem lokalen Katalog. Rollen, Streben und Kameraziele folgen den Maßen. Die Breite des Wagens schließt den Griff ein.
 
@@ -25,6 +43,8 @@ Mit der [automatischen Modellbeschaffung](docs/Modellbeschaffung.md) wählt Meri
 Für [Modellierung nach Bildern](docs/Bildmodell.md) gibt es `fit-prop`. Eine maßstäbliche Frontkontur genügt für ein flaches Teil. Bei komplexen Formen passt Meridian die Maße eines Baukastens an mehrere Ansichten an. Eine zurückgehaltene Aufnahme prüft das Ergebnis. Das [Akkuschrauber-Rezept](fixtures/fitting/Akkuschrauber.kit.yaml) lässt sich auch ohne die externen Fotos direkt bauen.
 
 Die [visuelle Selbstkontrolle](docs/Selbstkontrolle.md) prüft den Aufbau und jede Einstellung auf der CPU. `self-check` erzeugt Vorschaubilder, Masken und konkrete Befunde. Mit `--repair` entsteht bei Bedarf ein neuer Entwurf. Das [Werkstattbeispiel](fixtures/fitting/Storyboard.md) enthält absichtlich eine fehlende Auflage.
+
+## Wiederverwendung und Licht in 0.6.1
 
 **[Meridian Studio 0.6.1](https://github.com/hemi1986/meridian/releases/tag/v0.6.1)** · Diese Fassung enthält den [Modellfundus](docs/Modellfundus.md), den Vergleich [identischer Kamerafahrten bei versetzten Motiven](docs/Weltenbau.md#die-kamera-bei-einer-maßänderung-stehen-lassen), [Instanzen](docs/Instanzen.md) und die [Lichtprobe](docs/Lichtprobe.md). Figuren und Requisiten lassen sich mit [Kontaktmarken](docs/Kontakt.md) und einem [Formvergleich](docs/Formvergleich.md) vor dem Filmrender prüfen. Nasse Objekte hinterlassen [Abdrücke auf ebenen Flächen](docs/Abdruck.md). Das Studio platziert [Blitze](docs/Blitz.md) im freien Himmel beider Kameras. Das [Seeufer](docs/See.md) bringt einen verwitterten Anleger mit [geknotetem Hanfseil](docs/See.md#ein-knoten-in-der-nahaufnahme), Windwellen und langsam trocknende Oberflächen mit. [Gegenlicht durch Wachs und Porzellan](docs/Streuung.md#gegenlicht-durch-einen-geschlossenen-körper) folgt der Wandstärke im Modell. Langsame Filmaufnahmen lassen sich [mitten im Bild fortsetzen](docs/Renderer.md#unterbrochene-belichtung) und [auf Anforderung pausieren](docs/Renderer.md#auf-anforderung-pausieren).
 
@@ -40,13 +60,9 @@ Für einen [Nachdreh am gleichen Ort](docs/Nachdreh.md) braucht der Agent den fr
 
 Bei kleinen Quellen wie Glühfäden und Leuchtschriften kannst du im Filmrenderer [leuchtende Dreiecke direkt abtasten](docs/Leuchtflaechen.md). Das Beispiel vergleicht dieselbe Aufnahme mit und ohne die zusätzlichen Lichtproben.
 
-Meridian rendert lokal aus einer 3D-Szene und einem Kameraplan einen Film. Die Szenen stehen in YAML, die Geometrie entsteht in Code. Über dieselbe Kommandozeile können Menschen, Codex, andere Agenten und Schnittprogramme Aufnahmen planen, prüfen und rendern.
+## Film und Ausgabe
 
-[![Ein Frachter im Anflug auf das Ringhabitat über der Erde](docs/orbital.jpg)](projects/orbital/studio/scene.yaml)
-
-*ORBITAL, eine gerenderte Einstellung aus der enthaltenen [Raumstation](projects/orbital). [Bildquellen und Credits](docs/Quellen.md).*
-
-[Veröffentlichung 0.6.1](https://github.com/hemi1986/meridian/releases/tag/v0.6.1) · [Für Agenten](AGENTS.md) · [Licht und HDR](docs/Renderer.md) · [Aufnahmen und Figuren](docs/Figuren.md) · [Schnittstelle](docs/Vertraege.md)
+[Licht und HDR](docs/Renderer.md) · [Aufnahmen und Figuren](docs/Figuren.md) · [Schnittstelle](docs/Vertraege.md)
 
 - Die Renderpipeline kombiniert vorberechnete indirekte Beleuchtung mit Strahlen für Schatten und Spiegelungen. Sie kann lineare EXR-Einzelbilder und Filme in SDR oder HDR10 ausgeben.
 - Für Quer- und Hochformat lassen sich eigene Kamerafahrten planen. Die Aufnahmezeit bleibt beim Formatwechsel erhalten.

@@ -31,8 +31,21 @@ CONTEXT = {
     "upkeep": "schmutz staub dreck muell schutt abfall abfaelle truemmer* unordnung sauberkeit dirt dust grime rubble debris litter",
     "power": "strom stromversorgung stromausfall* elektrizitaet electricity blackout",
     "space": "enge weite raumtiefe raumhoehe perspektive bildtiefe distance depth lighting daylight atmosphaere stimmung",
-    "direction": "ausstattung gewalt dokumente hinweis* text bildrand bildausschnitt orientierung eingangsseite seitenlicht",
+    "direction": "ausstattung gewalt dokumente hinweis* text bildrand bildausschnitt orientierung eingangsseite seitenlicht "
+    "naeher weiter anfang schluss ende beginn bewegung name namen farbfilm querformat hochformat sekunden "
+    "closer further beginning end movement landscape-format portrait-format seconds",
+    "weather": "wind boee boeen windstoss windstoesse regen schauer wetter sonnenschein gust gusts breeze windstorm rain weather",
+    "lighting": "lichtstreifen* lichtkegel* lichtstrahl* spiegelung* reflexe neonrot tuerkis reflections reflection",
+    "location": "grossstadt* innenstadt* stadt staedte viertel aussenaufnahme* aussenbereich* aussenszene* "
+    "downtown city cities neighborhood neighbourhood outdoor outdoors exterior",
+    "time": "fruehling sommer herbst winter mittag mitternacht mittags morgens abends afternoon midnight noon dusk dawn "
+    "zwanziger dreissiger vierziger fuenfziger sechziger siebziger achtziger neunziger",
+    "material": "chrom lack mattlack aluminium porzellan chrome porcelain",
 }
+WEEKDAY = re.compile(
+    r"(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|sonnabend)(?:morgen|mittag|nachmittag|abend|nacht)?s?"
+    r"|(?:mon|tues|wednes|thurs|fri|satur|sun)days?"
+)
 # Weak ownership (e.g. the next sentence) needs a compatible parent. A
 # possessive or an explicit 'with' can also link an unfamiliar compound.
 PARTS = {
@@ -106,7 +119,28 @@ def place(word, sentence, building):
 
 
 def descriptors(context):
-    return [k for k, pattern in STATES.items() if any(matches(w, pattern) for w in context)]
+    # Keep a condition with its noun. A broken reflection on the road does not damage the road.
+    local = []
+    for word in reversed(context):
+        if word in {
+            "auf",
+            "in",
+            "am",
+            "vor",
+            "ueber",
+            "unter",
+            "neben",
+            "hinter",
+            "on",
+            "at",
+            "over",
+            "under",
+            "beside",
+            "behind",
+        }:
+            break
+        local.append(word)
+    return [k for k, pattern in STATES.items() if any(matches(w, pattern) for w in local)]
 
 
 def owner(tokens, index, family, candidates, previous):
@@ -190,6 +224,8 @@ def understand(rows, entries, guide):
                 named = explicit or key in declared
                 loc = None if named else place(word, clean, building)
                 state = None if named else category(word, CONTEXT)
+                if not named and WEEKDAY.fullmatch(word):
+                    state = "time"
                 if not named and vessel_for(before, word):
                     state = "filling"
                 if key and not named and not state and category(word, STATES):
