@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 
-from . import cloth, forge, glb, plate
+from . import cloth, crowd, forge, glb, plate
 from .decor import Accents
 from .generators import (
     architecture,
@@ -992,6 +992,10 @@ def builder_sources(draw):
     """Track dependencies of both geometry and finished frames, including shared fittings."""
     source = draw.__module__.partition(".")[2].replace(".", "/") + ".py"
     files = [source]
+    if source == "crowd.py":
+        files.extend(
+            ("generators/wardrobe.py", "generators/head.json", "generators/finishes.py", "skin.py")
+        )
     if source == "generators/decor.py":
         files.extend(("decor.py", "generators/glassware.py", "generators/finishes.py"))
     if source == "generators/glassware.py":
@@ -1109,6 +1113,13 @@ class Recipe:
 
 
 ASSETS = {
+    "set.crowd@1": Recipe(
+        "One extra or a seeded crowd. +Y up, +Z travel. The first row stands at the origin. "
+        "Form a queue, ranks or a conversation circle. Use separate groups for different lanes.",
+        crowd.Company,
+        crowd.build,
+        family="crowd",
+    ),
     "set.cloth@1": Recipe(
         "Simulated flag, curtain or suspended banner. Upper-left origin. +X across, -Y down. "
         "Uses weather.wind in world X/Z. Optional graphic uses a local reference with role print.",

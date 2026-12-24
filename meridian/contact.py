@@ -14,7 +14,9 @@ def fingerprint(project, name):
     mesh = project.nodes[name]
     topology = sha256(np.ascontiguousarray(mesh.f, dtype="<u4")).hexdigest()
     player = project.rig.actors.get(name)
-    if name in project.rig.cloths:
+    if name in project.rig.crowds:
+        source = sha256(project.rig.crowds[name].bind).hexdigest()
+    elif name in project.rig.cloths:
         source = sha256(project.rig.cloths[name].flat).hexdigest()
     elif player is None:
         source = sha256(np.ascontiguousarray(mesh.v[:, :3], dtype="<f4")).hexdigest()
@@ -101,8 +103,8 @@ class Surfaces:
         obj = pin.object
         mesh = self.project.nodes[obj]
         player = self.project.rig.actors.get(obj)
-        if obj in self.project.rig.cloths:
-            corners = self.project.rig.cloths[obj].points(frame)[mesh.f[pin.triangle]]
+        if obj in self.project.rig.cloths or obj in self.project.rig.crowds:
+            corners = self.project.rig.deformers[obj].points(frame)[mesh.f[pin.triangle]]
         elif player is None:
             corners = mesh.v[mesh.f[pin.triangle], :3]
         else:

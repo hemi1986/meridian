@@ -114,7 +114,7 @@ for(const [name,t] of marks){
   const n=mk(el('marks'),'button','',name); n.onclick=()=>jump(t); n.title=sec(t);
   mk(n,'time','','F '+fmt(t));
 }
-const colors={camera:['Kamera','#7aaff7'],path:['Wege','#63c7c3'],clip:['Clips','#eb938a'],joint:['Gelenke','#ebafd5'],cloth:['Stoff','#7dd5a3'],title:['Schrift','#c1a0ec'],light:['Licht','#ebb966'],effect:['Partikel','#b4d57c']};
+const colors={camera:['Kamera','#7aaff7'],path:['Wege','#63c7c3'],crowd:['Statisten','#e1b081'],clip:['Clips','#eb938a'],joint:['Gelenke','#ebafd5'],cloth:['Stoff','#7dd5a3'],title:['Schrift','#c1a0ec'],light:['Licht','#ebb966'],effect:['Partikel','#b4d57c']};
 const groups=new Map();
 for(const tr of d.tracks){
   const type=tr.kind in colors?tr.kind:'path';
@@ -140,7 +140,7 @@ function line(type,name,spans){
   const rail=mk(row,'div','rail');
   rail.onclick=e=>jump(Math.floor(d.frames*(e.clientX-rail.getBoundingClientRect().left)/rail.clientWidth));
   for (const tr of spans){
-    const {first:a,last:b}=tr, text=tr.id||tr.clip||tr.joint||tr.fabric||tr.effect||(tr.kind==='axle'?'Achse':'');
+    const {first:a,last:b}=tr, text=tr.id||tr.clip||tr.joint||tr.fabric||tr.effect||(tr.kind==='crowd'?tr.count+' × '+tr.formation:tr.kind==='axle'?'Achse':'');
     const btn=mk(rail,'button','block'); const width=b+1-a;
     btn.style.left=pc(a);btn.style.width=pc(width);
     btn.style.setProperty('--ink',colors[type]?.[1]||'#f1c782');

@@ -76,7 +76,10 @@ START = FIRST + MAX_MATERIALS
     WET_GLASS,
     MENISCUS,
     BUNTING,
-) = range(START, START + 67)
+    SKIN,
+    SUITING,
+    HAIR,
+) = range(START, START + 70)
 
 LAST_INSERT = SHAVED_WOOD
 
@@ -148,6 +151,9 @@ DIFFUSE = (
     0.0,  # glass / liquid, tint stores liquid transmission
     0.0,  # free liquid surface
     0.74,  # deformable printed cloth
+    0.69,  # exposed skin on extras
+    0.76,  # tailored wool and cotton
+    0.53,  # hair
 )
 
 SURFACES = {

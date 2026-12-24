@@ -313,9 +313,18 @@ class Project:
                 raise ValueError(f"{obj.id}: finish_map needs a procedural part or a rigid .mprop")
             if obj.edge_mm and recipe(obj.asset).family != "static":
                 raise ValueError(f"{obj.id}: edge_mm needs a rigid procedural recipe")
-            mesh = self.mesh(
-                obj.asset, params, seed, recipe(obj.asset).build, obj.finish_map, obj.edge_mm, obj.soil
-            )
+            if obj.id in self.rig.crowds:
+                # The bind mesh and its in-memory joint weights are generated together.
+                if obj.soil is not None:
+                    raise ValueError(f"{obj.id}: indoor soil needs a procedural mesh")
+                company = self.rig.crowds[obj.id]
+                code = revision("geo.py", *builder_sources(recipe(obj.asset).build))
+                unique = digest(obj.asset, obj.id, params, seed, self.scene.fps, code)
+                mesh = Mesh(obj.asset, unique, *company.mesh())
+            else:
+                mesh = self.mesh(
+                    obj.asset, params, seed, recipe(obj.asset).build, obj.finish_map, obj.edge_mm, obj.soil
+                )
             if obj.id in self.rig.actors:
                 # Allocate independent BVH ranges even when two instances share a mesh and clip.
                 player = self.rig.actors[obj.id]

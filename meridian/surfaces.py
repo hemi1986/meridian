@@ -65,6 +65,9 @@ PROTECTED = {
     ft.WET_GLASS: "glass_liquid",
     ft.MENISCUS: "liquid_air",
     ft.BUNTING: "cloth",
+    ft.SKIN: "skin",
+    ft.SUITING: "suiting",
+    ft.HAIR: "hair",
 }
 SLOTS = {number: name for name, number in ft.slots(range(ft.START + len(ft.DIFFUSE))).items()}
 

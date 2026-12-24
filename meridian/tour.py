@@ -148,9 +148,9 @@ def payload(p, frame=0, portrait=False, rays=0):
     scene = p.scene
     if frame < 0 or frame >= scene.length:
         raise ValueError(f"start frame must be in [0,{scene.length})")
-    if p.rig.plates or p.rig.actors or p.rig.cloths:
+    if p.rig.plates or p.rig.actors or p.rig.cloths or p.rig.crowds:
         raise ValueError(
-            "tour supports rigid sets only. Use proxy for plates, animated characters and cloth"
+            "tour supports rigid sets only. Use proxy for plates, animated characters, crowds and cloth"
         )
     if rays and (rays % 64 or not 64 <= rays <= 4096):
         raise ValueError("choose 0 or a multiple of 64 up to 4096 rays")

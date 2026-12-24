@@ -11,6 +11,8 @@ Verwende diesen Weg für eine frei wählbare Kamera, mehrere Posen oder eine gez
 
 ## Prüfe die tatsächlichen Daten
 
+Für eine Gruppe ohne individuelle Darbietungen verwende [studio-crowd](../studio-crowd/SKILL.md). Bei externen Figuren prüfe [Export und Materialgrenzen](../../../docs/Figuren.md#humanoit-als-externer-editor). Leere `clips` bedeuten, dass der Export keine abrufbare Filmbewegung enthält. Mit `prepare-glb Rolle.glb --json` siehst du die Materialnummern und Alpha-Modi. Prüfe `BLEND`, Haarflächen und die beim Export fehlenden Lichteffekte. Wähle nur für geeignete Materialien `--mask`, `--scatter`, `--fiber` oder `--fallback`. Speichere Grenzen und Materialentscheidungen mit der Arbeitskopie und prüfe sie im geplanten Licht.
+
 ```powershell
 $p = 'projects\mein-film'
 .\studio.cmd doctor --json

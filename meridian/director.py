@@ -256,6 +256,12 @@ def direct(root, layout, direction):
                     key["frame"] = retime(key["frame"])
             if obj["asset"] == "library.plate@1":
                 obj["params"]["start"] = retime(obj["params"].get("start", 0))
+            if obj["asset"] == "set.crowd@1":
+                for cue in obj["params"].get("advances", []):
+                    start = retime(cue["frame"])
+                    cue["duration"] = max(4, retime(cue["frame"] + cue.get("duration", 22)) - start)
+                    cue["stagger"] = max(0, retime(cue["frame"] + cue.get("stagger", 5)) - start)
+                    cue["frame"] = start
             if obj["asset"] == "set.cloth@1":
                 for gust in obj["params"].get("gusts", []):
                     start = retime(gust["frame"])

@@ -22,7 +22,9 @@ WIDTHS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 WRAP = {10497: 0, 33071: 1, 33648: 2}
 MAX_MATERIALS = 128
 CLEARCOAT = "KHR_materials_clearcoat"
+TRANSFORM = "KHR_texture_transform"
 EXTENSIONS = {"KHR_materials_emissive_strength", CLEARCOAT}
+IDENTITY_UV = (1.0, 1.0, 0.0, 0.0, 0.0)
 
 
 def require(test, reason):
@@ -39,6 +41,33 @@ def vector(data, n):
     x = np.asarray(data, dtype="d")
     require(x.shape == (n,) and np.isfinite(x).all(), "invalid numeric vector")
     return x
+
+
+def mapping(ref):
+    """Resolve the UV set override and one shared transform per set of packed maps."""
+    extensions = ref.get("extensions", {})
+    require(isinstance(extensions, dict) and not set(extensions) - {TRANSFORM}, "unknown texture extension")
+    transform = extensions.get(TRANSFORM, {})
+    require(isinstance(transform, dict), "invalid KHR_texture_transform")
+    channel = transform.get("texCoord", ref.get("texCoord", 0))
+    angle = transform.get("rotation", 0)
+    require(type(angle) in (float, int) and np.isfinite(float(angle)), "invalid texture rotation")
+    scale = vector(transform.get("scale", [1, 1]), 2)
+    offset = vector(transform.get("offset", [0, 0]), 2)
+    return channel, (*scale, angle, *offset)
+
+
+def mapped(uv, transform):
+    if transform == IDENTITY_UV:
+        return uv
+    sx, sy, angle, x, y = transform
+    c, s = np.cos(angle), np.sin(angle)
+    # Row vectors. Apply scale, then rotation around the origin, then offset.
+    result = (uv * [sx, sy]) @ np.array([[c, s], [-s, c]]) + [x, y]
+    require(
+        np.isfinite(result).all() and np.abs(result).max() <= np.finfo("f").max, "UV transform overflow"
+    )
+    return result
 
 
 def put(node):
@@ -130,6 +159,7 @@ class Material:
             "material factor out of bounds",
         )
         self.maps = {}
+        self.mapping = self.ao_mapping = None
         self.ao_uv = 0
         self.ao_wrap = None
         self.wrap = None
@@ -148,12 +178,10 @@ class Material:
                 continue
             ref = source[name]
             require(isinstance(ref, dict) and type(ref.get("index")) is int, "invalid " + name)
-            channel = ref.get("texCoord", 0)
+            channel, transform = mapping(ref)
             require(
-                type(channel) is int
-                and (channel == 0 or key == "ao" and channel == 1)
-                and not ref.get("extensions"),
-                "use TEXCOORD_0 or a separate occlusion map on TEXCOORD_1, without transformations",
+                type(channel) is int and (channel == 0 or key == "ao" and channel == 1),
+                "use TEXCOORD_0 or a separate occlusion map on TEXCOORD_1",
             )
             tex = take(model.data["textures"], ref["index"])
             if "sampler" in tex:
@@ -164,13 +192,22 @@ class Material:
             if key == "ao":
                 self.ao_uv = channel
                 self.ao_wrap = modes
+                self.ao_mapping = transform
             else:
                 require(self.wrap in (None, modes), "material maps except occlusion need matching wrapping")
+                require(
+                    self.mapping in (None, transform),
+                    "material maps except occlusion need matching UV transforms",
+                )
+                self.mapping = transform
                 self.wrap = modes
             self.maps[key] = refid = tex["source"]
             take(model.image_sizes, refid)
         self.wrap = self.wrap or self.ao_wrap or (0, 0)
         self.ao_wrap = self.ao_wrap or self.wrap
+        self.mapping = self.mapping or IDENTITY_UV
+        self.ao_mapping = self.ao_mapping or self.mapping
+        self.split_ao = bool(self.ao_uv or self.ao_mapping != self.mapping)
 
     def coverage(self, n):
         if "base" not in self.maps:
@@ -222,32 +259,39 @@ class Material:
         return tuple(result)
 
 
+def chunks(path):
+    """Read the JSON data and preserve the original BIN chunk, including padding."""
+    require(path.suffix.lower() == ".glb", "expected .glb")
+    require(36 <= path.stat().st_size <= 256 * 1024**2, "file size outside 36 B – 256 MiB")
+    blob = path.read_bytes()
+    magic, version, length = struct.unpack_from("<4sII", blob)
+    require(magic == b"glTF" and version == 2 and length == len(blob), "invalid 2.0 header")
+    js, kind = struct.unpack_from("<II", blob, 12)
+    require(
+        kind == 0x4E4F534A and js % 4 == 0 and 0 < js <= 16 * 1024**2 and js + 28 <= length,
+        "invalid JSON chunk",
+    )
+    doc = json.loads(blob[20 : 20 + js].decode("utf-8"))
+    require(doc["asset"]["version"] == "2.0", "requires version 2.0")
+    binary, kind = struct.unpack_from("<II", blob, 20 + js)
+    require(
+        kind == 0x004E4942 and binary % 4 == 0 and binary + js + 28 == length,
+        "expected exactly one BIN chunk",
+    )
+    buffers = doc.get("buffers", [])
+    require(len(buffers) == 1 and "uri" not in buffers[0], "embed the buffer")
+    require(binary - 3 <= buffers[0]["byteLength"] <= binary, "invalid buffer length")
+    return doc, memoryview(blob)[20 + js :]
+
+
 class Model:
     def __init__(self, path):
         self.path = Path(path).resolve()
-        require(self.path.suffix.lower() == ".glb", "expected .glb")
-        require(36 <= self.path.stat().st_size <= 256 * 1024**2, "file size outside 36 B – 256 MiB")
-        blob = self.path.read_bytes()
-        magic, version, length = struct.unpack_from("<4sII", blob)
-        require(magic == b"glTF" and version == 2 and length == len(blob), "invalid 2.0 header")
-        js, kind = struct.unpack_from("<II", blob, 12)
+        self.data, chunk = chunks(self.path)
+        doc = self.data
+        self.buffer = chunk[8 : 8 + doc["buffers"][0]["byteLength"]]
         require(
-            kind == 0x4E4F534A and js % 4 == 0 and 0 < js <= 16 * 1024**2 and js + 28 <= length,
-            "invalid JSON chunk",
-        )
-        self.data = doc = json.loads(blob[20 : 20 + js].decode("utf-8"))
-        require(doc["asset"]["version"] == "2.0", "requires version 2.0")
-        binary, kind = struct.unpack_from("<II", blob, 20 + js)
-        require(
-            kind == 0x004E4942 and binary % 4 == 0 and binary + js + 28 == length,
-            "expected exactly one BIN chunk",
-        )
-        buffers = doc.get("buffers", [])
-        require(len(buffers) == 1 and "uri" not in buffers[0], "embed the buffer")
-        require(binary - 3 <= buffers[0]["byteLength"] <= binary, "invalid buffer length")
-        self.buffer = memoryview(blob)[28 + js : 28 + js + buffers[0]["byteLength"]]
-        require(
-            not set(doc.get("extensionsRequired", [])) - EXTENSIONS,
+            not set(doc.get("extensionsRequired", [])) - EXTENSIONS - {TRANSFORM},
             "unsupported required extension",
         )
         shapes = any(
@@ -270,6 +314,17 @@ class Model:
                 self.image_sizes.append(f.size)
         materials = doc.get("materials", [])
         require(len(materials) <= MAX_MATERIALS, "too many materials")
+        blends = [
+            f"{i} ({str(m.get('name', ''))[:60]})"
+            for i, m in enumerate(materials)
+            if m.get("alphaMode") == "BLEND"
+        ]
+        require(
+            not blends,
+            "Continuous BLEND is not supported on "
+            + ", ".join(blends)
+            + ". Use opaque geometry or prepare-glb for explicit cutouts.",
+        )
         self.materials = [Material(self, m) for m in materials]
         self._default = None
         self.offset = 0
@@ -307,7 +362,8 @@ class Model:
         self.high = np.max([p[0].max(0) for p in self.parts], axis=0)
         self.image_cache = {}
         self.masked = any(m.masked for m in self.materials)
-        self.auxiliary = np.concatenate(self.extra_parts) if self.separate_uv or self.masked else None
+        auxiliary = self.masked or any(mat.split_ao for mat in self.materials)
+        self.auxiliary = np.concatenate(self.extra_parts) if auxiliary else None
         self.extra_parts.clear()
 
     def view(self, k):
@@ -434,6 +490,8 @@ class Model:
             ao_uv = self.array(attrs["TEXCOORD_1"], (2,))
             require(len(ao_uv) == n, "secondary UV length differs")
             self.separate_uv = True
+        uv = mapped(uv, mat.mapping)
+        ao_uv = mapped(ao_uv, mat.ao_mapping) if mat.split_ao else uv
         color = self.array(attrs["COLOR_0"], (3, 4)) if "COLOR_0" in attrs else np.ones((n, 3))
         alpha = np.full(n, mat.opacity)
         if color.shape[1] == 4:
@@ -586,7 +644,7 @@ def gpu_layers(ctx, materials, limit):
             m = materials[index]
             metadata[0, index] = [*m.wrap, m.scale, m.strength]
             layer = -(slot + 1) if pool else slot
-            metadata[1, index] = [*m.ao_wrap, float(m.ao_uv or m.ao_wrap != m.wrap), layer]
+            metadata[1, index] = [*m.ao_wrap, float(m.split_ao or m.ao_wrap != m.wrap), layer]
             metadata[2, index] = [m.scatter, m.fiber, m.coat, float(bool(m.diffusion_mm))]
             metadata[3, index] = [
                 m.varnish,

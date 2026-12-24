@@ -7,6 +7,8 @@ description: "Use for end-to-end Meridian Studio work from a brief, script or st
 
 <!--STUDIO_ROOT-->
 
+Für Passanten, Zuschauer, Schlangen und Gesprächsgruppen verwende [studio-crowd](../studio-crowd/SKILL.md). Plane pro Laufrichtung eine freie Spur und prüfe den engsten Bildausschnitt. Eine bestimmte Person mit sichtbarem Ausdruck braucht eine [eigene Darbietung oder ein animiertes Modell](../../../docs/Figuren.md).
+
 Prüfe zuerst den Schauplatz in `breakdown.json`. Bei `setting: exterior` und `unresolved_exterior` sind die Kameraziele und Modellanfragen bereits nutzbar. Gleiche die Umgebung mit `design-library` ab. Passt kein Aufbau, plane ein [eigenes Außenset](../../../docs/Szenenauftrag.md#eine-straße-nach-dem-regen). Halte die gewählte Lösung in der Produktionsregie fest. `exterior` beschreibt nur den Befund und bleibt aus `guide.yaml` heraus.
 
 Für Fahnen, Wimpel und Vorhänge verwende `studio-animation` und [Stoff im Wind](../../../docs/Stoff.md). Lege Maße und Aufhängung aus der Gesamtansicht fest. Trenne das flache Druckmotiv von den Ansichten für Form und Bewegung. Plane `choreography.gusts` mit dem Schnitt, wenn der Stoff einen Blick freigeben soll.

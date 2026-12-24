@@ -9,6 +9,8 @@ description: "Use for choreography across shots, cloth simulation, flags, curtai
 
 ## Eine Filmwelt dirigieren
 
+Für koordinierte Hintergrundfiguren führt [studio-crowd](../studio-crowd/SKILL.md) durch `set.crowd@1`. Die Zeitpunkte unter `advances` sind absolute Filmbilder, die Spur jedes Objekts erscheint im Regieplan.
+
 1. Lies [Choreografie](../../../docs/Choreografie.md) und `schema choreography --json`. Notiere aus dem Storyboard je Einsatz Ziel, Startpose, Endpose, Zeit, Kontakt und Kamerawinkel. Verwende eine Gesamtansicht mit Maßstab, ein seitliches Kontaktbild und bei Bewegungsreferenzen die Quellbildrate und die entscheidenden Bilder. Dokumentiere Annahmen bei fehlenden Ansichten.
 2. Nutze `choreography` in Szene, Set oder Regie. Wähle `marks` relativ zum Schnitt für Ereignisse im Bild und absolute Setbilder für feste Einsätze. Fasse Teile mit `groups` aus einer Platzierung oder einer geordneten ID-Liste zusammen. Beschreibe `moves` ab lokalem Bild 0. Leite mit `stagger` und `reverse` eine Folge aus demselben Bewegungsablauf ab. Die [Parade](../../../fixtures/parade/studio/scene.yaml) zeigt zwei spiegelbildliche Lichtfächer.
 3. Prüfe angelieferte GLBs mit `study` und `studio-actor`. Starte die erste Pose bei Bild 0. Verwende `stride_m` nur für einen vermessenen, am Ort laufenden Zyklus mit gerader lokaler Z-Bahn. Gib den Weg für den ganzen Zyklus an. Lege bei einer Gruppe den Versatz auf die Bahnen oder die späteren Clipwechsel. Prüfe, dass ein Stopp in eine plausible Standpose fällt. Für eine zusätzliche Geste oder einen Blick zur Seite lege eine reine Drehung mit `joint` auf den Clip.

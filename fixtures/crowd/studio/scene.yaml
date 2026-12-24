@@ -1,0 +1,75 @@
+# Wartebereich. Achsen in Metern, gemeinsame Filmzeit in Bildern.
+version: 1
+id: matinee
+title: Matinee
+fps: 24
+seed: 291
+environment:
+  sun: [-0.77, 0.53, 0.1]
+  sun_rgb: [3.4, 2.64, 1.94]
+  sky: '7591b7'
+  ambient: [0.135, 0.18, 0.27]
+  fill: [0.29, 0.36, 0.44]
+  exposure: -0.44
+  grain: 0.002
+  bloom: 0.028
+  denoise: 0.65
+objects:
+  - {id: terrasse, asset: kit.solid@1, pos: [0, -0.1, 0], params: {size: [28, 0.2, 14], color: '968c85', surface: concrete}}
+  - {id: fassade, asset: city.block@1, pos: [0, -0.04, -3.4], params: {bays: 8, floors: 3, wall: '815f4c', trim: 'd7c6ae', roof: '352f2d'}}
+  - id: schlange
+    asset: set.crowd@1
+    pos: [-1.4, 0, -0.28]
+    rot: [0, -90, 0]
+    seed: 56
+    params:
+      count: 5
+      spacing_m: 0.94
+      wardrobe: classic
+      cast:
+        - {outfit: coat, hat: fedora, carry: ticket, color: '384555', height_m: 1.83}
+        - {outfit: dress, hat: none, carry: bag, color: '9c463e', gaze_deg: 29}
+        - {}
+        - {outfit: dress, hat: pillbox, carry: none, color: '885c38', height_m: 1.61}
+        - {outfit: suit, hat: fedora, carry: case, color: '3b495d', height_m: 1.89, gaze_deg: 18}
+      advances:
+        - {frame: 4, duration: 22, distance_m: 0.55, stagger: 6}
+        - {frame: 58, duration: 20, distance_m: 0.51, stagger: 4}
+  - id: gespraech
+    asset: set.crowd@1
+    pos: [-3.88, 0, -0.25]
+    rot: [0, 27, 0]
+    params: {count: 3, formation: circle, spacing_m: 1.22, wardrobe: classic, energy: 1.1}
+  - id: unterwegs
+    asset: set.crowd@1
+    pos: [-2.84, 0, 2.37]
+    rot: [0, 90, 0]
+    seed: 219
+    params:
+      formation: rows
+      columns: 2
+      count: 4
+      spacing_m: 1.33
+      speed_m_s: 1.29
+      wardrobe: everyday
+      palette: ['474050', '9a6f3a', '325043']
+      cast:
+        - {seed: 115, outfit: jacket, hat: none, carry: case}
+        - {seed: 317, outfit: sweater, carry: none}
+shots:
+  - id: ankunft
+    frames: 38
+    note: Die ersten zwei Gäste setzen sich nacheinander in Bewegung.
+    camera:
+      iris_mm: 6
+      keys:
+        - {t: 0, eye: [-1.0, 1.59, 9.91], aim: [-1.02, 1.04, 0.11], fov: 34}
+        - {t: 1, eye: [-0.21, 1.55, 9.5], aim: [-0.78, 1.04, 0.11], fov: 34}
+  - id: vorbei
+    frames: 58
+    note: Zwei Reihen ziehen vorbei. Die Wartenden rücken ein zweites Mal auf.
+    camera:
+      iris_mm: 9
+      keys:
+        - {t: 0, eye: [3.84, 1.48, 7.1], aim: [-0.72, 1.12, -0.31], fov: 31}
+        - {t: 1, eye: [0.67, 1.52, 7.4], aim: [-0.34, 1.01, -0.3], fov: 31}

@@ -55,6 +55,27 @@ def sheet(p):
             end = round(w.end * (shot.frames - 1)) if w else shot.frames - 1
             add("camera", name, first + start, first + end)
     for obj in rig.order:
+        if obj.id in rig.crowds:
+            spec = rig.crowds[obj.id].spec
+            keys = sorted(
+                {
+                    spec.start(cue, i) + offset
+                    for i in range(spec.count)
+                    for cue in spec.advances
+                    for offset in (0, cue.duration)
+                    if spec.start(cue, i) + offset < scene.length
+                }
+            )
+            add(
+                "crowd",
+                obj.id,
+                0,
+                scene.length - 1,
+                count=spec.count,
+                formation=spec.formation,
+                speed_m_s=spec.speed_m_s,
+                keys=keys,
+            )
         if obj.id in rig.cloths:
             spec = rig.cloths[obj.id].spec
             keys = [

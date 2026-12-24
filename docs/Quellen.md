@@ -1,5 +1,9 @@
 # Quellen und Mitwirkende
 
+## Statisten
+
+Das [Kopfnetz](../meridian/generators/head.json) für `set.crowd@1` basiert auf dem Kopf des [MakeHuman-Grundmodells](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj) von Data Collection AB, Joel Palmius und Jonas Hauquier. Die [Lizenz der Modelldaten](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md#c-the-license-for-the-bundled-assets) ist CC0 1.0. Für die Filmstatisten wurde der Kopf isoliert, über räumliche Cluster vereinfacht und in Millimetern gespeichert. Quelle und Prüfsumme des Ausgangsmodells stehen im Datensatz. Körper, Kleidung, Haare, Gewichte und Gangberechnung entstehen in Meridian. Humanoit und externe Charakterpakete werden separat bereitgestellt, wenn eine Produktion sie verwendet.
+
 ## ORBITAL · Arrival at Meridian Station
 
 Konzept, Entwurf der Raumstation und Fahrzeuge, 3D-Geometrie, Materialien, Bewegungen, Schriftfelder, Kamera und Instrumentalmusik entstanden für diesen Pilotfilm in Meridian Studio. Die Raumstation ist fiktiv. Die Anflugkurven und Anschlüsse sind für die Inszenierung gebaut. Es handelt sich um keine Missionssimulation.

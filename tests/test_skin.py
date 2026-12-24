@@ -11,7 +11,8 @@ import numpy as np
 from test_plate import make_scene
 
 from meridian.deformation import Deformed
-from meridian.glb import Model
+from meridian.glb import TRANSFORM, Model, chunks
+from meridian.glb_prep import prepare
 from meridian.io import write_yaml
 from meridian.project import Project
 from meridian.proxy import Raster, correspondences
@@ -389,6 +390,75 @@ class SkinTests(unittest.TestCase):
 
         create_model(self.file, wrong_size)
         with self.assertRaisesRegex(ValueError, "sampler"):
+            Model(self.file)
+
+    def test_explicit_cutout_copy_preserves_binary_and_uv_transform(self):
+        def jacket(doc, add):
+            cutout(doc, add)
+            doc["extensionsRequired"] = [TRANSFORM]
+            mat = doc["materials"][0]
+            mat.update(name="Fringe", alphaMode="BLEND")
+            mat["occlusionTexture"]["texCoord"] = 0
+            ref = mat["pbrMetallicRoughness"]["baseColorTexture"]
+            ref.update(
+                texCoord=1,
+                extensions={
+                    TRANSFORM: dict(scale=[2, 3], offset=[0.5, 0.25], rotation=np.pi / 2, texCoord=0)
+                },
+            )
+
+        create_model(self.file, jacket)
+        with self.assertRaisesRegex(ValueError, "BLEND.*Fringe"):
+            Model(self.file)
+        before = self.file.read_bytes()
+        out = self.root / "ready.glb"
+        self.assertEqual(prepare(self.file)["slots"][0]["name"], "Fringe")
+        report = prepare(self.file, out, mask=[(0, 0.28)], fiber=[(0, 0.35)])
+        self.assertEqual(self.file.read_bytes(), before)
+        self.assertEqual(chunks(out)[1], chunks(self.file)[1])
+        self.assertIn("Slide", report["clips"])
+        model = Model(out)
+        self.assertTrue(model.materials[0].masked)
+        self.assertEqual(model.materials[0].cutoff, 0.28)
+        self.assertEqual(model.materials[0].fiber, 0.35)
+        np.testing.assert_allclose(
+            model.parts[0][4], [[0.5, 0.25], [0.5, 2.25], [-2.5, 2.25], [-2.5, 0.25]]
+        )
+        np.testing.assert_allclose(model.auxiliary[:, :2], [[0, 0], [1, 0], [1, 1], [0, 1]])
+        with self.assertRaisesRegex(ValueError, "new"):
+            prepare(self.file, out, mask=[(0, 0.4)])
+
+    def test_optics_fallback_preserves_required_extensions(self):
+        name = "KHR_materials_ior"
+
+        def surface(doc, add):
+            doc["materials"][0]["extensions"] = {name: dict(ior=1.4)}
+            doc["extensionsUsed"] = [name]
+
+        def required(doc, add):
+            surface(doc, add)
+            doc["extensionsRequired"] = [name]
+
+        create_model(self.file, surface)
+        out = self.root / "ready.glb"
+        result = prepare(self.file, out, fallback=[0], scatter=[(0, 0.8, 0.46, 0.24)])
+        self.assertEqual(result["spectral_materials"], 1)
+        self.assertEqual(result["converted"][0]["removed"], [name])
+        self.assertNotIn("extensionsUsed", chunks(out)[0])
+        create_model(self.file, required)
+        with self.assertRaisesRegex(ValueError, "required extension"):
+            prepare(self.file, self.root / "invalid.glb", fallback=[0])
+        self.assertFalse((self.root / "invalid.glb").exists())
+
+    def test_reject_conflicting_uv_transforms(self):
+        def different(doc, add):
+            cutout(doc, add)
+            doc["materials"][0]["normalTexture"] = dict(
+                index=0, extensions={TRANSFORM: dict(scale=[7.0, 1.0])}
+            )
+
+        create_model(self.file, different)
+        with self.assertRaisesRegex(ValueError, "matching UV transforms"):
             Model(self.file)
 
     def test_mask_metadata_and_packed_uvs(self):

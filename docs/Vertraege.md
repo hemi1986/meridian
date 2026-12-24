@@ -127,13 +127,17 @@ Die ganze Szene hat eine gemeinsame Bildzeit. Die Kamera kann bei jedem Schnitt 
 
 ## Darbietungen und Figuren
 
+Für [Statisten](Publikum.md) siehe `describe set.crowd@1`. Die Auswertung liefert `inspect.crowds` pro Objekt in dessen lokalen Koordinaten. `plan --timing` enthält die Zeitpunkte der ersten und letzten Schritte je Reihe.
+
 Für `.mplate` gelten `schema plate` und `describe library.plate@1`. Der Header beschreibt das Archiv, die Objektparameter beschreiben die Platzierung und den Player. Für Skins oder Morphs verwende `describe library.actor@1`. Die [Anleitung für Figuren](Figuren.md) enthält Zeitbezug, Schwellwerte, Prüfungen und Beispielparameter.
 
 ## GLB
 
 Nutze binäres [glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) mit eingebettetem Puffer und eingebetteten PNG- oder JPEG-Texturen. Die Laufzeit verarbeitet TRIANGLES, Node-Transformationen, Vertexfarben, Normalen und Metallic-Roughness-Materialien. Sie liest Grundfarbe, Normalen, Okklusion, Rauigkeit, Metallanteil und Emission. Texturkanal 0 kann für alle Karten verwendet werden. Eine Okklusionskarte darf Kanal 1 und einen eigenen Wrap-Modus haben. Alle übrigen Karten eines Materials brauchen kompatible Wrap-Modi. Unterstützt werden `KHR_materials_emissive_strength` und [KHR_materials_clearcoat](Klarlack.md).
 
-`OPAQUE` und `MASK` sind zulässig. Die Alphaprüfung verwendet Vertexfarbe, Grundfarbe und `alphaCutoff`. Deckende Ausschnitte gelten für die Kamera und die Strahlen. `BLEND`, Draco, externe Ressourcen und Texturtransformationen benötigen vorherige Aufbereitung. Sparse-Accessors werden nur bei Morph-Deltas unterstützt. Grenzen pro GLB sind 256 MiB, zwei Millionen eingelesene Vertices über die Nodes und zwei Millionen Dreiecke. Pro Szene sind bis zu 128 importierte Materialien vorgesehen.
+`OPAQUE` und `MASK` sind zulässig. Die Alphaprüfung verwendet Vertexfarbe, Grundfarbe und `alphaCutoff`. Deckende Ausschnitte gelten für die Kamera und die Strahlen. Für einzelne `BLEND`-Materialien mit harten Konturen kann [prepare-glb](Figuren.md#materialien-aus-einem-älteren-export) eine separate `MASK`-Kopie schreiben. Echte Teiltransparenz, Draco und externe Ressourcen benötigen vorherige Aufbereitung. Sparse-Accessors werden nur bei Morph-Deltas unterstützt. Grenzen pro GLB sind 256 MiB, zwei Millionen eingelesene Vertices über die Nodes und zwei Millionen Dreiecke. Pro Szene sind bis zu 128 importierte Materialien vorgesehen.
+
+Der Import berücksichtigt [KHR_texture_transform](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_texture_transform) in der Reihenfolge Skalierung, Rotation und Versatz. Alle gemeinsam abgetasteten Karten eines Materials müssen `TEXCOORD_0` mit derselben Transformation verwenden. Die Occlusion Map darf abweichen und `TEXCOORD_1` nutzen. `texCoord` innerhalb der Erweiterung hat Vorrang.
 
 Zwei Texturarrays je Kanal reservieren jeweils bis zu 16 Megatexels. Die regulären Ebenen nutzen je nach Profil und Materialzahl bis zu 2048 Pixel pro Kante. Die größten Quellen erhalten bevorzugt eine separate Ebene mit bis zu 4096 Pixeln pro Kante. Bei gleicher Auflösung entscheidet die Reihenfolge der Materialien. Die Option `--atlas` begrenzt beide Auflösungen. Masken verwenden einen eigenen Atlas.
 

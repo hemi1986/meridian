@@ -353,6 +353,41 @@ def parser():
         "Verify all frame checksums, decode each image and measure silhouette and depth ranges.",
     )
     c.add_argument("file", type=Path)
+    c = cmd("prepare-glb", "List GLB materials, or create a validated copy with explicit optical edits.")
+    c.add_argument("file", type=Path)
+    c.add_argument("--out", type=Path, help="new local GLB, required for edits")
+    c.add_argument(
+        "--mask",
+        action="append",
+        nargs=2,
+        metavar=("INDEX", "CUTOFF"),
+        default=[],
+        help="replace a selected BLEND material with a binary cutout (repeatable)",
+    )
+    c.add_argument(
+        "--fallback",
+        nargs="+",
+        type=int,
+        default=[],
+        metavar="INDEX",
+        help="use base PBR for optional transmission, volume, IOR and anisotropy at these slots",
+    )
+    c.add_argument(
+        "--scatter",
+        action="append",
+        nargs=4,
+        metavar=("INDEX", "R", "G", "B"),
+        default=[],
+        help="diffuse scattering lengths in mm (repeatable)",
+    )
+    c.add_argument(
+        "--fiber",
+        action="append",
+        nargs=2,
+        metavar=("INDEX", "STRENGTH"),
+        default=[],
+        help="directional fibre highlights from 0 to 1 (repeatable)",
+    )
     c = cmd("study", "Probe local reference media. Optionally write a timestamped contact sheet.")
     c.add_argument("file", type=Path)
     c.add_argument("--window", type=float, nargs=2, metavar=("START", "END"))
@@ -999,6 +1034,10 @@ def execute(a):
         from .plate import inspect_plate
 
         return inspect_plate(a.file)
+    if k == "prepare-glb":
+        from .glb_prep import prepare
+
+        return prepare(a.file, a.out, mask=a.mask, fallback=a.fallback, scatter=a.scatter, fiber=a.fiber)
     if k == "study":
         from .studies import study
 

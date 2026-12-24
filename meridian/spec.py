@@ -951,6 +951,7 @@ class Scene(Record):
                 "library.actor@1",
                 "library.plate@1",
                 "set.cloth@1",
+                "set.crowd@1",
             ):
                 raise ValueError(f"{mark.id}: impressions require a mesh source and rigid support")
         self.check_circuit_targets()

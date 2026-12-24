@@ -276,6 +276,7 @@ class Rig:
     def __init__(self, scene, models=None, *, cache=None):
         self.scene = scene
         self.actors = {}
+        self.crowds = {}
         self.cloths = {}
         self.plates = {}
         self.ids = {o.id: o for o in scene.objects}
@@ -340,7 +341,7 @@ class Rig:
             elif item.family == "glb" and models and config.source in models and models[config.source].skin:
                 raise ValueError(f"{o.id}: use library.actor@1 for skins or morphs")
             self.static[o.id] = (
-                item.family not in ("actor", "plate", "cloth")
+                item.family not in ("actor", "plate", "cloth", "crowd")
                 and o.motion is None
                 and (not parent or self.static[parent])
             )
@@ -389,6 +390,14 @@ class Rig:
                 self.actors[o.id] = Player(
                     models[config.source].skin, config, scene.fps, drive=self.drives[o.id]
                 )
+            elif item.family == "crowd":
+                from .crowd import Player as CompanyPlayer
+                from .io import digest
+
+                if o.motion:
+                    raise ValueError(f"{o.id}: use crowd speed_m_s or advances for ground contact")
+                seed = o.seed if o.seed is not None else int(digest(scene.seed, o.id)[:8], 16)
+                self.crowds[o.id] = CompanyPlayer(config, seed, scene.fps)
             elif item.family == "cloth":
                 from .cloth import Cloth
 
@@ -400,7 +409,7 @@ class Rig:
 
         for o in scene.objects:
             visit(o)
-        self.deformers = {**self.actors, **self.cloths}
+        self.deformers = {**self.actors, **self.cloths, **self.crowds}
         self.lenses = {}
         self.spans = {}
         anchors = set(self.ids).union(*(a.keys() for a in self.anchors.values()))
@@ -510,6 +519,8 @@ class Rig:
         )
         if self.cloths:
             result["cloth"] = {k: c.state(frame) for k, c in self.cloths.items()}
+        if self.crowds:
+            result["crowds"] = {k: c.state(frame) for k, c in self.crowds.items()}
         env = self.scene.environment
         if env.rain and env.rain.end:
             fallen, film = env.rain.state(frame / self.scene.fps)

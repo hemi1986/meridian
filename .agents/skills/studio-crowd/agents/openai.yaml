@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meridian · Statisten und Publikum"
+  short_description: "Laufwege, Warteschlangen und Gesprächsgruppen inszenieren"
+  default_prompt: "Nutze $studio-crowd, um die Laufwege, Kleidung und Bewegungen des Publikums für mein Storyboard anzulegen."

@@ -15,6 +15,7 @@ from meridian.project import Project
 # Pin only the public sample media. A newly supplied file with the same name is
 # still a different asset and must never silently become part of a release.
 PUBLIC_MEDIA = {
+    "meridian/generators/head.json": "4553579805d08cfc5c4737554c5897712d4a7e21763f4753bbed58aba19a803b",
     "fixtures/wind/assets/references/rei.jpg": "3b9637089f507be1cc905f955545f70fac6134a58eca4e7c20d18b27fac65978",
     "fixtures/wind/assets/references/hana.jpg": "604e0c00781904300281eb529c771afdfdcb098dc5f5bb27c307147c80f96454",
     "fixtures/parade/assets/references/portier.glb": "85460f8480179f9fd25e8705d725709986e43ccba411b681cb40280454227ffe",
@@ -45,6 +46,7 @@ BASE = (
 CODE = (
     "meridian/*.py",
     "meridian/generators/*.py",
+    "meridian/generators/head.json",
     "meridian/viewer/screen.*",
     "meridian/viewer/stage.*",
     "meridian/viewer/timing.html",
@@ -101,6 +103,7 @@ CODE = (
     "fixtures/parade/references.yaml",
     "fixtures/parade/Seite.yaml",
     "fixtures/parade/README.md",
+    "fixtures/crowd/studio/scene.yaml",
     "fixtures/parade/assets/references/portier.glb",
     "fixtures/wind/studio/scene.yaml",
     "fixtures/wind/references.yaml",
@@ -173,7 +176,7 @@ BINARY_MEDIA = {
 
 
 def check_media(items):
-    media = {k: v for k, v in items.items() if v.suffix.lower() in BINARY_MEDIA}
+    media = {k: v for k, v in items.items() if k in PUBLIC_MEDIA or v.suffix.lower() in BINARY_MEDIA}
     if media.keys() != PUBLIC_MEDIA.keys():
         raise ValueError("unexpected release media list")
     for key, path in media.items():

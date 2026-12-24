@@ -484,7 +484,17 @@ void main(){
         insertFinish(a,N,rough,metal,microN,patina,cavity,clearLayer,water);
     }else
 #endif
-    if(kind>=CEDAR){
+    if(kind==227 || kind==228 || kind==229){
+        // Crowd UVs follow the cut or the face, independent of skeletal motion.
+        // Let the woven nap and the hair pick up separate grazing highlights.
+        vec2 stretch=kind==229 ? vec2(17.,.62) : vec2(1.7,3.8);
+        vec4 fibre=textureGrad(randomMap,uv*stretch,uvx*stretch,uvy*stretch);
+        metal=0.;
+        rough=(kind==227 ? .59 : kind==228 ? .78 : .49)+.11*(fibre.x-.5);
+        patina=(kind==227 ? .07 : .22)*(fibre.z-.5);
+        microN=(fibre.yw-.5)*(kind==227 ? .035 : .105);
+        optics.y=kind==229 ? .43 : kind==228 ? .15 : 0.;
+    }else if(kind>=CEDAR){
         landscapeFinish(a,N,rough,metal,microN,patina,cavity,water);
     }else if(kind==SEALER){
         sealedFloor(a, N, rough, metal, microN, patina, cavity, clearLayer);
@@ -637,6 +647,7 @@ void main(){
     }
 #endif
     vec3 F0=mix(vec3(glass?.077:.039),a,metal);
+    if(kind==227)F0=vec3(.027);
     if(water>0.)F0=mix(F0,vec3(.0204),water);
     float nv=max(.0004,dot(N,V));
     vec3 u=normalize(cross(sun,abs(sun.z)>.96?vec3(1.,0.,0.):vec3(0.,0.,1.)));

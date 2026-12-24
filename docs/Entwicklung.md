@@ -1,5 +1,9 @@
 # Meridian als Werkzeug für Agenten
 
+## Statisten in der Filmwelt
+
+In der [Matinee](../fixtures/crowd/studio/scene.yaml) bewegen sich zwölf erwachsene Statisten mit demselben Zeitbezug über zwei Kameras. Ein Agent gibt Kostüme, Abstände und Wege vor. [Publikum](Publikum.md) beschreibt die Grenzen bei Nahaufnahmen, Hindernissen und engen Durchgängen. Für einen konkreten Menschen übernimmt Meridian [extern vorbereitete Darbietungen oder GLBs](Figuren.md).
+
 ## Stoff im Wind
 
 In [Morgenwind](../fixtures/wind/README.md) folgt eine [Fahne](Stoff.md) dem Zug der Leine, drei Tücher hängen an einem Balken. Ein Agent kann das Motiv austauschen, die Aufhängung bewegen und Böen relativ zum Schnitt auslösen. Meridian berechnet die Falten für beide Bildrichtungen aus derselben Simulation. Die Kollision beschränkt sich auf eine optionale Bodenebene. Kleidung auf bewegten Körpern und Stoffkontakt untereinander sind offen.

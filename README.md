@@ -8,6 +8,10 @@ Meridian rendert lokal aus einer 3D-Szene und einem Kameraplan einen Film. Die S
 
 *ORBITAL, eine gerenderte Einstellung aus der enthaltenen [Raumstation](projects/orbital). [Bildquellen und Credits](docs/Quellen.md).*
 
+## Entwicklungsversion 0.8
+
+Für [Statisten und Menschenmengen](docs/Publikum.md) steht `set.crowd@1` bereit. In der [Matinee](fixtures/crowd/studio/scene.yaml) rückt eine Schlange nach, drei Menschen unterhalten sich und zwei Reihen kreuzen das Bild. Probiere `python studio.py plan fixtures/crowd --timing --json`. Agenten steigen über [studio-crowd](.agents/skills/studio-crowd/SKILL.md) ein. Für [extern gelieferte Figuren](docs/Figuren.md) unterstützt der GLB-Import jetzt gemeinsame Texturtransformationen. `prepare-glb` listet Materialien auf und prüft auf Wunsch eine separate Kopie mit ausgewählten Haarausschnitten, Hautstreuung oder Faserreflexen. Diese Funktionen gehören zum Entwicklungszweig.
+
 ## Neu in 0.7.0
 
 Für einen ersten Auftrag starte nach der Installation mit `python studio.py breakdown fixtures/workshop/Storyboard.md --out Arbeit/Auftrag --json`. Öffne `Arbeit/Auftrag/Auftrag.html`. Dort siehst du die erkannten Motive, die Kameraziele und die noch fehlenden Modelle. Die [Anleitung](docs/Szenenauftrag.md) führt von diesem Bericht zur Stellprobe.
