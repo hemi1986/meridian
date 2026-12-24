@@ -64,6 +64,7 @@ PROTECTED = {
     ft.OPTICAL_GLASS: "optical_glass",
     ft.WET_GLASS: "glass_liquid",
     ft.MENISCUS: "liquid_air",
+    ft.BUNTING: "cloth",
 }
 SLOTS = {number: name for name, number in ft.slots(range(ft.START + len(ft.DIFFUSE))).items()}
 
@@ -93,7 +94,9 @@ def setup(p, frame, portrait, height, *, allow_actors=False):
     if p.rig.plates:
         raise ValueError("use proxy --guides and probe for scenes with film plates")
     if p.rig.deformers and not allow_actors:
-        raise ValueError("materialmap requires a rigid set. Use inspect --pixel for skinned meshes")
+        raise ValueError(
+            "materialmap requires a rigid set. Use inspect --pixel for skinned meshes or cloth"
+        )
     w, h = Profile(height=height, portrait=portrait).size
     poses = p.rig.matrices(frame)
     camera = p.rig.camera(frame, portrait, matrices=poses)

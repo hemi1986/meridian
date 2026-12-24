@@ -57,6 +57,7 @@ def plan(p, profile, frames=None, shots=None, mask=None, children=True):
         total_bytes_raw=per_frame * len(ids),
         extra_texture_bytes=(16 * (len(lights) + 2) + 72) * w * h,
         extra_skin_bytes=sum(len(p.rig.actors[name].skin.bind) * 24 for name in p.rig.actors),
+        extra_cloth_bytes=sum(len(panel.flat) * 24 for panel in p.rig.cloths.values()),
         encoding="OpenEXR single-part ZIP FLOAT, linear Rec.709 after exposure",
         motion="forward to matching shutter and lens sample, pixels right and down, visible tests next opaque depth",
         geometry="first opaque or cutout hit, positive camera depth in metres, world normals",
