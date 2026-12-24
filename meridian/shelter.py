@@ -48,7 +48,7 @@ class Coverage:
         e = p.scene.environment
         if not e.rain:
             raise ValueError(f"{rule.id}: set needs a rain volume")
-        if p.rig.plates or p.rig.actors or any(m.masked for m in p.materials):
+        if p.rig.plates or p.rig.deformers or any(m.masked for m in p.materials):
             raise ValueError(f"{rule.id}: use rigid geometry without imported cutouts for rain tests")
         p.compile()
         self.rule = rule

@@ -88,7 +88,9 @@ def bake_cards(panels, rig, receiver):
             yield lamp
             continue
         owner = lamp.attach.partition(":")[0]
-        if rig.static[owner] or (receiver == owner and owner not in rig.actors and owner not in rig.plates):
+        if rig.static[owner] or (
+            receiver == owner and owner not in rig.deformers and owner not in rig.plates
+        ):
             yield lamp
 
 
@@ -403,12 +405,12 @@ class Transport:
                     self.dynamic[name] = Surface(
                         project.rig.plates[name], mesh, order, nodes, tris, first, base
                     )
-                elif name in project.rig.actors:
+                elif name in project.rig.deformers:
                     from .deformation import Deformed
 
                     nodes, tris, order = accel(mesh, project.cache, project.materials, ordered=True)
                     self.dynamic[name] = Deformed(
-                        project.rig.actors[name], mesh, order, nodes, tris, first, base
+                        project.rig.deformers[name], mesh, order, nodes, tris, first, base
                     )
                 elif need_order:
                     nodes, tris, order = accel(mesh, project.cache, project.materials, ordered=True)

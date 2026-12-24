@@ -256,6 +256,11 @@ def direct(root, layout, direction):
                     key["frame"] = retime(key["frame"])
             if obj["asset"] == "library.plate@1":
                 obj["params"]["start"] = retime(obj["params"].get("start", 0))
+            if obj["asset"] == "set.cloth@1":
+                for gust in obj["params"].get("gusts", []):
+                    start = retime(gust["frame"])
+                    gust["duration"] = max(2, retime(gust["frame"] + gust["duration"]) - start)
+                    gust["frame"] = start
             if obj["asset"] == "library.actor@1":
                 for turn in obj["params"].get("turns", {}).values():
                     for key in turn["keys"]:

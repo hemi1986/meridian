@@ -244,7 +244,7 @@ def expand(venue, root, *, length=None, plan=None):
             angle = item.yaw + rng.uniform(-item.yaw_jitter, item.yaw_jitter)
             names = {p.id: (key if i == 0 else f"{key}-{p.id}") for i, p in enumerate(parts)}
             for part in parts:
-                if recipe(part.asset).family in ("plate", "actor", "dock"):
+                if recipe(part.asset).family in ("plate", "actor", "cloth", "dock"):
                     raise ValueError(f"{key}: place only rigid furniture. Use objects for {part.asset}")
                 data = part.model_dump()
                 data["id"] = names[part.id]
@@ -286,6 +286,8 @@ def bindings(root, venue, objects, shots):
     for obj in objects:
         if obj.asset == "kit.type@1" and obj.params.get("font"):
             needed.add(obj.params["font"])
+        if obj.asset == "set.cloth@1" and obj.params.get("print"):
+            needed.add(obj.params["print"])
         if recipe(obj.asset).family in ("glb", "plate", "actor", "prop"):
             needed.add(recipe(obj.asset).schema.model_validate(obj.params).source)
     if p := venue.environment.planet:

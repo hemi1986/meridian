@@ -190,12 +190,12 @@ class Raster:
         for name, m in self.instances.items():
             if m.key in self.buffers:
                 continue
-            dynamic = name in p.rig.actors or name in self.plates
+            dynamic = name in p.rig.deformers or name in self.plates
             v = self.keep(c.buffer(m.v, dynamic=dynamic))
             idx = self.keep(c.buffer(m.f))
             a = m.auxiliary[:, 2] if m.auxiliary is not None else np.ones(len(m.v), "f")
             alpha = self.keep(c.buffer(np.ascontiguousarray(a, dtype="f")))
-            if dynamic and self.guides and name in p.rig.actors:
+            if dynamic and self.guides and name in p.rig.deformers:
                 future = self.keep(c.buffer(reserve=len(m.v) * 12, dynamic=True))
                 binding = (future, "3f", "future")
             else:
@@ -225,7 +225,7 @@ class Raster:
     def update(self, frame, after):
         rig = self.p.rig
         hidden = set()
-        for name, player in {**rig.actors, **rig.plates}.items():
+        for name, player in {**rig.deformers, **rig.plates}.items():
             m = self.instances[name]
             buf, future, _ = self.buffers[m.key]
             if name in self.plates:

@@ -93,7 +93,7 @@ def ingest(project, args):
         raise ValueError("provide either a local file or a study URL")
     if args.url and not re.fullmatch(r"https?://[^\s]+", args.url):
         raise ValueError("use an http(s) URL")
-    if not source and args.role == "texture":
+    if not source and args.role in ("texture", "print"):
         raise ValueError("textures require a local file")
     if args.role == "font":
         from .generators.lettering import load_font
@@ -115,6 +115,8 @@ def ingest(project, args):
         meta = load_mesh(source).describe()
     else:
         meta = probe(source, args.window, args.role == "texture") if source else dict(kind="link-only")
+        if args.role == "print" and meta.get("kind") != "image":
+            raise ValueError("fabric prints require a local raster image")
     h = checksum(source) if source else None
     raw = local(root, "references.yaml")
     refs = read(raw) if raw.exists() else dict(version=1, references=[])

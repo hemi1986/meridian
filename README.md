@@ -1,5 +1,7 @@
 # Meridian Studio
 
+[Stoff im Wind](docs/Stoff.md) bewegt Fahnen, Wimpel und Vorhänge als 3D-Geometrie. In [Morgenwind](fixtures/wind/README.md) steigt am See eine bedruckte Fahne am Mast auf. Dann erfasst eine Böe drei Tücher nacheinander. Mit `python studio.py describe set.cloth@1 --json` findest du die Maße, Stoffe, Befestigungen und den Anschluss für ein eigenes Motiv.
+
 [Choreografie](docs/Choreografie.md) verbindet Figuren, Kulissen, Licht, Schrift, Partikel und Kamera über gemeinsame Zeitmarken. Bei der [Parade vor dem Kino](fixtures/parade/README.md) gibt ein vorbeifahrender Wagen den Blick auf fünf marschierende Pagen frei. Ein einziges GLB enthält alle drei Bewegungsclips. `python studio.py plan fixtures/parade --timeline .work/Regie.html --json` erzeugt die lokale Regieansicht.
 
 [Animierte 3D-Schrift](docs/Schrift.md) fliegt als Wort, Zeile, Buchstabe oder ganzer Block auf eine Tafel oder frei durch die Szene. Im [Kino Nova](fixtures/nova/studio/scene.yaml) treffen die Wörter nacheinander auf der Fassade ein. Der zweite Schriftzug dreht sich vor der Kamera und fliegt wieder ab. Die sechs Sekunden sind mit `titles`, der Kamerabahn und Lichtkreisen in einer YAML-Datei beschrieben.

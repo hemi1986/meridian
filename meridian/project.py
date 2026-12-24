@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
@@ -96,6 +97,8 @@ def read_references(root, bindings, models=None):
                 from .studies import probe
 
                 record.update(probe(source, spec.window, spec.role == "texture"))
+                if spec.role == "print" and record["kind"] != "image":
+                    raise ValueError(f"{name}: fabric prints require a local raster image")
         elif not url or spec.role == "texture" or spec.sha256:
             raise ValueError(f"{name} needs a local reference")
         else:
@@ -145,7 +148,7 @@ class Project:
         self.scene = load(self.root, self.file)
         self.models = {}
         self.refs = references(self.root, self.scene, self.models)
-        self.rig = Rig(self.scene, self.models)
+        self.rig = Rig(self.scene, self.models, cache=self.cache)
         self.materials = []
         used = sorted(
             {
@@ -162,6 +165,11 @@ class Project:
         if len(self.materials) > 128:
             raise ValueError("limit each scene to 128 imported materials")
         self.textures = {k: v for k, v in self.refs.items() if v["role"] == "texture"}
+        self.fabric_prints = sorted(
+            {(c.spec.print, c.spec.color) for c in self.rig.cloths.values() if c.spec.print}
+        )
+        if len(self.fabric_prints) > 16:
+            raise ValueError("use at most 16 distinct fabric prints per set")
         self.identity = digest(self.scene, self.refs)
         self.meshes = {}
         self.draws = {}
@@ -317,6 +325,14 @@ class Project:
                 player.vertices(0, vertices)
                 unique = digest(mesh.key, obj.id, self.scene.fps, revision("skin.py"))
                 mesh = Mesh(mesh.name, unique, vertices, mesh.f)
+            if obj.id in self.rig.cloths:
+                # Each instance has its own moving ray geometry, even with a shared cut and print.
+                body = self.rig.cloths[obj.id]
+                vertices = mesh.v.copy()
+                body.vertices(0, vertices)
+                aux = body.register(self, vertices)
+                unique = digest(mesh.key, obj.id, body.base_key, sha256(vertices).hexdigest(), aux[0])
+                mesh = Mesh(mesh.name, unique, vertices, mesh.f, aux)
             if recipe(obj.asset).family in ("glb", "actor"):
                 coords = self.models[params["source"]].auxiliary
                 if coords is not None and mesh.auxiliary is None:

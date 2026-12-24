@@ -1,4 +1,4 @@
 interface:
   display_name: "Meridian · Animation"
-  short_description: "Gruppen, Kulissen und 3D-Schrift choreografieren"
-  default_prompt: "Nutze $studio-animation, um die Einsätze für Figuren, Kulissen, Kamera und Schrift aus dem Storyboard zu planen und die Choreografie auf einer gemeinsamen Zeitleiste zu prüfen."
+  short_description: "Stoff, Wind, Gruppen und 3D-Schrift animieren"
+  default_prompt: "Nutze $studio-animation, um Stoffe, Wind und die Einsätze für Figuren, Kulissen, Kamera und Schrift aus dem Storyboard zu planen und die Choreografie auf einer gemeinsamen Zeitleiste zu prüfen."

@@ -1,6 +1,6 @@
 ---
 name: studio-animation
-description: "Use for choreography across shots, ensemble animation, walk cycles, mechanical sets, synchronized lights, camera, particles, 3D titles, docking and pivots in Meridian. Plane Gruppeneinsätze, Gehzyklen und fliegende Schrift mit gemeinsamen Zeitmarken."
+description: "Use for choreography across shots, cloth simulation, flags, curtains, wind, walk cycles, mechanical sets, synchronized lights, camera, particles, 3D titles and docking in Meridian. Plane Fahnen, Vorhänge, Böen und Gruppeneinsätze mit gemeinsamen Zeitmarken."
 ---
 
 # Meridian · Animation
@@ -14,6 +14,13 @@ description: "Use for choreography across shots, ensemble animation, walk cycles
 3. Prüfe angelieferte GLBs mit `study` und `studio-actor`. Starte die erste Pose bei Bild 0. Verwende `stride_m` nur für einen vermessenen, am Ort laufenden Zyklus mit gerader lokaler Z-Bahn. Gib den Weg für den ganzen Zyklus an. Lege bei einer Gruppe den Versatz auf die Bahnen oder die späteren Clipwechsel. Prüfe, dass ein Stopp in eine plausible Standpose fällt. Für eine zusätzliche Geste oder einen Blick zur Seite lege eine reine Drehung mit `joint` auf den Clip.
 4. Binde `lights`, `title_starts`, `effects` und `cameras` an dieselben Marken. Kontrolliere die aufgelösten Einsätze mit `plan PROJEKT --timing --timeline .work/Regie.html --json`. Bei Setproduktionen stehen die Quellmarken in `stage.json`. Prüfe einen kritischen Kontakt mit `inspect` und, falls nötig, derselben Bildnummer aus einer zweiten Perspektive mit `reframe`.
 5. Verwende zur Übergabe die bearbeitbare Quelle samt referenzierten Modellen. Ergänze bei Bedarf `--film VIDEO.mp4` für die Regieansicht. Halte den relativen Pfad zum Film bei der Weitergabe stabil. Nach einem Umschnitt aktualisiere Zeitplan und Vorschau.
+
+## Fahnen und Vorhänge bewegen
+
+1. Lies [Stoff im Wind](../../../docs/Stoff.md) und `describe set.cloth@1 --json`. Nutze eine Ansicht mit Maßstab für die Halter und bei einer Bewegungsvorlage die Windrichtung, Dauer und Auslenkung. Registriere ein freigegebenes flaches Motiv mit `ref-add --role print --bind`. Ohne Datei reicht `color`.
+2. Setze den Ursprung oben links. Wähle `pin: left` am Mast, `top` an der Schiene oder `corners` mit `span` für Durchhang. Die Befestigung folgt `attach`. Halte Platz zur Wand und zu anderen Tüchern frei. Am Körper getragene Kleidung benötigt ein eigenes Verfahren.
+3. Lege `environment.weather.wind` in Welt-X/Z fest. Für eine Reihe wie in [Morgenwind](../../../fixtures/wind/README.md) kombiniere `choreography.groups` mit `gusts` und `stagger`. Wähle den Windbeginn vor dem gewünschten Bild. Das Tuch reagiert verzögert.
+4. Kontrolliere die Spur `cloth` mit `plan PROJEKT --timing --json` und die freien Enden mit `inspect PROJEKT --frame N --json`. Prüfe den kurzen Ausschnitt mit Bewegung einschließlich der Rückseite, wenn sie im Film sichtbar wird. Nutze `proxy` oder `render` für die Verformung.
 
 ## Schrift in der Welt animieren
 

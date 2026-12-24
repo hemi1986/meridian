@@ -133,7 +133,7 @@ def spatial(project, portrait=False, proximity=True):
             if name in rig.plates:
                 moving[name] = Surface.from_project(p, name)
                 continue
-            if name in rig.actors:
+            if name in rig.deformers:
                 moving[name] = Deformed.from_project(p, name)
                 continue
             if mesh.key not in topology:

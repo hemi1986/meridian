@@ -86,7 +86,7 @@ class Profile:
                 files.extend(["glb_aging.py", "aging.py"])
             if any(m.translucency for m in p.materials):
                 files.append("translucency.py")
-        if p.rig.actors or p.rig.plates:
+        if p.rig.deformers or p.rig.plates:
             files.append("deformation.py")
         if p.rig.actors:
             files.append("skin.py")
@@ -402,6 +402,10 @@ class Renderer:
                     fragment = fragment.replace("\n", "\n" + wave_table, 1)
             if name == "surface" and inserts:
                 fragment = fragment.replace("\n", "\n#define INSERTS\n", 1)
+            if name == "surface" and project.rig.cloths:
+                fragment = fragment.replace("\n", "\n#define FABRIC\n", 1)
+                if project.fabric_prints:
+                    fragment = fragment.replace("\n", "\n#define FABRIC_PRINTS\n", 1)
             if name == "surface" and project.optical:
                 fragment = fragment.replace("\n", "\n#define GLASS_SHADOWS\n", 1)
             if name == "surface" and import_wear:
@@ -524,7 +528,7 @@ class Renderer:
             )
             future = []
             if film_mask is not None:
-                if owner in project.rig.actors:
+                if owner in project.rig.deformers:
                     # Keep normals as scratch for the same skinning implementation.
                     vertices = np.zeros((len(verts), 6), dtype=np.float32)
                     next_vbo = c.buffer(vertices, dynamic=True)

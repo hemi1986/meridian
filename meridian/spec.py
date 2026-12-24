@@ -22,7 +22,7 @@ class Record(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_default=True)
 
 
-RENDER_ROLES = ("texture", "mesh", "plate", "font")
+RENDER_ROLES = ("texture", "mesh", "plate", "font", "print")
 
 
 Axis = Literal["+x", "-x", "+y", "-y", "+z", "-z"]
@@ -78,6 +78,7 @@ class Reference(Record):
         "scale",
         "mood",
         "texture",
+        "print",
         "continuity",
         "mesh",
         "plate",
@@ -949,6 +950,7 @@ class Scene(Record):
             if subjects[mark.source] == "library.plate@1" or subjects[mark.support.object] in (
                 "library.actor@1",
                 "library.plate@1",
+                "set.cloth@1",
             ):
                 raise ValueError(f"{mark.id}: impressions require a mesh source and rigid support")
         self.check_circuit_targets()

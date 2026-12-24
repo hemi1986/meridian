@@ -15,6 +15,8 @@ from meridian.project import Project
 # Pin only the public sample media. A newly supplied file with the same name is
 # still a different asset and must never silently become part of a release.
 PUBLIC_MEDIA = {
+    "fixtures/wind/assets/references/rei.jpg": "3b9637089f507be1cc905f955545f70fac6134a58eca4e7c20d18b27fac65978",
+    "fixtures/wind/assets/references/hana.jpg": "604e0c00781904300281eb529c771afdfdcb098dc5f5bb27c307147c80f96454",
     "fixtures/parade/assets/references/portier.glb": "85460f8480179f9fd25e8705d725709986e43ccba411b681cb40280454227ffe",
     "docs/lark.png": "cc5e7d959bcf784165a13d8825db5b35b094cb380b339501be70af7c173e1c88",
     "docs/orbital.jpg": "c3093425e35ada503d3cac1c6cd0357b67d6940f44312bfa52555cd445dc2704",
@@ -100,6 +102,11 @@ CODE = (
     "fixtures/parade/Seite.yaml",
     "fixtures/parade/README.md",
     "fixtures/parade/assets/references/portier.glb",
+    "fixtures/wind/studio/scene.yaml",
+    "fixtures/wind/references.yaml",
+    "fixtures/wind/README.md",
+    "fixtures/wind/assets/references/rei.jpg",
+    "fixtures/wind/assets/references/hana.jpg",
     "fixtures/sourcing/Storyboard.md",
     "fixtures/sourcing/Regie.yaml",
     "fixtures/sourcing/Katalog.yaml",

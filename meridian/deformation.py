@@ -52,7 +52,7 @@ class Deformed:
 
         mesh = p.draws[name]
         nodes, triangles, order = accel(mesh, p.cache, p.materials, ordered=True)
-        return cls(p.rig.actors[name], mesh, order, nodes, triangles)
+        return cls(p.rig.deformers[name], mesh, order, nodes, triangles)
 
     def update(self, t):
         if self.time == t:

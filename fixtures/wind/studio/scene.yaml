@@ -1,0 +1,111 @@
+# Morgenwind · A cloth study at the lake. The pier extends toward the camera along +Z.
+version: 1
+id: morgenwind
+title: Morgenwind · Der Steg am See
+fps: 24
+seed: 381
+references:
+  r3b9637089f50:
+    role: print
+    origin: authored
+    rights: own
+    credit: Meridian Studio · Kranich und Wellen (MIT)
+    use: Großes blaues Fahnentuch
+    sha256: 3b9637089f507be1cc905f955545f70fac6134a58eca4e7c20d18b27fac65978
+  r604e0c007819:
+    role: print
+    origin: authored
+    rights: own
+    credit: Meridian Studio · Blüte und Wellen (MIT)
+    use: Rote Tücher am Querbalken
+    sha256: 604e0c00781904300281eb529c771afdfdcb098dc5f5bb27c307147c80f96454
+environment:
+  sun: [0.455, 0.309, -1]
+  sun_rgb: [4.95, 3.6, 2.4]
+  sky: '639ac2'
+  ambient: [0.067, 0.092, 0.142]
+  fill: [0.23, 0.32, 0.4]
+  exposure: -0.46
+  bloom: 0.043
+  grain: 0.0031
+  denoise: 0.56
+  weather: {wind: [5.4, -0.65], gust: 0.9, mist: 0.24, base_m: 1.1, falloff_m: 3.5, clouds: 0.21}
+  haze: {center: [0, 9.8, -64], size: [310, 47.6, 170], extinction: 0.00235, anisotropy: 0.225, albedo: 'c0dafa', reflections: true}
+choreography:
+  marks:
+    ascent: 2
+    pennants: {shot: blumen}
+    lake: {shot: tor}
+  groups:
+    flowers: [hana, hana-b, hana-c]
+  gusts:
+    - {target: crane, at: ascent, duration: 36, factor: 1.35}
+    - {target: flowers, at: {mark: pennants, offset: -6}, stagger: 4, duration: 23, factor: 2.1}
+    - {target: crane, at: lake, duration: 39, factor: 1.35}
+  moves:
+    raise:
+      - {frame: 0}
+      - {frame: 20, pos: [0, 0.47, 0], curve: ease}
+      - {frame: 25, pos: [0, 0.428, 0], curve: ease}
+  actions:
+    - {target: hoist, move: raise, at: ascent}
+objects:
+  - {id: bay, asset: land.lake@1, params: {span: 272, color: '203d43', chop: 0.68, phase: 1.7}}
+  - {id: hills, asset: land.ridge@1, params: {radius: 110, relief: 27, trees: 1800, detail: 1, saddle: 13, leaf: '284431'}}
+  - {id: torii, asset: rural.watergate@1, pos: [4.85, 0, -13.6], rot: [0, -14, 0], params: {height: 6.62, opening: 4.31, paint: 'd33316', wear: 0.48}}
+  - {id: deck, asset: rural.pier@2, params: {width: 4.32, length: 10.2, height: 0.62, timber: '976f46', line: true, wear: 0.64}}
+  - {id: mast, asset: kit.solid@1, pos: [-2.235, 2.27, 0.76], rot: [90, 0, 0], params: {shape: cylinder, size: [0.112, 0.112, 5.84], surface: cedar, color: '8c6237'}}
+  - {id: sheave, asset: kit.solid@1, pos: [-2.235, 5.116, 0.76], rot: [90, 0, 0], params: {shape: cylinder, size: [0.138, 0.138, 0.154], surface: brass, color: 'b17d3d'}}
+  - {id: cap, asset: kit.solid@1, pos: [-2.235, 5.264, 0.76], params: {shape: ellipsoid, size: [0.175, 0.19, 0.175], surface: brass, color: 'e7bb55'}}
+  - {id: halyard, asset: kit.cable@1, params: {points: [[-2.115, 0.91, 0.78], [-2.115, 5.045, 0.78]], radius: 0.009, surface: textile, color: 'd9bf92'}}
+  - {id: halyard-back, asset: kit.cable@1, params: {points: [[-2.338, 0.89, 0.78], [-2.336, 5.048, 0.78]], radius: 0.009, surface: textile, color: 'd9bf92'}}
+  - {id: halyard-turn, asset: kit.cable@1, params: {points: [[-2.336, 5.048, 0.78], [-2.304, 5.08, 0.78], [-2.235, 5.102, 0.78], [-2.156, 5.08, 0.78], [-2.115, 5.045, 0.78]], radius: 0.009, surface: textile, color: 'd9bf92'}}
+  - {id: hoist, asset: kit.solid@1, pos: [-2.115, 4.4, 0.78], rot: [0, 0, 0], params: {shape: ellipsoid, size: [0.046, 0.063, 0.046], surface: brass, color: 'b27d39'}}
+  - {id: crane, asset: set.cloth@1, attach: hoist, pos: [0.017, 0, 0], seed: 127, params: {size: [3.05, 1.83], print: r3b9637089f50, resolution: 46, fabric: linen, pin: left}}
+  - {id: batten, asset: kit.solid@1, pos: [2.216, 3.77, 3.384], params: {shape: cylinder, size: [0.081, 0.081, 3.344], surface: cedar, color: '966939'}}
+  - {id: hana, asset: set.cloth@1, pos: [2.216, 3.714, 1.942], rot: [0, -90, 0], seed: 1123, params: {size: [0.896, 1.487], pin: top, fabric: silk, print: r604e0c007819, resolution: 34, wind_scale: 0.13}}
+  - {id: hana-b, asset: set.cloth@1, pos: [2.216, 3.714, 2.94], rot: [0, -90, 0], seed: 348, params: {size: [0.989, 1.584], pin: corners, span: 0.906, fabric: linen, print: r604e0c007819, resolution: 34, wind_scale: 0.24}}
+  - {id: hana-c, asset: set.cloth@1, pos: [2.216, 3.714, 3.938], rot: [0, -90, 0], seed: 271, params: {size: [0.896, 1.487], pin: top, fabric: canvas, print: r604e0c007819, resolution: 34, wind_scale: 0.31}}
+assembly:
+  version: 1
+  prefabs:
+    collar:
+      - {id: ring, asset: kit.solid@1, params: {shape: torus, size: [0.066, 0.066, 0.012], surface: brass, color: 'dfa961'}}
+    stanchion:
+      - {id: post, asset: kit.solid@1, rot: [90, 0, 0], params: {shape: cylinder, size: [0.092, 0.092, 4.32], surface: cedar, color: '825537'}}
+      - {id: finial, asset: kit.solid@1, attach: post, pos: [0, 0, -2.091], params: {shape: cylinder, size: [0.108, 0.108, 0.143], surface: brass, color: 'b7874e'}}
+      - {id: collar, asset: kit.solid@1, attach: post, pos: [0, 0, -1.8], params: {shape: cylinder, size: [0.101, 0.101, 0.089], surface: brass, color: 'a47b48'}}
+    sling:
+      - {id: strap, rot: [0, 90, 0], asset: kit.solid@1, params: {shape: torus, size: [0.113, 0.113, 0.018], surface: textile, color: 'e8bd87'}}
+  placements:
+    - {id: rings, type: grid, prefab: collar, attach: hoist, columns: 1, rows: 7, pos: [0.007, -0.915, 0], step: [1, 0.305]}
+    - {id: rail, type: grid, prefab: stanchion, columns: 2, rows: 1, rot: [0, -90, 0], pos: [2.216, 1.84, 3.39], step: [3.034, 1]}
+    - {id: straps, type: grid, prefab: sling, columns: 4, rows: 1, rot: [0, -90, 0], pos: [2.216, 3.759, 2.39], step: [0.289, 1]}
+    - {id: tabs, type: grid, prefab: sling, columns: 2, rows: 1, rot: [0, -90, 0], pos: [2.216, 3.759, 3.388], step: [0.895, 1]}
+    - {id: loops, type: grid, prefab: sling, columns: 4, rows: 1, rot: [0, -90, 0], pos: [2.216, 3.759, 4.386], step: [0.289, 1]}
+shots:
+  - id: kranich
+    note: Die Leine zieht an. Über die erste große Falte läuft ein Streifen Sonnenlicht.
+    frames: 44
+    camera:
+      iris_mm: 19
+      keys:
+        - {t: 0, eye: [0.1, 2.95, 4.47], aim: [-0.65, 3.23, 0.65], fov: 34.8, roll: -2.6}
+        - {t: 0.54, eye: [-0.628, 3.1, 4.98], aim: [-0.455, 3.758, 0.61], fov: 36.8, roll: -0.95}
+        - {t: 1, eye: [-1.11, 3.23, 5.58], aim: [-0.228, 3.578, 0.61], fov: 37.8, roll: 0}
+  - id: blumen
+    note: An der Stange hängen drei Tücher. Das mittlere hängt nur an zwei Ecken.
+    frames: 34
+    camera:
+      iris_mm: 26
+      keys:
+        - {t: 0, eye: [0.11, 2.73, 5.48], aim: [2.276, 3.146, 3.42], fov: 41.3, roll: 1.3}
+        - {t: 1, eye: [-0.202, 2.905, 4.316], aim: [2.34, 3.083, 3.372], fov: 42.8, roll: 0}
+  - id: tor
+    note: Die Kamera gleitet am Steg zurück. Hinter den Tüchern zeichnet sich das Tor im See ab.
+    frames: 46
+    camera:
+      iris_mm: 13
+      keys:
+        - {t: 0, eye: [-1.31, 1.55, 5.375], aim: [0.46, 3.254, -1.23], fov: 51.2, roll: 0}
+        - {t: 1, eye: [-0.59, 2.16, 7.49], aim: [0.29, 2.81, -0.77], fov: 48.5, roll: -0.46}

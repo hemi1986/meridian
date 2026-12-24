@@ -1,0 +1,4 @@
+version: 1
+references:
+  - {id: r3b9637089f50, kind: look, file: assets/references/rei.jpg, title: Kranich und Wellen}
+  - {id: r604e0c007819, kind: look, file: assets/references/hana.jpg, title: Blüte und Wellen}

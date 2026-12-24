@@ -161,7 +161,7 @@ def transfer(p, spec, center, basis, shape):
     vertices = np.unique(faces)
     trace = np.empty(((spec.stop - spec.start) * spec.substeps, 3), dtype=np.float64)
     history = np.zeros(shape, dtype=np.uint32)
-    player = p.rig.actors.get(spec.source)
+    player = p.rig.deformers.get(spec.source)
     v = source.v.copy() if player else source.v
     for tick in range(len(trace)):
         frame = spec.start + tick / spec.substeps

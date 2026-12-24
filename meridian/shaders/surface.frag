@@ -8,6 +8,9 @@ layout(early_fragment_tests) in;
 #include "clouds.glsl"
 #include "impressions.glsl"
 uniform sampler2D typeMap, labels, propLayers;
+#ifdef FABRIC_PRINTS
+uniform sampler2DArray fabricPrints;
+#endif
 uniform sampler2DArray propBase, propORM, propNormal, propEmission;
 uniform sampler2DArray propDetailBase, propDetailORM, propDetailNormal, propDetailEmission;
 uniform vec3 eye;
@@ -443,6 +446,39 @@ void main(){
     }
     float water=0.;
     float clearLayer=0.;
+#ifdef FABRIC
+    float clothThrough=0.;
+    if(kind==226){
+        int info=int(localPoint.z+.5);
+        float weight=float(info/32)*.5;
+#ifdef FABRIC_PRINTS
+        int layer=info%32;
+        if(layer>0)a=pow(textureGrad(fabricPrints,vec3(uv,layer-1),uvx,uvy).rgb,vec3(2.2));
+#endif
+        // Distances to the two hem pairs are measured on the unstrained pattern in metres.
+        float edge=min(localPoint.x,localPoint.y);
+        float footprint=max(.0001,fwidth(edge));
+        float width=uv.x<.49?.026:.014;
+        if(localPoint.y<localPoint.x)width=.014;
+        float doubled=1.-smoothstep(width-footprint,width+footprint,edge);
+        float hem=1.-smoothstep(.00041,.0016+footprint,abs(edge-width));
+        float line=1.-smoothstep(.00032,.00073+footprint,abs(edge-width+.0033));
+        vec2 st=uv*vec2(1.47,1.);
+        float px=max(length(uvx),length(uvy));
+        vec2 frequency=vec2(1450,984)*mix(1.53,.81,weight);
+        vec2 grid=sin(6.283185*frequency*st);
+        float warp=grid.x*grid.y*(1.-smoothstep(.0001,.00051,px));
+        float stitches=(.62+.38*cos(6.283185*(localPoint.y<localPoint.x?st.x:st.y)*190.))*line;
+        vec4 yarn=textureGrad(randomMap,st*vec2(.8,17.),uvx*vec2(.8,17.),uvy*vec2(.8,17.));
+        float grain=(fine.x-.5)*.24+(yarn.z-.5)*.24+(blanket.y-.5)*.21;
+        patina=grain+.103*warp-.16*doubled-.47*hem+.34*stitches;
+        microN=(fine.yz-.5)*.091+(yarn.yz-.5)*.055+vec2(.062,-.035)*warp;
+        microN+=vec2(.16,.095)*hem*sign(edge-width);
+        metal=0.;rough=.54+.29*weight+.06*grain;
+        optics.y=.35-.22*weight;
+        clothThrough=mix(.56,.14,weight)*(1.-.56*doubled);
+    }else
+#endif
 #ifdef INSERTS
     if(kind>=JOINERY&&kind<=SHAVED_WOOD){
         insertFinish(a,N,rough,metal,microN,patina,cavity,clearLayer,water);
@@ -660,6 +696,19 @@ void main(){
     if(optics.y>0.)spec=mix(spec,filament(T,h,diffuse,rough),optics.y);
     vec3 direct=((1.-F)*diffuse+spec)*filteredSun*nl*shadow;
     vec3 diffusePart=(1.-F)*diffuse*filteredSun*nl*shadow;
+#ifdef FABRIC
+    if(kind==226){
+        // Trace the incident light from the back of this sheet so a folded
+        // panel still shadows itself. Grazing fibres catch a narrow rim.
+        float back=max(0.,-dot(Ng,L));
+        if(back>.001){
+            vec3 exitPoint=p-Ng*.00079+L*.00027;
+            float visibility=visible(exitPoint,L)*lightThrough(exitPoint,L,1.e8);
+            direct+=sunlight*visibility*back*clothThrough*pow(a,vec3(.76));
+        }
+        direct+=filteredSun*shadow*nl*pow5(1.-nv)*.17*sqrt(a);
+    }
+#endif
 #ifdef INSERTS
     if(kind==DRINK)direct+=vesselSun;
 #endif

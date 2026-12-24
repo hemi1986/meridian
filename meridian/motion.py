@@ -273,9 +273,10 @@ def forward(path):
 
 
 class Rig:
-    def __init__(self, scene, models=None):
+    def __init__(self, scene, models=None, *, cache=None):
         self.scene = scene
         self.actors = {}
+        self.cloths = {}
         self.plates = {}
         self.ids = {o.id: o for o in scene.objects}
         self.order = []
@@ -339,7 +340,7 @@ class Rig:
             elif item.family == "glb" and models and config.source in models and models[config.source].skin:
                 raise ValueError(f"{o.id}: use library.actor@1 for skins or morphs")
             self.static[o.id] = (
-                item.family not in ("actor", "plate")
+                item.family not in ("actor", "plate", "cloth")
                 and o.motion is None
                 and (not parent or self.static[parent])
             )
@@ -388,9 +389,18 @@ class Rig:
                 self.actors[o.id] = Player(
                     models[config.source].skin, config, scene.fps, drive=self.drives[o.id]
                 )
+            elif item.family == "cloth":
+                from .cloth import Cloth
+
+                if config.print:
+                    ref = scene.references.get(config.print)
+                    if not ref or ref.role != "print":
+                        raise ValueError(f"{o.id}: register the fabric graphic with --role print")
+                self.cloths[o.id] = Cloth(self, o, config, cache)
 
         for o in scene.objects:
             visit(o)
+        self.deformers = {**self.actors, **self.cloths}
         self.lenses = {}
         self.spans = {}
         anchors = set(self.ids).union(*(a.keys() for a in self.anchors.values()))
@@ -498,6 +508,8 @@ class Rig:
             plates={k: p.state(frame) for k, p in self.plates.items()},
             effects=self.fx.inspect(frame) if self.fx else {},
         )
+        if self.cloths:
+            result["cloth"] = {k: c.state(frame) for k, c in self.cloths.items()}
         env = self.scene.environment
         if env.rain and env.rain.end:
             fallen, film = env.rain.state(frame / self.scene.fps)

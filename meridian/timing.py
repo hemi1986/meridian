@@ -55,6 +55,23 @@ def sheet(p):
             end = round(w.end * (shot.frames - 1)) if w else shot.frames - 1
             add("camera", name, first + start, first + end)
     for obj in rig.order:
+        if obj.id in rig.cloths:
+            spec = rig.cloths[obj.id].spec
+            keys = [
+                k
+                for g in spec.gusts
+                for k in (g.frame, g.frame + g.duration // 2, g.frame + g.duration - 1)
+            ]
+            add(
+                "cloth",
+                obj.id,
+                0,
+                scene.length - 1,
+                fabric=spec.fabric,
+                pin=spec.pin,
+                keys=keys,
+                gusts=[g.model_dump() for g in spec.gusts],
+            )
         driver = obj.motion
         if isinstance(driver, Axle):
             driver = rig.ids[obj.attach.partition(":")[0]].motion

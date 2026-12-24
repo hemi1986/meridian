@@ -58,6 +58,7 @@ select{font-size:13px;height:35px}
 .block{position:absolute;height:70%;top:15%;border-radius:3px;padding:1px 5px;font:12px/1.5 Consolas,monospace;white-space:nowrap;overflow:hidden;border:0;min-width:3px;cursor:pointer;background:color-mix(in srgb,var(--ink) 35%,#15191b);border-left:2px solid var(--ink);text-align:left;color:#fff}
 .block:hover,.block.active{background:var(--ink);color:#0d1416}
 .block i{position:absolute;top:2px;width:2px;height:4px;background:var(--ink);pointer-events:none}
+.block.active i,.block:hover i{background:currentColor}
 .active i{background:#181b1e}
 #cuts{position:sticky;top:0;background:#272e32;z-index:3;height:36px;border-bottom:1px solid #3c4449}
 #cuts .name{padding-top:8px;color:var(--sub)}
@@ -113,7 +114,7 @@ for(const [name,t] of marks){
   const n=mk(el('marks'),'button','',name); n.onclick=()=>jump(t); n.title=sec(t);
   mk(n,'time','','F '+fmt(t));
 }
-const colors={camera:['Kamera','#7aaff7'],path:['Wege','#63c7c3'],clip:['Clips','#eb938a'],joint:['Gelenke','#ebafd5'],title:['Schrift','#c1a0ec'],light:['Licht','#ebb966'],effect:['Partikel','#b4d57c']};
+const colors={camera:['Kamera','#7aaff7'],path:['Wege','#63c7c3'],clip:['Clips','#eb938a'],joint:['Gelenke','#ebafd5'],cloth:['Stoff','#7dd5a3'],title:['Schrift','#c1a0ec'],light:['Licht','#ebb966'],effect:['Partikel','#b4d57c']};
 const groups=new Map();
 for(const tr of d.tracks){
   const type=tr.kind in colors?tr.kind:'path';
@@ -121,7 +122,15 @@ for(const tr of d.tracks){
   const rows=groups.get(type);
   const label=tr.joint?tr.target+' · '+tr.joint:tr.target;
   if(!rows.has(label))rows.set(label,[]);
-  rows.get(label).push(tr);
+  if(type==='cloth'){
+    const fabric={silk:'Seide',linen:'Leinen',canvas:'Segeltuch'}[tr.fabric]||tr.fabric;
+    if(tr.gusts?.length){
+      for(const g of tr.gusts)rows.get(label).push({
+        first:g.frame,last:g.frame+g.duration-1,keys:[g.frame+Math.floor(g.duration/2)],
+        id:fabric+' · '+g.factor.toLocaleString('de-DE')+'×'
+      });
+    }else rows.get(label).push({...tr,id:fabric});
+  }else rows.get(label).push(tr);
 }
 const blocks=[];
 function line(type,name,spans){
@@ -131,7 +140,7 @@ function line(type,name,spans){
   const rail=mk(row,'div','rail');
   rail.onclick=e=>jump(Math.floor(d.frames*(e.clientX-rail.getBoundingClientRect().left)/rail.clientWidth));
   for (const tr of spans){
-    const {first:a,last:b}=tr, text=tr.id||tr.clip||tr.joint||tr.effect||(tr.kind==='axle'?'Achse':'');
+    const {first:a,last:b}=tr, text=tr.id||tr.clip||tr.joint||tr.fabric||tr.effect||(tr.kind==='axle'?'Achse':'');
     const btn=mk(rail,'button','block'); const width=b+1-a;
     btn.style.left=pc(a);btn.style.width=pc(width);
     btn.style.setProperty('--ink',colors[type]?.[1]||'#f1c782');

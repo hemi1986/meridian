@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 
+from .cloth import Fabric, Gust, GustShape
 from .skin import ActorSpec, Clip, Cue, Label
 from .spec import Circuit, Emitter, Frame, Gain, Key, Name, PathMotion, Record, Switch, Travel
 
@@ -32,6 +33,10 @@ class Call(Record):
     target: Name = Field(description="An object or an ordered group.")
     at: When = 0
     stagger: Frame = 0
+
+
+class GustCue(Call, GustShape):
+    """A local wind surge or lull for one panel or a row of flags."""
 
 
 class Action(Call):
@@ -69,6 +74,7 @@ class Choreography(Record):
         default_factory=dict, max_length=128
     )
     actions: list[Action] = Field(default_factory=list, max_length=1024)
+    gusts: list[GustCue] = Field(default_factory=list, max_length=512, exclude_if=lambda x: not x)
     clips: list[Performance] = Field(default_factory=list, max_length=1024)
     lights: list[Light] = Field(default_factory=list, max_length=2048)
     effects: list[Burst] = Field(default_factory=list, max_length=128)
@@ -211,6 +217,20 @@ class Schedule:
                     if name not in ids:
                         raise ValueError(f"unknown choreography target {name}")
                     yield cue, ids[name], i, self.checked(start + i * cue.stagger, name)
+
+        gusts = defaultdict(list)
+        for cue, obj, _, start in calls(self.spec.gusts):
+            if obj.asset != "set.cloth@1":
+                raise ValueError(f"{obj.id}: gust needs set.cloth@1")
+            self.checked(start + cue.duration - 1, obj.id)
+            gusts[obj.id].append(Gust(frame=start, duration=cue.duration, factor=cue.factor))
+        for name, events in gusts.items():
+            obj = ids[name]
+            spec = Fabric.model_validate(obj.params)
+            ordered = sorted([*spec.gusts, *events], key=lambda c: c.frame)
+            params = dict(obj.params, gusts=[c.model_dump() for c in ordered])
+            Fabric.model_validate(params)
+            ids[name] = obj.model_copy(update={"params": params})
 
         for cue, obj, _, start in calls(self.spec.actions):
             if cue.joint is not None and obj.asset != "library.actor@1":

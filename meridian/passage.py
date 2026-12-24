@@ -178,7 +178,7 @@ def touches(a, b, start, end):
 
 def _fixed_angles(rig, name):
     while name:
-        if name in rig.actors or name in rig.plates:
+        if name in rig.deformers or name in rig.plates:
             return False
         item = rig.ids[name]
         motion = item.motion
@@ -218,7 +218,7 @@ class Passage:
         for name in [rule.target, *rule.against]:
             if name not in project.nodes:
                 raise ValueError(f"{rule.id}: no object {name}")
-            if name in rig.actors or name in rig.plates:
+            if name in rig.deformers or name in rig.plates:
                 raise ValueError(f"{rule.id}: {name} has no rigid mesh")
             if rule.mode == "sweep" and not _fixed_angles(rig, name):
                 raise ValueError(

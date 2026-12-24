@@ -17,7 +17,7 @@ class Support:
     def __init__(self, project, surface):
         host, sep, _ = surface.on.partition(":")
         rig = project.rig
-        if host not in project.nodes or host in rig.actors or host in rig.plates:
+        if host not in project.nodes or host in rig.deformers or host in rig.plates:
             raise ValueError(f"{surface.on}: a shelf needs a rigid support")
         mesh = project.nodes[host]
         points = mesh.v[:, :3].astype(float)

@@ -7,6 +7,8 @@ description: "Use for end-to-end Meridian Studio work from a brief, script or st
 
 <!--STUDIO_ROOT-->
 
+Für Fahnen, Wimpel und Vorhänge verwende `studio-animation` und [Stoff im Wind](../../../docs/Stoff.md). Lege Maße und Aufhängung aus der Gesamtansicht fest. Trenne das flache Druckmotiv von den Ansichten für Form und Bewegung. Plane `choreography.gusts` mit dem Schnitt, wenn der Stoff einen Blick freigeben soll.
+
 Für [gemeinsame Einsätze](../../../docs/Choreografie.md) von Figuren, Kulissen, Schrift, Licht, Effekten und Kamera verwende `studio-animation`. Erstelle eine Liste der Aktionen und ihrer Zeitmarken. Prüfe mit `plan PROJEKT --timing --json`, welche Objekte tatsächlich über den Schnitt hinweg in Bewegung bleiben. Die [Parade](../../../fixtures/parade/README.md) enthält ein direkt verwendbares Beispiel mit zweiter Kamera.
 
 Für [fliegende Wörter und räumliche Titel](../../../docs/Schrift.md) verwende `studio-animation` und `schema title --json`. Lege für jeden Einsatz Schreibweise, Landebild, Haltezeit und Träger fest. Ein Verweis auf einen Videostil dient zur Beurteilung von Flugbahn, Timing und Perspektive. Übernimm Text, Typografie und Bildidee aus dem jeweiligen Auftrag. Das [Kino Nova](../../../fixtures/nova/studio/scene.yaml) zeigt die Montage am Set und die Bewegung im Vordergrund in einer Kamerafahrt.

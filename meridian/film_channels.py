@@ -178,7 +178,7 @@ class FilmChannels:
         self.poses = self.p.rig.matrices(other)
         if self.valid:
             for name, (scratch, buffer) in self.skins.items():
-                self.p.rig.actors[name].vertices(other, scratch)
+                self.p.rig.deformers[name].vertices(other, scratch)
                 buffer.write(scratch)
         cam = self.p.rig.camera(other, self.options.portrait, shot, self.poses)
         _, projection, _ = optics(cam, *self.size, jitter, lens)

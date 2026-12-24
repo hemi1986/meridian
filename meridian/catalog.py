@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 
-from . import forge, glb, plate
+from . import cloth, forge, glb, plate
 from .decor import Accents
 from .generators import (
     architecture,
@@ -1109,6 +1109,13 @@ class Recipe:
 
 
 ASSETS = {
+    "set.cloth@1": Recipe(
+        "Simulated flag, curtain or suspended banner. Upper-left origin. +X across, -Y down. "
+        "Uses weather.wind in world X/Z. Optional graphic uses a local reference with role print.",
+        cloth.Fabric,
+        cloth.build,
+        family="cloth",
+    ),
     "set.dressing@1": Recipe(
         "Resolved practical props, wall fixtures and loose pieces with stable local seeds.",
         Accents,

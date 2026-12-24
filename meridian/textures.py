@@ -134,11 +134,30 @@ def wear_map(project, ctx):
     return texture(ctx, field.shape[1::-1], 4, field)
 
 
+def fabric_map(project, key, size):
+    """Local RGB print, viewed from the front with its upper left corner at UV zero."""
+    ref, color = key
+    with Image.open(local(project.root, project.refs[ref]["file"])) as image:
+        src = image.convert("RGBA")
+        ground = Image.new("RGB", src.size, "#" + color.lstrip("#"))
+        ground.paste(src, mask=src.getchannel("A"))
+        return np.asarray(ground.resize((size, size), Image.Resampling.LANCZOS, reducing_gap=3))
+
+
 def resources(project, ctx, resolution):
     out = {}
     from .glb import gpu_layers
 
     out.update(gpu_layers(ctx, project.materials, resolution))
+    if project.fabric_prints:
+        side = min(resolution, 1536)
+        arrays = np.stack([fabric_map(project, key, side) for key in project.fabric_prints])
+        cloth = ctx.texture_array((side, side, len(arrays)), 3, arrays, alignment=1)
+        cloth.build_mipmaps()
+        cloth.filter = (gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR)
+        cloth.repeat_x = cloth.repeat_y = False
+        cloth.anisotropy = min(8.0, ctx.max_anisotropy)
+        out["fabricPrints"] = cloth
     from .placards import atlas
 
     labels = atlas()

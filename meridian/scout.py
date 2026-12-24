@@ -106,7 +106,7 @@ class Scout:
         self.blockers = {name: self.tree(mesh) for name, mesh in p.draws.items()}
         from .deformation import Deformed
 
-        self.actors = {name: Deformed.from_project(p, name) for name in p.rig.actors}
+        self.actors = {name: Deformed.from_project(p, name) for name in p.rig.deformers}
         from .plate import Surface
 
         self.actors.update({name: Surface.from_project(p, name) for name in p.rig.plates})

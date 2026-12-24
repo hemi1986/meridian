@@ -1,10 +1,14 @@
 # Meridian als Werkzeug für Agenten
 
+## Stoff im Wind
+
+In [Morgenwind](../fixtures/wind/README.md) folgt eine [Fahne](Stoff.md) dem Zug der Leine, drei Tücher hängen an einem Balken. Ein Agent kann das Motiv austauschen, die Aufhängung bewegen und Böen relativ zum Schnitt auslösen. Meridian berechnet die Falten für beide Bildrichtungen aus derselben Simulation. Die Kollision beschränkt sich auf eine optionale Bodenebene. Kleidung auf bewegten Körpern und Stoffkontakt untereinander sind offen.
+
 ## Animierte Filmwelten und Choreografie
 
 Die [Parade](../fixtures/parade/README.md) zeigt eine gemeinsame [Choreografie](Choreografie.md) über drei Einstellungen. Fünf Pagen verwenden denselben Bewegungsclip mit zeitlich versetzten Bahnen. Die Schrittphase folgt der Wegstrecke. Eine zweite Kamera zeigt denselben Marsch von der Seite. Laternen hängen an den animierten Händen. Beim Salut folgen nacheinander die einzelnen Gesten, die Leuchtschrift und zwei Funkenfontänen.
 
-Die Probe verwendet ein mechanisches Modell mit vorbereiteten Bewegungen. Einzelne Gelenke lassen sich über die vorhandenen Clips hinweg drehen, etwa für einen versetzten Blick zur Seite. Automatische Blickverfolgung, der Griff mehrerer Figuren an dieselbe Requisite, Stoffbewegung und glaubwürdige Nahaufnahmen von Menschen sind weiter offen.
+Die Probe verwendet ein mechanisches Modell mit vorbereiteten Bewegungen. Einzelne Gelenke lassen sich über die vorhandenen Clips hinweg drehen, etwa für einen versetzten Blick zur Seite. Automatische Blickverfolgung, der Griff mehrerer Figuren an dieselbe Requisite und glaubwürdige Nahaufnahmen von Menschen sind weiter offen.
 
 ## Was ein Agent heute selbst erledigen kann
 

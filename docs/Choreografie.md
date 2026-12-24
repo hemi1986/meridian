@@ -6,6 +6,8 @@ Meridian löst die Anweisungen einmal in Bahnen, Clipwechsel, Kamerazeiten und L
 
 ## Vom Storyboard zum Einsatz
 
+Für [Stoffe im Wind](Stoff.md) adressiert `choreography.gusts` eine Fahne oder eine geordnete Gruppe. `at`, `duration` und `stagger` laufen in Bildern des Sets. `factor` steuert den Wind in der Mitte des Einsatzes. Die Regieansicht zeigt die einzelnen Intervalle auf der Spur **Stoff**.
+
 1. Notiere pro Einstellung Länge, Bildrate, handelnde Objekte, Start- und Endzustand. Verwende für die räumliche Planung eine Gesamtansicht mit einem bekannten Maß. Für Kontakte helfen eine seitliche Ansicht und Bilder vor, während und nach dem Aufsetzen. Bei Videovorlagen dokumentiere die Bildnummern in der Quelle und rechne sie auf die Zielbildrate um.
 2. Lege für wiederkehrende Teile ein [Prefab](Baugruppen.md) an. Nenne den bewegten Teil und die mitgeführten Kinder. Ein Wagen braucht beispielsweise eine eigene Bahn, die Räder übernehmen die Wegstrecke.
 3. Verwende für verformbare Figuren ein [freigegebenes GLB](Figuren.md) mit den benötigten Clips. Prüfe mit `study` Gelenknamen, Clipdauer und Maße. Lege bei einem Gehzyklus auch die Vorwärtsrichtung, die Kontaktphase und den Weg je vollständigem Zyklus fest.

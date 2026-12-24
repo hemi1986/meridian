@@ -92,7 +92,7 @@ def setup(p, frame, portrait, height, *, allow_actors=False):
 
     if p.rig.plates:
         raise ValueError("use proxy --guides and probe for scenes with film plates")
-    if p.rig.actors and not allow_actors:
+    if p.rig.deformers and not allow_actors:
         raise ValueError("materialmap requires a rigid set. Use inspect --pixel for skinned meshes")
     w, h = Profile(height=height, portrait=portrait).size
     poses = p.rig.matrices(frame)
@@ -145,8 +145,8 @@ def substrates(p, frame, selected=None):
         imported = Imported(mesh, mesh.f[faces], p.materials) if masked else None
         for key, item in copies:
             vertices = item.v
-            if key in p.rig.actors:
-                skin = Deformed(p.rig.actors[key], item, order, nodes, tris)
+            if key in p.rig.deformers:
+                skin = Deformed(p.rig.deformers[key], item, order, nodes, tris)
                 skin.update(frame)
                 vertices = skin.v
             yield key, item, vertices, faces, nodes, tris, imported
@@ -215,6 +215,6 @@ def query(p, frame, portrait, height, pixels):
         frame=frame,
         shot=camera.shot,
         geometry=p.geometry,
-        method="posed-substrate" if p.rig.actors else "rigid-substrate",
+        method="posed-substrate" if p.rig.deformers else "rigid-substrate",
         samples=result,
     )

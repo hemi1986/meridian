@@ -75,7 +75,8 @@ START = FIRST + MAX_MATERIALS
     OPTICAL_GLASS,
     WET_GLASS,
     MENISCUS,
-) = range(START, START + 66)
+    BUNTING,
+) = range(START, START + 67)
 
 LAST_INSERT = SHAVED_WOOD
 
@@ -146,6 +147,7 @@ DIFFUSE = (
     0.0,  # air / glass, tint stores transmission
     0.0,  # glass / liquid, tint stores liquid transmission
     0.0,  # free liquid surface
+    0.74,  # deformable printed cloth
 )
 
 SURFACES = {
