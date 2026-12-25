@@ -2,6 +2,8 @@
 
 ## Statisten in der Filmwelt
 
+Über die [Besetzung](Besetzung.md) kann ein Agent eine Rolle im bestehenden Set durch ein eigenes GLB mit passendem Skelett ersetzen. Eine Warteschlange lässt sich in einzelne Gehstrecken und Standzeiten aufteilen. Bei einer Übergabe gibt die Bahn der Requisite die Griffpunkte für beide Hände vor. `inspect` misst den verbleibenden Abstand. Die Fingerpose ist angenähert, eine physikalische Simulation des Greifens gibt es bisher nicht.
+
 In der [Matinee](../fixtures/crowd/studio/scene.yaml) bewegen sich zwölf erwachsene Statisten mit demselben Zeitbezug über zwei Kameras. Ein Agent gibt Kostüme, Abstände und Wege vor. [Publikum](Publikum.md) beschreibt die Grenzen bei Nahaufnahmen, Hindernissen und engen Durchgängen. Für einen konkreten Menschen übernimmt Meridian [extern vorbereitete Darbietungen oder GLBs](Figuren.md).
 
 ## Stoff im Wind

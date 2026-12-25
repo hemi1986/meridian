@@ -2,19 +2,21 @@
 
 Meridian rendert lokal aus einer 3D-Szene und einem Kameraplan einen Film. Die Szenen stehen in YAML, die Geometrie entsteht in Code. Über dieselbe Kommandozeile können Menschen, Codex, andere Agenten und Schnittprogramme Aufnahmen planen, prüfen und rendern.
 
-**[Meridian Studio 0.7.0 herunterladen](https://github.com/hemi1986/meridian/releases/download/v0.7.0/Meridian-Studio-0.7.0.zip)** · [Release und Prüfsumme](https://github.com/hemi1986/meridian/releases/tag/v0.7.0) · [Installation](#erster-durchlauf) · [Für Agenten](AGENTS.md) · [Schnittstelle](docs/Vertraege.md)
+**[Meridian Studio 0.8.0 herunterladen](https://github.com/hemi1986/meridian/releases/download/v0.8.0/Meridian-Studio-0.8.0.zip)** · [Release und Prüfsumme](https://github.com/hemi1986/meridian/releases/tag/v0.8.0) · [Installation](#erster-durchlauf) · [Für Agenten](AGENTS.md) · [Schnittstelle](docs/Vertraege.md)
 
 [![Ein Frachter im Anflug auf das Ringhabitat über der Erde](docs/orbital.jpg)](projects/orbital/studio/scene.yaml)
 
 *ORBITAL, eine gerenderte Einstellung aus der enthaltenen [Raumstation](projects/orbital). [Bildquellen und Credits](docs/Quellen.md).*
 
-## Entwicklungsversion 0.8
+## Neu in 0.8.0
 
 Mit [Wegmarken und Griffpunkten](docs/Besetzung.md#anhalten-und-nachrücken) können Darsteller abbremsen, warten und sich beim Nachrücken drehen. Zwei Darsteller können dieselbe Requisite an verschiedenen Punkten gleichzeitig halten. Die Vorschau zeigt im Regieplan die Einsätze, `inspect` meldet den Abstand zur Hand.
 
 Über die [lokale Besetzung](docs/Besetzung.md) kannst du einzelne Statisten durch eigene Figuren ersetzen. `cast-add` registriert eine freigegebene GLB, `cast` übernimmt die ausgewählten Rollen in eine Kopie des Sets. Die Figuren gehen mit ihren eigenen Beinlängen und behalten die Einsätze über den Schnitt hinweg. Der [Agentenleitfaden](.agents/skills/studio-actor/SKILL.md) beschreibt den Einsatz.
 
-Für [Statisten und Menschenmengen](docs/Publikum.md) steht `set.crowd@1` bereit. In der [Matinee](fixtures/crowd/studio/scene.yaml) rückt eine Schlange nach, drei Menschen unterhalten sich und zwei Reihen kreuzen das Bild. Probiere `python studio.py plan fixtures/crowd --timing --json`. Agenten steigen über [studio-crowd](.agents/skills/studio-crowd/SKILL.md) ein. Für [extern gelieferte Figuren](docs/Figuren.md) unterstützt der GLB-Import jetzt gemeinsame Texturtransformationen. `prepare-glb` listet Materialien auf und prüft auf Wunsch eine separate Kopie mit ausgewählten Haarausschnitten, Hautstreuung oder Faserreflexen. Diese Funktionen gehören zum Entwicklungszweig.
+Für [Statisten und Menschenmengen](docs/Publikum.md) steht `set.crowd@1` bereit. In der [Matinee](fixtures/crowd/studio/scene.yaml) rückt eine Schlange nach, drei Menschen unterhalten sich und zwei Reihen kreuzen das Bild. Probiere `python studio.py plan fixtures/crowd --timing --json`. Agenten steigen über [studio-crowd](.agents/skills/studio-crowd/SKILL.md) ein.
+
+Für [extern gelieferte Figuren](docs/Figuren.md) unterstützt der GLB-Import jetzt gemeinsame Texturtransformationen. `prepare-glb` listet Materialien auf und prüft auf Wunsch eine separate Kopie mit ausgewählten Haarausschnitten, Hautstreuung oder Faserreflexen. Die mitgelieferten Statisten eignen sich für Stellproben und Hintergrundrollen. Externe Figuren, Editoren und private Aufnahmen bleiben außerhalb des Pakets.
 
 ## Neu in 0.7.0
 
