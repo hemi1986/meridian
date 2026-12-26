@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from time import sleep as wait
 from unittest import mock
 
 from tools import vast
@@ -177,6 +178,18 @@ class VastTest(unittest.TestCase):
         script = vast.job(["mit leer'zeichen"], ["--samples", "8"], True)
         self.assertEqual(subprocess.run(["sh", "-n"], input=script.encode()).returncode, 0)
         self.assertIn("--samples 8 --cache", script)
+
+    @unittest.skipIf(os.name == "nt", "needs bash")
+    def test_the_job_goes_on_without_the_connection(self):
+        (self.root / "job.sh").write_text("sleep 2; echo drawn; false")
+        command = vast.START.format(self.root)
+        subprocess.run(["sh", "-c", command], capture_output=True, timeout=1, check=True)
+        for _ in range(50):
+            if (self.root / "done").exists():
+                break
+            wait(0.1)
+        self.assertEqual((self.root / "log").read_text(), "drawn\n")
+        self.assertEqual((self.root / "done").read_text(), "1\n")
 
     def test_address_prefers_the_direct_port(self):
         proxy = dict(ssh_host="proxy", ssh_port=5)

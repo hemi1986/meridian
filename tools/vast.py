@@ -37,6 +37,9 @@ PACKAGES = "libegl1 libgl1 libgles2 libopengl0 build-essential libx11-dev fonts-
 GRAPHICS = """ldconfig -p | grep -q libEGL_nvidia.so.0 || exit 0; echo yes
 file=/usr/share/glvnd/egl_vendor.d/10_nvidia.json; mkdir -p $(dirname $file)
 [ -e $file ] || echo '{"file_format_version": "1.0.0", "ICD": {"library_path": "libEGL_nvidia.so.0"}}' > $file"""
+# Goes on by itself. Every output is redirected: one that stays open would keep the connection waiting for the end.
+START = """cd {0} || exit 1
+nohup sh -c 'bash -o pipefail job.sh > log 2>&1; echo $? > done' < /dev/null > /dev/null 2>&1 &"""
 # Runs beside the rented card. The key there may only touch this one rental.
 WATCHDOG = """import os, time, urllib.request as r
 time.sleep({seconds})
@@ -366,10 +369,8 @@ def session(vast, offer, budget, public, identity, films, a, options):
             with script.open("rb") as source:
                 shell.run("cat > /work/job.sh", stdin=source)
             started = time.monotonic()
-            shell.run(
-                "cd /work && nohup bash -c 'bash -o pipefail job.sh > log 2>&1; echo $? > done' > /dev/null 2>&1 &"
-            )
             try:
+                shell.run(START.format("/work"), timeout=60)
                 finished = follow(shell, began + seconds - RESERVE)
                 rendered = time.monotonic() - started
             finally:
