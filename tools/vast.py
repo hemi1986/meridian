@@ -40,6 +40,9 @@ file=/usr/share/glvnd/egl_vendor.d/10_nvidia.json; mkdir -p $(dirname $file)
 # Goes on by itself. Every output is redirected: one that stays open would keep the connection waiting for the end.
 START = """cd {0} || exit 1
 nohup sh -c 'bash -o pipefail job.sh > log 2>&1; echo $? > done' < /dev/null > /dev/null 2>&1 &"""
+# First the exit code, empty until the end, then the last line of the log.
+PROGRESS = """cd {0} || exit 1
+echo $(cat done 2>/dev/null); tail -n 1 log | cut -c1-300"""
 # Runs beside the rented card. The key there may only touch this one rental.
 WATCHDOG = """import os, time, urllib.request as r
 time.sleep({seconds})
@@ -260,7 +263,7 @@ def follow(shell, deadline):
     seen, misses = "", 0
     while time.monotonic() < deadline:
         try:
-            text = shell.run("tail -n 1 /work/log | cut -c1-300; cat /work/done 2>/dev/null", timeout=60)
+            code, _, text = shell.run(PROGRESS.format("/work"), timeout=60).partition("\n")
             misses = 0
         except (RuntimeError, subprocess.TimeoutExpired):
             misses += 1
@@ -271,7 +274,6 @@ def follow(shell, deadline):
         if text != seen:
             log(text.strip())
             seen = text
-        code = shell.run("cat /work/done 2>/dev/null || true", timeout=60).strip()
         if code:
             if code != "0":
                 raise RuntimeError(f"the render failed: {shell.run('tail -c 1500 /work/log', timeout=60)}")

@@ -184,12 +184,23 @@ class VastTest(unittest.TestCase):
         (self.root / "job.sh").write_text("sleep 2; echo drawn; false")
         command = vast.START.format(self.root)
         subprocess.run(["sh", "-c", command], capture_output=True, timeout=1, check=True)
+
+        def ask():
+            command = vast.PROGRESS.format(self.root)
+            return subprocess.run(["sh", "-c", command], capture_output=True, check=True, text=True).stdout
+
+        self.assertTrue(ask().startswith("\n"))  # Still at work, and that is no error.
         for _ in range(50):
-            if (self.root / "done").exists():
+            if not ask().startswith("\n"):
                 break
             wait(0.1)
-        self.assertEqual((self.root / "log").read_text(), "drawn\n")
-        self.assertEqual((self.root / "done").read_text(), "1\n")
+        self.assertEqual(ask(), "1\ndrawn\n")
+
+    def test_follow_waits_for_the_end(self):
+        shell = mock.Mock()
+        shell.run.side_effect = ["\n24/528\n"] * 20 + ["0\nready\n"]
+        self.assertTrue(vast.follow(shell, vast.time.monotonic() + 60))
+        self.assertEqual(shell.run.call_count, 21)
 
     def test_address_prefers_the_direct_port(self):
         proxy = dict(ssh_host="proxy", ssh_port=5)
