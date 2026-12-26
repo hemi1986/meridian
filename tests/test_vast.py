@@ -1,0 +1,165 @@
+import io
+import json
+import os
+import subprocess
+import tarfile
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+from tools import vast
+
+OFFER = dict(id=7, gpu_name="RTX 4090", dph_total=0.5, machine_id=1)
+
+
+class Service:
+    """Stands in for the rental service; keeps what it was asked."""
+
+    def __init__(self, stubborn=0):
+        self.asked, self.running, self.stubborn, self.offers = [], [], stubborn, [OFFER]
+
+    def __call__(self, request, timeout):
+        method, path = request.method, request.full_url.removeprefix(vast.API)
+        body = json.loads(request.data) if request.data else None
+        self.asked.append((method, path, body, request.get_header("Authorization")))
+        answer = {}
+        if path == "/v0/bundles/":
+            answer = dict(offers=self.offers if body.get("ask_contract_id") in (None, dict(eq=7)) else [])
+        elif method == "PUT":
+            self.running.append(dict(id=41, label=vast.LABEL))
+            answer = dict(new_contract=41)
+        elif method == "DELETE":
+            if self.stubborn:
+                self.stubborn -= 1
+            else:
+                self.running = []
+        elif path == "/v1/instances/":
+            answer = dict(instances=self.running)
+        return io.BytesIO(json.dumps(answer).encode())
+
+
+class VastTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.film = self.root / "film"
+        (self.film / "one").mkdir(parents=True)
+        (self.film / "one/scene.yaml").write_text("x")
+        (self.root / "key.pub").write_text("ssh-ed25519 AAAA\n")
+        for patch in (
+            mock.patch.dict(os.environ, VAST_API_KEY="secret"),
+            mock.patch.object(vast.time, "sleep"),
+            mock.patch.object(vast, "log"),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def run_tool(self, service, *argv):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = vast.main(argv, service)
+        return code, json.loads(out.getvalue())
+
+    def render(self, service, *more):
+        paths = (str(self.film), "--out", str(self.root / "out"), "--identity", str(self.root / "key"))
+        return self.run_tool(service, "render", *paths, "--budget", "1", *more)
+
+    def test_render_brings_results_back_and_destroys_the_machine(self):
+        service, shell = Service(), mock.Mock()
+        shell.run.side_effect = lambda command, **more: "yes" if command == vast.GRAPHICS else "0"
+        with mock.patch.object(vast, "reach", return_value=shell):
+            code, result = self.render(service, "--film", "one", "--", "--height", "1080")
+        self.assertEqual((code, result["ok"], result["gpu"]), (0, True, "RTX 4090"))
+        shell.fetch.assert_called_once_with(self.root / "out")
+        self.assertEqual(service.running, [])
+        rent = next(body for method, _, body, _ in service.asked if method == "PUT")
+        self.assertEqual(rent["env"]["NVIDIA_DRIVER_CAPABILITIES"], "all")
+        self.assertIn("time.sleep(7200)", rent["onstart"])  # 1 dollar at 0.50 an hour.
+        self.assertNotIn("secret", json.dumps(rent))
+
+    def test_a_failure_destroys_the_machine_too(self):
+        service = Service(stubborn=2)
+        with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")):
+            code, result = self.render(service)
+        self.assertEqual((code, result["message"]), (3, "no ssh"))
+        self.assertEqual(service.running, [])
+        self.assertEqual(sum(method == "DELETE" for method, *_ in service.asked), 3)
+
+    def test_an_exhausted_budget_still_copies_the_results(self):
+        service, shell = Service(), mock.Mock()
+        shell.run.return_value = "yes"
+        with (
+            mock.patch.object(vast, "reach", return_value=shell),
+            mock.patch.object(vast, "follow", return_value=False),
+        ):
+            code, result = self.render(service)
+        self.assertEqual((code, result["ok"]), (3, False))
+        shell.fetch.assert_called_once()
+        self.assertEqual(service.running, [])
+
+    def test_a_machine_without_opengl_goes_back_and_the_next_one_comes(self):
+        service, bare, good = Service(), mock.Mock(), mock.Mock()
+        service.offers = [OFFER, dict(OFFER, id=8), dict(OFFER, id=9, machine_id=2)]
+        bare.run.return_value, good.run.return_value = "", "yes"
+        with (
+            mock.patch.object(vast, "reach", side_effect=[bare, good]),
+            mock.patch.object(vast, "follow", return_value=True),
+        ):
+            self.assertEqual(self.render(service)[0], 0)
+        rented = [path for method, path, *_ in service.asked if method == "PUT"]
+        self.assertEqual(rented, ["/v0/asks/7/", "/v0/asks/9/"])  # 8 is the first machine again.
+        bare.fetch.assert_not_called()
+        self.assertEqual(service.running, [])
+
+    def test_nothing_is_rented_for_a_bad_request(self):
+        for more in (("--film", "../elsewhere"), ("--film", "missing"), ("--offer", "8")):
+            service = Service()
+            self.assertEqual(self.render(service, *more)[0], 3)
+            self.assertFalse(any(method == "PUT" for method, *_ in service.asked))
+
+    def test_down_leaves_other_machines_alone(self):
+        service = Service()
+        service.running = [dict(id=1, label="somebody else"), dict(id=2, label=vast.LABEL)]
+        with mock.patch.object(vast.Vast, "destroy") as destroy:
+            self.assertEqual(self.run_tool(service, "down")[1]["destroyed"], [2])
+        destroy.assert_called_once_with(2)
+
+    def test_pack_takes_code_and_folder_without_secrets(self):
+        (self.film / ".env.local").write_text("KEY=1")
+        (self.film / ".meridian").mkdir()
+        (self.film / ".meridian/cache").write_text("x")
+        target = io.BytesIO()
+        vast.pack(target, self.film)
+        target.seek(0)
+        with tarfile.open(fileobj=target) as tar:
+            names = tar.getnames()
+        self.assertIn("input/one/scene.yaml", names)
+        self.assertIn("studio/studio.py", names)
+        self.assertFalse([n for n in names if ".env" in n or ".meridian" in n or "__pycache__" in n])
+
+    @unittest.skipIf(os.name == "nt", "links need rights there")
+    def test_pack_refuses_a_link_out_of_the_folder(self):
+        (self.film / "link").symlink_to(self.root / "key.pub")
+        with self.assertRaisesRegex(ValueError, "leads out"):
+            vast.pack(io.BytesIO(), self.film)
+
+    @unittest.skipIf(os.name == "nt", "needs sh")
+    def test_job_is_valid_shell_with_odd_names(self):
+        script = vast.job(["mit leer'zeichen"], ["--samples", "8"], True)
+        self.assertEqual(subprocess.run(["sh", "-n"], input=script.encode()).returncode, 0)
+        self.assertIn("--samples 8 --cache", script)
+
+    def test_address_prefers_the_direct_port(self):
+        proxy = dict(ssh_host="proxy", ssh_port=5)
+        self.assertEqual(vast.address(proxy), ("proxy", 5))
+        ports = {"22/tcp": [dict(HostPort="40022")]}
+        self.assertEqual(
+            vast.address(proxy | dict(ports=ports, public_ipaddr="1.2.3.4")), ("1.2.3.4", 40022)
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

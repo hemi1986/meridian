@@ -66,6 +66,7 @@ Das ist am Pilotprojekt prüfbar. Die erste Inszenierung steuert die Kamera übe
 | Licht | `bvh.py`, `light.py`, `shaders/` | Dreieckssuche, gebackene und aktuelle Lichtpfade, Materialreaktion und Kamerasignal |
 | Aufnahme | `render.py`, `hdr.py`, `delivery.py`, `sound.py` | Lineares Einzelbild, Zwischenspeicher pro Bild, SDR, PQ, Clips, fertiger Film mit Ton |
 | Prüfung | `quality.py`, `screen.py`, `viewer/`, `tools/compare_edits.py` | Raumprüfung, Helligkeits- und Sprungtest, lokale Filmsichtung und Schnittvergleich |
+| Grafikmiete | `tools/vast.py` | Render auf einem gemieteten Rechner mit Budget, einziger Netzzugriff außerhalb des Studios |
 
 Ein neuer Generator erweitert den Katalog an einer definierten Stelle. Der [Generator-Skill](../.agents/skills/studio-generator/SKILL.md) beschreibt Typen, Einheiten, Oberfläche, Pose, Anker, Cache und Prüfszene. Verträge und Versionen sind in `schema` und `catalog` abfragbar. Aus einem Projektordner werden Daten gelesen. Generatorcode wird nur aus den installierten Studiomodulen importiert.
 
