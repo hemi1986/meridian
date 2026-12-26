@@ -337,6 +337,14 @@ def parser():
     c = cmd("screen", "Generate a local review player with thumbnails, cameras and live docking data.")
     c.add_argument("spec", type=Path)
     c.add_argument("--out", type=Path, required=True)
+    c = cmd("orchestra-index", "Measure entries, tuning and level of local instrument recordings.")
+    c.add_argument("library", type=Path)
+    c.add_argument("--out", type=Path, required=True)
+    c = cmd("orchestra", "Play a written score with local recordings on the frames of the picture.")
+    c.add_argument("score", type=Path)
+    c.add_argument("--library", type=Path, required=True)
+    c.add_argument("--index", type=Path, required=True)
+    c.add_argument("--out", type=Path, required=True)
     c = cmd("mix", "Add a matching PCM track to a silent MP4 without re-encoding picture.")
     c.add_argument("video", type=Path)
     c.add_argument("track", type=Path)
@@ -434,6 +442,7 @@ def parser():
             "title",
             "stage",
             "score",
+            "orchestra",
             "compare",
             "venue",
             "effect",
@@ -1024,6 +1033,14 @@ def execute(a):
         from .screen import screen
 
         return screen(a.spec, a.out)
+    if k == "orchestra-index":
+        from .orchestra import index
+
+        return index(a.library, a.out)
+    if k == "orchestra":
+        from .orchestra import perform
+
+        return perform(a.score, a.library, a.index, a.out)
     if k == "mix":
         from .sound import mix
 
@@ -1087,6 +1104,7 @@ def execute(a):
             return dict(schema=kit_schema())
 
         from .fit_views import PropFit
+        from .orchestra import Orchestra
         from .plate import Header
         from .production import Production
         from .proof import Proof
@@ -1115,6 +1133,7 @@ def execute(a):
                 "proof": Proof,
                 "stage": Storyboard,
                 "score": Score,
+                "orchestra": Orchestra,
                 "compare": Comparison,
                 "venue": Venue,
                 "effect": Emitter,
