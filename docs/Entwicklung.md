@@ -47,6 +47,7 @@ Das ist am Pilotprojekt prüfbar. Die erste Inszenierung steuert die Kamera übe
 | [Regen und Licht](Renderer.md) | `rain.py`, `light.py`, `shaders/wet.glsl` | Abschirmung im Wind, Reifenspuren, Tropfen und getrennte Lichtanteile |
 | Projekt und Vorlagen | `project.py`, `workspace.py`, `studies.py`, `glb.py` | Medienprüfung, SHA-256, Kontaktbogen, Import eingebetteter Oberflächen, portable Momentaufnahme |
 | [Musik und Regie](Nordkai.md) | `rhythm.py`, `score.py` | Optionaler Pulsvorschlag, explizite Zeitmarken, Bewegungsfenster, Fokus und Schnitt |
+| [Orchester](Orchester.md) | `orchestra.py` | Messung lokaler Aufnahmen, Partitur auf Bildnummern, Raumklang, Lautheit und Bericht |
 | [Bewegte Vorschau](Referenzpaket.md) | `proxy.py`, `animatic.py`, `shaders/proxy.*` | Kamera und Objektbewegung für einzelne Welten und komplette Schnitte |
 | [Kontrollbilder](Referenzpaket.md) | `guides.py`, `anchors.py`, `measure.py`, `compare.py`, `viewer/compare.*` | Masken, Kalibrierung, geprüfte Einzelbilder, Rückprojektion, Bewegungsfeld und lokaler Vergleich |
 | Auftrag | `production.py` | Mehrere Sets, Auswahl von Einstellungen, gemeinsame Zeitachse und fertige Übergabe |
