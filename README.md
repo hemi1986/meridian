@@ -174,7 +174,7 @@ Ein eigener Film benötigt weder Webdienst noch API-Schlüssel. Die Grafikpipeli
 
 Bei belegter GPU kann eine vorhandene Mesa-Installation die Filmschritte auf der CPU ausführen. [Softwarebetrieb](docs/Softwarebetrieb.md) zeigt die Prüfung mit `--llvmpipe doctor`, ein kleines Bild und den EXR-Mischer.
 
-Fehlt eine schnelle Grafikkarte, mietet `python -m tools.vast` für einen Render eine bei Vast.ai und löscht den Rechner danach wieder. [Gemietete Grafikkarte](docs/Grafikmiete.md) beschreibt Kosten, Budget und was dabei hochgeladen wird.
+Fehlt eine schnelle Grafikkarte, kannst du für einen Render eine mieten: `python -m tools.vast offers` zeigt Karten und Preise bei Vast.ai, `render` rechnet auf der ausgesuchten. [Grafikkartenmiete](docs/Grafikkartenmiete.md) beschreibt Auswahl, Kosten und was dabei hochgeladen wird.
 
 ## Mit einem Befehl zum Schnitt
 

@@ -1,9 +1,9 @@
-"""Render on a rented graphics card at Vast.ai. Run with python -m tools.vast offers or render.
+"""Render on a rented graphics card at Vast.ai: python -m tools.vast offers, then render with the card you chose.
 
-The studio itself stays local and offline: this tool copies its code and one folder to a rented machine,
-starts `render` there, brings the results back and destroys the machine, whatever happens. The machine
-also destroys itself once the budget is used up, in case this computer goes to sleep. The key comes from
-VAST_API_KEY and is sent to Vast.ai only.
+The studio itself stays local and offline: this tool copies its code and one folder to the rented card, starts
+`render` there, brings the results back and ends the rental, whatever happens. The rental also ends itself once
+the budget is used up, in case this computer goes to sleep. The key comes from VAST_API_KEY and is sent to
+Vast.ai only.
 """
 
 import argparse
@@ -29,7 +29,7 @@ PYTHON = "/venv/main/bin/python"
 LABEL = "meridian-render"
 CODE = ("studio.py", "requirements.txt", "meridian", "schemas")
 SKIP = {".git", ".meridian", ".work", ".venv", "__pycache__", "node_modules"}
-TRIES = 4  # Machines one after the other, until one can draw.
+TRIES = 4  # Offers of the chosen card one after the other, until one can draw.
 RESERVE = 300  # Seconds before the end of the budget in which only the results are copied.
 DEAD = {"exited", "offline", "unknown"}
 PACKAGES = "libegl1 libgl1 libgles2 libopengl0 build-essential libx11-dev fonts-dejavu-core"
@@ -37,7 +37,7 @@ PACKAGES = "libegl1 libgl1 libgles2 libopengl0 build-essential libx11-dev fonts-
 GRAPHICS = """ldconfig -p | grep -q libEGL_nvidia.so.0 || exit 0; echo yes
 file=/usr/share/glvnd/egl_vendor.d/10_nvidia.json; mkdir -p $(dirname $file)
 [ -e $file ] || echo '{"file_format_version": "1.0.0", "ICD": {"library_path": "libEGL_nvidia.so.0"}}' > $file"""
-# Runs on the machine. The key there may only touch this one instance.
+# Runs beside the rented card. The key there may only touch this one rental.
 WATCHDOG = """import os, time, urllib.request as r
 time.sleep({seconds})
 url = "{api}/v0/instances/" + os.environ["CONTAINER_ID"] + "/"
@@ -50,7 +50,7 @@ while True:
 
 
 class Unusable(RuntimeError):
-    """This machine does not start or cannot draw. Another one may."""
+    """This card does not start or cannot draw. Another offer may."""
 
 
 def log(text):
@@ -73,18 +73,24 @@ class Vast:
             )
         return json.loads(text) if text else {}
 
-    def offers(self, gpu, max_price, country=None, only=None):
+    def offers(self, gpu=None, max_price=0.8, min_vram=8, country=None, only=None):
+        """The cheapest first. A chosen offer is asked for by its number alone: the list changes with every call."""
+        if only is not None:
+            wanted = dict(ask_contract_id=dict(eq=only))
+        else:
+            wanted = dict(dph_total=dict(lte=max_price), gpu_ram=dict(gte=min_vram * 1000))
+            wanted |= dict(gpu_name={"in": gpu}) if gpu else {}
+            wanted |= dict(geolocation={"in": country}) if country else {}
         return self.call(
             "POST",
             "/v0/bundles/",
             dict(
-                limit=10,
+                limit=200,
                 type="ondemand",
                 verified=dict(eq=True),
                 rentable=dict(eq=True),
                 rented=dict(eq=False),
                 num_gpus=dict(eq=1),
-                gpu_name={"in": gpu},
                 cpu_cores_effective=dict(gte=8),
                 disk_space=dict(gte=40),
                 inet_down=dict(gte=300),
@@ -93,11 +99,8 @@ class Vast:
                 inet_down_cost=dict(lte=0.02),
                 reliability=dict(gt=0.98),
                 direct_port_count=dict(gte=1),
-                dph_total=dict(lte=max_price),
                 order=[["dph_total", "asc"]],
-                # The list changes from one call to the next, so a chosen offer is asked for by itself.
-                **({} if country is None else dict(geolocation={"in": country})),
-                **({} if only is None else dict(ask_contract_id=dict(eq=only))),
+                **wanted,
             ),
         ).get("offers", [])
 
@@ -119,7 +122,7 @@ class Vast:
             ),
         )
         if not answer.get("new_contract"):
-            raise RuntimeError(f"offer {offer} gave no machine")
+            raise RuntimeError(f"offer {offer} is gone, choose another one")
         return answer["new_contract"]
 
     def instances(self):
@@ -136,16 +139,16 @@ class Vast:
         return (found[0] if found else None) if isinstance(found, list) else found
 
     def destroy(self, number):
-        """Asks until the machine is really gone: only then it costs nothing any more."""
+        """Asks until the rental is really over: only then it costs nothing any more."""
         for wait in (2, 5, 10, 20, 40, 60):
             try:
                 self.call("DELETE", f"/v0/instances/{number}/")
                 if all(i["id"] != number for i in self.instances()):
                     return
             except (OSError, RuntimeError) as exc:
-                log(f"destroy {number}: {exc}")
+                log(f"ending rental {number}: {exc}")
             time.sleep(wait)
-        raise RuntimeError(f"machine {number} still exists and costs money: destroy it on cloud.vast.ai")
+        raise RuntimeError(f"rental {number} still runs and costs money: end it on cloud.vast.ai")
 
 
 def address(instance):
@@ -176,7 +179,7 @@ def pack(target, root, code=HOME):
 
 
 def job(films, options, frames):
-    """The script for the machine: checks the card, renders one film after the other, stops at the first error."""
+    """The script for the rented card: checks the card, renders one film after the other, stops at the first error."""
     lines = ["set -e", "cd /work/studio", "mkdir -p /work/out"]
     lines += [
         f"{PYTHON} studio.py doctor --json | tee /work/out/doctor.json",
@@ -217,7 +220,7 @@ class Shell:
         return done.stdout.decode(errors="replace")
 
     def fetch(self, out):
-        """The filter `data` keeps a foreign machine from writing outside the folder."""
+        """The filter `data` keeps a foreign computer from writing outside the folder."""
         out.mkdir(parents=True, exist_ok=True)
         with subprocess.Popen([*self.base, "tar -cf - -C /work/out ."], stdout=subprocess.PIPE) as process:
             with tarfile.open(fileobj=process.stdout, mode="r|") as tar:
@@ -227,13 +230,13 @@ class Shell:
 
 
 def reach(vast, number, public, identity, known, patience=600):
-    """Waits until the machine runs and lets the key in."""
+    """Waits until the rented card is ready and lets the key in."""
     end, attached = time.monotonic() + patience, False
     while time.monotonic() < end:
         instance = vast.instance(number) or {}
         state = instance.get("actual_status")
         if state in DEAD:
-            raise Unusable(f"the machine is {state}: {instance.get('status_msg')}")
+            raise Unusable(f"the rented card is {state}: {instance.get('status_msg')}")
         if not attached:
             vast.call("POST", f"/v0/instances/{number}/ssh/", dict(ssh_key=public))
             attached = True
@@ -246,7 +249,7 @@ def reach(vast, number, public, identity, known, patience=600):
             except (RuntimeError, subprocess.TimeoutExpired):
                 pass
         time.sleep(10)
-    raise Unusable("the machine did not start in time")
+    raise Unusable("the rented card did not start in time")
 
 
 def follow(shell, deadline):
@@ -287,7 +290,7 @@ def render(vast, a, options):
         ):
             raise ValueError(f"{film} is no folder inside {a.folder}")
     spent, tried = 0.0, set()
-    for offer in vast.offers(a.gpu, a.max_price, a.country, a.offer):
+    for offer in vast.offers(a.gpu, a.max_price, a.min_vram, a.country, a.offer):
         if len(tried) == TRIES or offer.get("machine_id") in tried:
             continue
         tried.add(offer.get("machine_id"))
@@ -295,29 +298,58 @@ def render(vast, a, options):
         try:
             result = session(vast, offer, a.budget - spent, public, identity, films, a, options)
         except Unusable as exc:
-            log(f"{exc}, trying another one")
+            log(f"{exc}")
             spent += (time.monotonic() - began) / 3600 * offer["dph_total"]
             continue
         # Without traffic, at most $0.02 per GB.
         cost = spent + (time.monotonic() - began) / 3600 * offer["dph_total"]
         return dict(result, out=str(a.out), gpu=offer["gpu_name"], cost_usd=round(cost, 2))
-    raise ValueError("no usable offer. Try another --gpu, --country or a higher --max-price")
+    raise ValueError("no usable offer: choose another card from `offers`")
+
+
+def cheapest(offers):
+    """One offer for each kind of card."""
+    kinds = {}
+    for offer in offers:
+        kinds.setdefault(offer["gpu_name"], offer)
+    return list(kinds.values())
+
+
+def table(offers):
+    rows = [("offer", "graphics card", "memory", "price", "where", "reliable", "download")]
+    for o in offers:
+        rows.append(
+            (
+                str(o["id"]),
+                o["gpu_name"],
+                f"{o.get('gpu_ram', 0) / 1024:.0f} GB",
+                f"${o['dph_total']:.3f}/h",
+                o.get("geolocation") or "?",
+                f"{o.get('reliability', 0) * 100:.1f} %",
+                f"{o.get('inet_down', 0):.0f} Mbit/s",
+            )
+        )
+    widths = [max(map(len, column)) for column in zip(*rows, strict=True)]
+    return "\n".join(
+        "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip()
+        for row in rows
+    )
 
 
 def session(vast, offer, budget, public, identity, films, a, options):
-    """One machine from renting to destroying it."""
+    """One rental from beginning to end."""
     price = offer["dph_total"]
     seconds = budget / price * 3600
     if seconds < RESERVE * 3:
-        raise ValueError("the budget is too small for this machine")
+        raise ValueError("the budget is too small for this graphics card")
     began = time.monotonic()
     number = vast.rent(offer["id"], seconds)
-    log(f"machine {number}: {offer['gpu_name']}, ${price:.3f}/h, at most {seconds / 60:.0f} min")
+    log(f"rented {offer['gpu_name']} for ${price:.3f}/h, at most {seconds / 60:.0f} min (rental {number})")
     try:
         with tempfile.TemporaryDirectory() as folder:
             shell = reach(vast, number, public, identity, Path(folder) / "known_hosts")
             if "yes" not in shell.run(GRAPHICS):
-                raise Unusable("the machine has no OpenGL driver")
+                raise Unusable("the rented card has no OpenGL driver")
             log(f"reached after {time.monotonic() - began:.0f} s, copying")
             archive = Path(folder) / "input.tar.gz"
             with archive.open("wb") as target:
@@ -345,7 +377,7 @@ def session(vast, offer, budget, public, identity, films, a, options):
                 shell.fetch(a.out)
     finally:
         vast.destroy(number)
-        log(f"machine {number} destroyed")
+        log(f"rental {number} ended")
     more = {} if finished else dict(reason="the budget is used up, the results are incomplete")
     return dict(ok=finished, render_s=round(rendered), **more)
 
@@ -354,25 +386,32 @@ def parser():
     p = argparse.ArgumentParser(prog="python -m tools.vast", description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="command", required=True)
     shared = argparse.ArgumentParser(add_help=False)
-    shared.add_argument("--gpu", type=lambda s: s.split(","), default=["RTX 4090", "RTX 5090"])
     shared.add_argument("--max-price", type=float, default=0.8, help="most US dollars per hour")
+    shared.add_argument("--min-vram", type=float, default=8, help="least memory of the card in GB")
     shared.add_argument("--country", type=lambda s: s.split(","), help="only there, such as DE,NL,NO")
-    sub.add_parser("offers", parents=[shared], help="the cheapest fitting machines")
+    cards = dict(type=lambda s: s.replace("_", " ").split(","), metavar="CARD")
+    c = sub.add_parser("offers", parents=[shared], help="graphics cards to choose from, the cheapest first")
+    c.add_argument(
+        "--gpu", **cards, help="all offers of this card, such as RTX_4090; else one of each card"
+    )
+    c.add_argument("--json", action="store_true")
     c = sub.add_parser(
         "render", parents=[shared], help="render a folder; options for the studio follow after --"
     )
     c.add_argument(
-        "folder", type=Path, help="everything the films need; all of it is copied to the machine"
+        "folder", type=Path, help="everything the films need; all of it is copied to the rented card"
     )
     c.add_argument("--film", action="append", help="a project inside the folder, can be repeated")
     c.add_argument("--out", type=Path, required=True)
-    c.add_argument("--budget", type=float, required=True, help="most US dollars for the machine")
-    c.add_argument("--offer", type=int, help="an id from offers, else the cheapest")
+    c.add_argument("--budget", type=float, required=True, help="most US dollars for the rental")
+    card = c.add_mutually_exclusive_group(required=True)
+    card.add_argument("--offer", type=int, help="exactly this offer, by its number from `offers`")
+    card.add_argument("--gpu", **cards, help="the cheapest offer of this card, such as RTX_4090")
     c.add_argument(
         "--identity", type=Path, default=Path("~/.ssh/id_ed25519"), help="SSH key, .pub beside it"
     )
     c.add_argument("--frames", action="store_true", help="also bring back the single frames")
-    sub.add_parser("down", help="destroy machines of this tool that were left over")
+    sub.add_parser("down", help="end rentals of this tool that were left over")
     return p
 
 
@@ -386,19 +425,13 @@ def main(argv=None, send=urlopen):
             raise ValueError("set VAST_API_KEY")
         vast = Vast(key, send)
         if a.command == "offers":
-            fields = (
-                "id",
-                "gpu_name",
-                "dph_total",
-                "geolocation",
-                "cpu_cores_effective",
-                "inet_down",
-                "inet_up",
-            )
-            result = dict(
-                ok=True,
-                offers=[{f: o.get(f) for f in fields} for o in vast.offers(a.gpu, a.max_price, a.country)],
-            )
+            found = vast.offers(a.gpu, a.max_price, a.min_vram, a.country)
+            found = found[:10] if a.gpu else cheapest(found)
+            if not a.json:
+                print(table(found))
+                return 0
+            fields = ("id", "gpu_name", "gpu_ram", "dph_total", "geolocation", "reliability", "inet_down")
+            result = dict(ok=True, offers=[{f: o.get(f) for f in fields} for o in found])
         elif a.command == "down":
             found = [i["id"] for i in vast.instances() if i.get("label") == LABEL]
             for number in found:
@@ -413,6 +446,6 @@ def main(argv=None, send=urlopen):
 
 
 if __name__ == "__main__":
-    # Also when somebody ends this program, the machine has to go.
+    # Also when somebody ends this program, the rental has to end.
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     sys.exit(main())

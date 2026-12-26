@@ -11,7 +11,7 @@ Arbeite im Studio-Stamm. Prüfe mit `doctor` den tatsächlichen OpenGL-Treiber s
 
 Wenn die Grafikkarte freibleiben soll, nutze für reine Planung `doctor --cpu`. Für eine Filmprobe mit ausdrücklich bereitgestelltem Mesa lies [Softwarebetrieb](../../../docs/Softwarebetrieb.md) und verwende `--llvmpipe doctor --json`. Achte auf `gpu` mit `llvmpipe` und setze den Schalter vor jeden Render- und Statusbefehl der CPU-Reihe. Bei einem Fehler halte die Grafikkarte weiter frei. Lade keine Bibliotheken aus Szenen, Bildvorlagen oder zugelieferten Filmprojekten.
 
-Eine [gemietete Grafikkarte](../../../docs/Grafikmiete.md) kostet Geld und lädt den Projektordner zu einem fremden Rechner hoch. Verwende `tools.vast render` nur, wenn der Nutzer beides mit einem Höchstbetrag freigegeben hat. Prüfe die Rechte an den Referenzen, beginne mit wenigen Bildern und kontrolliere am Ende, dass `ok` wahr ist und der Rechner gelöscht wurde.
+Die [Grafikkartenmiete](../../../docs/Grafikkartenmiete.md) kostet Geld und lädt den Projektordner auf einen fremden Rechner. Zeige dem Nutzer die Auswahl aus `tools.vast offers` und lass ihn die Grafikkarte und einen Höchstbetrag festlegen. Verwende `tools.vast render` erst danach. Prüfe die Rechte an den Referenzen, beginne mit wenigen Bildern und kontrolliere am Ende, dass `ok` wahr und die Miete beendet ist.
 
 ## Proben
 

@@ -5,13 +5,13 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
 from tools import vast
 
-OFFER = dict(id=7, gpu_name="RTX 4090", dph_total=0.5, machine_id=1)
+OFFER = dict(id=7, gpu_name="RTX 4090", gpu_ram=24564, dph_total=0.5, machine_id=1)
 
 
 class Service:
@@ -63,11 +63,11 @@ class VastTest(unittest.TestCase):
             code = vast.main(argv, service)
         return code, json.loads(out.getvalue())
 
-    def render(self, service, *more):
+    def render(self, service, *more, card=("--gpu", "RTX_4090")):
         paths = (str(self.film), "--out", str(self.root / "out"), "--identity", str(self.root / "key"))
-        return self.run_tool(service, "render", *paths, "--budget", "1", *more)
+        return self.run_tool(service, "render", *paths, "--budget", "1", *card, *more)
 
-    def test_render_brings_results_back_and_destroys_the_machine(self):
+    def test_render_brings_results_back_and_ends_the_rental(self):
         service, shell = Service(), mock.Mock()
         shell.run.side_effect = lambda command, **more: "yes" if command == vast.GRAPHICS else "0"
         with mock.patch.object(vast, "reach", return_value=shell):
@@ -80,7 +80,7 @@ class VastTest(unittest.TestCase):
         self.assertIn("time.sleep(7200)", rent["onstart"])  # 1 dollar at 0.50 an hour.
         self.assertNotIn("secret", json.dumps(rent))
 
-    def test_a_failure_destroys_the_machine_too(self):
+    def test_a_failure_ends_the_rental_too(self):
         service = Service(stubborn=2)
         with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")):
             code, result = self.render(service)
@@ -100,7 +100,7 @@ class VastTest(unittest.TestCase):
         shell.fetch.assert_called_once()
         self.assertEqual(service.running, [])
 
-    def test_a_machine_without_opengl_goes_back_and_the_next_one_comes(self):
+    def test_a_card_without_opengl_goes_back_and_the_next_offer_comes(self):
         service, bare, good = Service(), mock.Mock(), mock.Mock()
         service.offers = [OFFER, dict(OFFER, id=8), dict(OFFER, id=9, machine_id=2)]
         bare.run.return_value, good.run.return_value = "", "yes"
@@ -110,17 +110,43 @@ class VastTest(unittest.TestCase):
         ):
             self.assertEqual(self.render(service)[0], 0)
         rented = [path for method, path, *_ in service.asked if method == "PUT"]
-        self.assertEqual(rented, ["/v0/asks/7/", "/v0/asks/9/"])  # 8 is the first machine again.
+        self.assertEqual(rented, ["/v0/asks/7/", "/v0/asks/9/"])  # 8 is the same computer again.
         bare.fetch.assert_not_called()
         self.assertEqual(service.running, [])
 
     def test_nothing_is_rented_for_a_bad_request(self):
-        for more in (("--film", "../elsewhere"), ("--film", "missing"), ("--offer", "8")):
+        gone = ("--offer", "8")
+        for more in (dict(film="../elsewhere"), dict(film="missing"), dict(card=gone)):
             service = Service()
-            self.assertEqual(self.render(service, *more)[0], 3)
+            film = ("--film", more["film"]) if "film" in more else ()
+            self.assertEqual(self.render(service, *film, card=more.get("card", gone))[0], 3)
             self.assertFalse(any(method == "PUT" for method, *_ in service.asked))
 
-    def test_down_leaves_other_machines_alone(self):
+    def test_the_user_chooses_the_card(self):
+        service = Service()
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.render(service, card=())
+        with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")):
+            self.render(service, card=("--offer", "7"))
+            self.render(service)
+        chosen, by_name = [body for _, path, body, _ in service.asked if path == "/v0/bundles/"]
+        self.assertEqual(chosen["ask_contract_id"], dict(eq=7))
+        self.assertNotIn("gpu_name", chosen)
+        self.assertEqual(by_name["gpu_name"], {"in": ["RTX 4090"]})
+
+    def test_offers_show_the_cheapest_of_each_card(self):
+        service = Service()
+        service.offers = [OFFER, dict(OFFER, id=8), dict(OFFER, id=9, gpu_name="RTX 5090")]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            vast.main(["offers"], service)
+        rows = out.getvalue().splitlines()
+        self.assertEqual([row.split()[0] for row in rows], ["offer", "7", "9"])
+        self.assertIn("RTX 4090  ", rows[1])
+        found = self.run_tool(service, "offers", "--gpu", "RTX_4090", "--json")[1]["offers"]
+        self.assertEqual([offer["id"] for offer in found], [7, 8, 9])
+
+    def test_down_leaves_other_rentals_alone(self):
         service = Service()
         service.running = [dict(id=1, label="somebody else"), dict(id=2, label=vast.LABEL)]
         with mock.patch.object(vast.Vast, "destroy") as destroy:
