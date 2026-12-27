@@ -41,7 +41,7 @@ python -m tools.vast render Reihe --film teil-1 --film teil-2 --gpu RTX_4090 --o
 
 Je Film entstehen in `--out` der Ordner `render` und `render.json`, mit `--frames` vor dem `--` auch die Einzelbilder. `doctor.json` nennt die Grafikkarte. Meldet sich dort nur LLVMpipe, bricht der Lauf ab.
 
-Manche Vermieter richten den Treiber nur zum Rechnen ein, OpenGL fehlt dann. Mit `--gpu` probiert das Werkzeug das nächste Angebot derselben Karte, höchstens vier. Mit `--offer` bricht es ab, und du suchst ein anderes aus. Die Zeit dafür zählt zum Budget.
+Manche Vermieter richten den Treiber nur zum Rechnen ein, OpenGL fehlt dann. Manche Angebote sind schon vergeben und stehen trotzdem noch in der Liste. Mit `--gpu` probiert das Werkzeug das nächste Angebot derselben Karte, höchstens vier. Mit `--offer` bricht es ab, und du suchst ein anderes aus. Die Zeit dafür zählt zum Budget.
 
 ## Kosten
 
