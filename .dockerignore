@@ -1,0 +1,21 @@
+# As in .gitignore: own films, reference media, caches and keys never get into the image.
+.git
+.work
+.venv
+.deps
+.ruff_cache
+**/.meridian
+**/__pycache__
+projects/*
+!projects/orbital
+!projects/bandmaschine
+projects/*/assets/footage
+projects/*/studio/receipts
+**/.env*
+**/*.pem
+**/*.mplate
+**/*.mp4
+**/*.mov
+**/*.exr
+*.wav
+*.zip

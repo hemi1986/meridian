@@ -285,11 +285,19 @@ def follow(shell, deadline):
     return False
 
 
-def render(vast, a, options):
+def key_pair(identity, folder):
+    """The chosen SSH key, or a new one that nobody needs after this command."""
+    if identity is None:
+        identity = Path(folder) / "key"
+        command = ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", LABEL, "-f", str(identity)]
+        subprocess.run(command, stdin=subprocess.DEVNULL, check=True)
+    identity = identity.expanduser()
+    return identity, Path(f"{identity}.pub").read_text(encoding="utf-8").strip()
+
+
+def render(vast, a, options, identity, public):
     if a.out.exists() and any(a.out.iterdir()):
         raise ValueError("choose a new or empty folder for --out")
-    identity = a.identity.expanduser()
-    public = Path(f"{identity}.pub").read_text(encoding="utf-8").strip()
     films = a.film or ["."]
     for film in films:
         if (
@@ -413,9 +421,7 @@ def parser():
     card = c.add_mutually_exclusive_group(required=True)
     card.add_argument("--offer", type=int, help="exactly this offer, by its number from `offers`")
     card.add_argument("--gpu", **cards, help="the cheapest offer of this card, such as RTX_4090")
-    c.add_argument(
-        "--identity", type=Path, default=Path("~/.ssh/id_ed25519"), help="SSH key, .pub beside it"
-    )
+    c.add_argument("--identity", type=Path, help="SSH key, .pub beside it; else one only for this rental")
     c.add_argument("--frames", action="store_true", help="also bring back the single frames")
     sub.add_parser("down", help="end rentals of this tool that were left over")
     return p
@@ -444,7 +450,8 @@ def main(argv=None, send=urlopen):
                 vast.destroy(number)
             result = dict(ok=True, destroyed=found)
         else:
-            result = render(vast, a, options)
+            with tempfile.TemporaryDirectory() as folder:
+                result = render(vast, a, options, *key_pair(a.identity, folder))
     except (KeyboardInterrupt, Exception) as exc:
         result = dict(ok=False, error=type(exc).__name__, message=str(exc))
     print(json.dumps(result))

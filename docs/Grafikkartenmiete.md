@@ -4,10 +4,9 @@ Ohne passende Grafikkarte rechnet Meridian mit [LLVMpipe](Softwarebetrieb.md) au
 
 ## Vorbereiten
 
-1. Lege bei Vast.ai ein Guthaben und einen API-Schlüssel an. Setze ihn als Umgebungsvariable `VAST_API_KEY`.
-2. Halte einen SSH-Schlüssel ohne Passphrase bereit, mit der `.pub`-Datei daneben. Vorgabe ist `~/.ssh/id_ed25519`, ein anderer geht mit `--identity`.
+Lege bei Vast.ai ein Guthaben und einen API-Schlüssel an. Setze ihn als Umgebungsvariable `VAST_API_KEY`.
 
-Das Werkzeug braucht Python 3.12 und `ssh`, keine weiteren Pakete.
+Das Werkzeug braucht Python 3.12 und `ssh`, keine weiteren Pakete. Beides steckt auch im [Container](Container.md). Den SSH-Schlüssel für die Verbindung erzeugt es selbst und löscht ihn am Ende. Mit `--identity` nimmt es einen eigenen ohne Passphrase, die `.pub`-Datei liegt daneben.
 
 ## Grafikkarte aussuchen
 

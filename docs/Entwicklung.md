@@ -67,6 +67,7 @@ Das ist am Pilotprojekt prüfbar. Die erste Inszenierung steuert die Kamera übe
 | Aufnahme | `render.py`, `hdr.py`, `delivery.py`, `sound.py` | Lineares Einzelbild, Zwischenspeicher pro Bild, SDR, PQ, Clips, fertiger Film mit Ton |
 | Prüfung | `quality.py`, `screen.py`, `viewer/`, `tools/compare_edits.py` | Raumprüfung, Helligkeits- und Sprungtest, lokale Filmsichtung und Schnittvergleich |
 | Grafikkartenmiete | `tools/vast.py` | Auswahl und Miete einer Grafikkarte, Render mit Budget, einziger Netzzugriff außerhalb des Studios |
+| [Container](Container.md) | `Dockerfile` | Python, Mesa und `ssh` in einem Image, Render auf der CPU oder einer gemieteten Grafikkarte |
 
 Ein neuer Generator erweitert den Katalog an einer definierten Stelle. Der [Generator-Skill](../.agents/skills/studio-generator/SKILL.md) beschreibt Typen, Einheiten, Oberfläche, Pose, Anker, Cache und Prüfszene. Verträge und Versionen sind in `schema` und `catalog` abfragbar. Aus einem Projektordner werden Daten gelesen. Generatorcode wird nur aus den installierten Studiomodulen importiert.
 

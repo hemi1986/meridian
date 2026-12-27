@@ -176,6 +176,8 @@ Bei belegter GPU kann eine vorhandene Mesa-Installation die Filmschritte auf der
 
 Fehlt eine schnelle Grafikkarte, kannst du für einen Render eine mieten: `python -m tools.vast offers` zeigt Karten und Preise bei Vast.ai, `render` rechnet auf der ausgesuchten. [Grafikkartenmiete](docs/Grafikkartenmiete.md) beschreibt Auswahl, Kosten und was dabei hochgeladen wird.
 
+Mit Docker brauchst du weder Python noch Mesa. [Container](docs/Container.md) zeigt den Render auf der CPU und die Miete aus demselben Image.
+
 ## Mit einem Befehl zum Schnitt
 
 Der kürzeste Weg zur Pilotfassung mit beiden Kamerarichtungen, Musik, Sichtungsseite und eigenem CoreSlopper-Projekt ist ab dem Studio-Ordner

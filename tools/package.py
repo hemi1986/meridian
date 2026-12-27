@@ -42,6 +42,8 @@ BASE = (
     "requirements.txt",
     "pyproject.toml",
     ".gitignore",
+    "Dockerfile",
+    ".dockerignore",
 )
 CODE = (
     "meridian/*.py",
