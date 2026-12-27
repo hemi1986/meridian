@@ -189,7 +189,10 @@ def job(films, options, frames):
     lines = ["set -e", "cd /work/studio", "mkdir -p /work/out"]
     lines += [
         f"{PYTHON} studio.py doctor --json | tee /work/out/doctor.json",
-        "! grep -qi llvmpipe /work/out/doctor.json",
+        # `set -e` does not stop at a command negated with `!`.
+        "if grep -qi llvmpipe /work/out/doctor.json; then",
+        "  echo 'only LLVMpipe, no graphics card' >&2; exit 1",
+        "fi",
     ]
     for film in films:
         place = PurePosixPath("/work/out", film)

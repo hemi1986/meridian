@@ -180,6 +180,23 @@ class VastTest(unittest.TestCase):
         self.assertIn("--samples 8 --cache", script)
 
     @unittest.skipIf(os.name == "nt", "needs bash")
+    def test_the_job_renders_only_on_a_graphics_card(self):
+        for gpu, code in (("NVIDIA GeForce RTX 4090", 0), ("llvmpipe (LLVM 20.1.2, 256 bits)", 1)):
+            with self.subTest(gpu), tempfile.TemporaryDirectory() as folder:
+                # Stands in for `python studio.py`: the doctor names the card, the render only leaves a trace.
+                studio = Path(folder, "studio.sh")
+                studio.write_text(
+                    '#!/bin/sh\n[ "$2" = doctor ] || touch drawn\n' + f"echo '{json.dumps(dict(gpu=gpu))}'\n"
+                )
+                studio.chmod(0o755)
+                Path(folder, "studio").mkdir()
+                script = vast.job(["film"], [], False).replace(vast.PYTHON, str(studio))
+                Path(folder, "job.sh").write_text(script.replace("/work/", f"{folder}/"))
+                done = subprocess.run(["bash", "-o", "pipefail", f"{folder}/job.sh"], capture_output=True)
+                self.assertEqual(done.returncode, code, done.stderr)
+                self.assertEqual(Path(folder, "studio", "drawn").exists(), code == 0)
+
+    @unittest.skipIf(os.name == "nt", "needs bash")
     def test_the_job_goes_on_without_the_connection(self):
         (self.root / "job.sh").write_text("sleep 2; echo drawn; false")
         command = vast.START.format(self.root)
