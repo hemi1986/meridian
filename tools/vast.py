@@ -56,7 +56,7 @@ while True:
 
 
 class Unusable(RuntimeError):
-    """This card does not start or cannot draw. Another offer may."""
+    """This card is gone, does not start or cannot draw. Another offer may."""
 
 
 def log(text):
@@ -74,9 +74,10 @@ class Vast:
             with self.send(Request(API + path, data, head, method=method), timeout=60) as answer:
                 text = answer.read()
         except HTTPError as exc:
-            raise RuntimeError(
-                f"Vast.ai {method} {path}: {exc.code} {exc.read(300).decode(errors='replace')}"
-            )
+            text = exc.read(300).decode(errors="replace")
+            # The list may still show an offer that nobody can rent any more.
+            kind = Unusable if "no_such_ask" in text else RuntimeError
+            raise kind(f"Vast.ai {method} {path}: {exc.code} {text}")
         return json.loads(text) if text else {}
 
     def offers(self, gpu=None, max_price=0.8, min_vram=8, country=None, only=None):

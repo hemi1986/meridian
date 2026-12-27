@@ -9,6 +9,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from time import sleep as wait
 from unittest import mock
+from urllib.error import HTTPError
 
 from tools import vast
 
@@ -20,6 +21,7 @@ class Service:
 
     def __init__(self, stubborn=0):
         self.asked, self.running, self.stubborn, self.offers = [], [], stubborn, [OFFER]
+        self.gone = []
 
     def __call__(self, request, timeout):
         method, path = request.method, request.full_url.removeprefix(vast.API)
@@ -28,6 +30,9 @@ class Service:
         answer = {}
         if path == "/v0/bundles/":
             answer = dict(offers=self.offers if body.get("ask_contract_id") in (None, dict(eq=7)) else [])
+        elif path in self.gone:
+            # What Vast.ai answers for an offer that its list still shows.
+            raise HTTPError(path, 400, "Bad Request", None, io.BytesIO(b'{"msg": "error 404/3603: no_such_ask"}'))
         elif method == "PUT":
             self.running.append(dict(id=41, label=vast.LABEL))
             answer = dict(new_contract=41)
@@ -114,6 +119,21 @@ class VastTest(unittest.TestCase):
         self.assertEqual(rented, ["/v0/asks/7/", "/v0/asks/9/"])  # 8 is the same computer again.
         bare.fetch.assert_not_called()
         self.assertEqual(service.running, [])
+
+    def test_an_offer_that_is_gone_makes_room_for_the_next(self):
+        service, shell = Service(), mock.Mock()
+        service.offers, service.gone = [OFFER, dict(OFFER, id=9, machine_id=2)], ["/v0/asks/7/"]
+        shell.run.return_value = "yes"
+        with (
+            mock.patch.object(vast, "reach", return_value=shell),
+            mock.patch.object(vast, "follow", return_value=True),
+        ):
+            self.assertEqual(self.render(service)[0], 0)
+        self.assertEqual(service.running, [])
+        chosen = Service()
+        chosen.gone = ["/v0/asks/7/"]
+        self.assertEqual(self.render(chosen, card=("--offer", "7"))[0], 3)
+        self.assertEqual(chosen.running, [])
 
     def test_nothing_is_rented_for_a_bad_request(self):
         gone = ("--offer", "8")
