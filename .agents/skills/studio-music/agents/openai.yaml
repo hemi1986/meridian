@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meridian · Musik und Orchester"
+  short_description: "Filmmusik und Geräusche bildgenau spielen"
+  default_prompt: "Nutze $studio-music, um eine Orchesterpartitur auf die Ereignisse im Film zu schreiben, sie mit lokalen Aufnahmen zu spielen und den Bericht zu prüfen."
