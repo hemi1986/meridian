@@ -34,6 +34,7 @@ BASE = (
     "docs/lark.png",
     "AGENTS.md",
     "README.md",
+    "CHANGELOG.md",
     "orbital.yaml",
     "archive.yaml",
     "studio.py",

@@ -1,0 +1,8 @@
+version: 2
+
+updates:
+  # The Python packages stay out: requirements.txt pins the versions the films were tested with.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
