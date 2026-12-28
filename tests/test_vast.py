@@ -386,13 +386,11 @@ class VastTest(unittest.TestCase):
         shell, now, start = mock.Mock(), [0], vast.time.time()
 
         def ask(*_, **__):
-            now[0] += 60
+            now[0] += 60 if shell.checked else 0  # In doubt it asks once more at once.
+            shell.checked = True
             return answers(now[0] // 60)
 
-        def again():
-            now[0] -= 60  # Asked once more at once.
-
-        shell.run.side_effect, shell.doubt.side_effect = ask, again
+        shell.run.side_effect = ask
         shell.speed.side_effect = lambda: speed(now[0] // 60) if callable(speed) else speed
         with (
             mock.patch.object(vast.time, "time", side_effect=lambda: start + now[0]),
@@ -472,8 +470,12 @@ class VastTest(unittest.TestCase):
         self.assertTrue(self.follow(self.drawn(40, size=100_000, free=30_000_000, until=52))[0])
         # The frames alone would fit, but the film needs its place as well.
         with self.assertRaisesRegex(RuntimeError, "does not fit"):
-            self.follow(self.drawn(40, size=100_000, free=3_300_000, until=52))
-        self.assertTrue(self.follow(self.drawn(40, size=100_000, free=3_300_000, until=52), encode=0)[0])
+            self.follow(self.drawn(80, size=100_000, free=8_000_000), budget=120)
+        answers = self.drawn(80, size=100_000, free=8_000_000, until=92)
+        self.assertTrue(self.follow(answers, budget=120, encode=0)[0])
+        # Once much is paid for, it is worth a try.
+        answers, tight = self.drawn(40, until=52), self.drawn(40, until=52, free=10_000)
+        self.assertTrue(self.follow(lambda n: (answers if n < 30 else tight)(n))[0])
 
     def test_finished_films_count_in_full(self):
         # A film that will be ready after 52 minutes, on a line that takes 24 more for the ones before it.
@@ -485,14 +487,24 @@ class VastTest(unittest.TestCase):
         self.assertEqual(self.follow(before, speed=1.2e6)[:2], (True, 52))
 
     def test_a_film_that_gets_late_after_all_goes_on(self):
-        def answers(n):
-            ready = max(0, n - 10) if n < 45 else min(42, max(34, n - 13))  # It loses three minutes.
-            return says(f"{n}", 1, ready, ready * 10_000, 42, code="0" if n > 55 else "")
+        def draw(ready):
+            return lambda n: says(f"{n}", 1, ready(n), ready(n) * 10_000, 42, code="0" if n > 57 else "")
 
-        # There is no time left to copy its frames by then: only the film can save the work.
-        self.assertEqual(self.follow(answers, speed=3e5)[:2], (True, 56))
+        # It loses five minutes when there is no time left to copy its frames: only the film can save the work.
+        answers = draw(lambda n: max(0, n - 10) if n < 45 else min(42, max(34, n - 15)))
+        self.assertEqual(self.follow(answers, speed=3e5)[:2], (True, 58))
+        answers = draw(lambda n: min(41, max(0, n - 10)) if n < 57 else 42)
+        self.assertEqual(self.follow(answers, speed=1e6)[:2], (True, 58))
         # Known early enough, all frames come back instead of a film that would be a close call.
         self.assertIn(self.follow(self.drawn(46, until=57), speed=3e5)[1], range(38, 42))
+
+    def test_little_room_here_is_worth_a_word(self):
+        with mock.patch.object(vast.shutil, "disk_usage", return_value=mock.Mock(free=15e9)):
+            with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")):
+                self.render(Service())
+        self.assertIn(
+            "only 15 GB are free here", " ".join(call.args[0] for call in vast.log.call_args_list)
+        )
 
     def test_a_film_whose_frames_are_deleted_is_not_behind(self):
         def answers(n):
@@ -515,34 +527,35 @@ class VastTest(unittest.TestCase):
         self.assertEqual(self.follow(answers, speed=lambda n: 1 if n > 11 else 1e8)[1], 12)
 
     def test_the_connection_gets_measured(self):
-        shell, now = vast.Shell([("host", 22), ("proxy", 23)], Path("key"), Path("known"), 1e12), [1000]
-        waits, size = [9, 2, 3], [5_000_000]  # A slow first connection says nothing about the speed.
+        shell, now = vast.Shell([("direct", 22), ("proxy", 23)], Path("key"), Path("known"), 1e12), [1000]
+        waits = [9, 2, 3]  # A slow first connection says nothing about the speed.
+        speeds = {"root@direct": 2e6, "root@proxy": 1e6}
 
         def run(command, **_):
-            sample = "urandom" in command
+            sample, speed = "urandom" in command, speeds[shell.ways[0][-1]]
             now[0] += waits.pop(0) if waits else 2
             now[0] += 5 if sample else 0
-            if sample and not size[0]:
-                raise subprocess.TimeoutExpired(command, 120)
-            return "x" * size[0] if sample else ""
+            if sample and not speed:
+                shell.turn()
+                raise RuntimeError("no route")
+            return "x" * int(speed * 5) if sample else ""
 
         with (
             mock.patch.object(shell, "run", side_effect=run) as asked,
             mock.patch.object(vast.time, "time", side_effect=lambda: now[0]),
         ):
-            self.assertAlmostEqual(shell.speed(), 1e6)
-            shell.speed()
-            self.assertEqual(asked.call_count, 4)  # Not each time ...
+            self.assertAlmostEqual(shell.speed(), 2e6)
             shell.turn()
-            shell.speed()
-            self.assertEqual(asked.call_count, 8)  # ... but for each way to the card ...
+            self.assertAlmostEqual(shell.speed(), 1e6)
+            self.assertEqual(
+                asked.call_count, 8
+            )  # Not each time, but as the hours go by. The faster way returns.
             now[0] += 700
-            size[0] = 1_000_000
-            self.assertAlmostEqual(shell.speed(), 2e5)  # ... and as the hours go by.
-            shell.doubt()
-            size[0] = 0
-            self.assertAlmostEqual(shell.speed(), 2e5)  # No answer: what was known stays.
-            self.assertEqual(asked.call_count, 16)
+            self.assertAlmostEqual(shell.speed(), 2e6)
+            shell.checked, speeds["root@direct"] = 0, 0
+            self.assertAlmostEqual(shell.speed(), 1e6)
+            shell.checked, speeds["root@proxy"] = 0, 0
+            self.assertIn(shell.speed(), (1e6, 2e6))  # No answer at all: what was known stays.
 
     def test_a_lost_answer_does_not_lose_the_rental(self):
         service, shell = Service(), card()

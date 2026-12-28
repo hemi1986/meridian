@@ -393,7 +393,7 @@ class Shell:
         it gets no SSH agent, no tunnel and no environment variable."""
         self.until = until
         self.ways = [("-p", str(port), f"root@{host}") for host, port in ways]
-        self.speeds = {}
+        self.speeds, self.checked = {}, 0
         self.base = [
             "ssh",
             "-F",
@@ -439,27 +439,31 @@ class Shell:
         self.ways.append(self.ways.pop(0))
 
     def speed(self):
-        """Bytes per second from the card to this computer, rather too low than too high. Each way has its own, and
-        it changes with the hours. That a measurement fails is no reason to end a render."""
-        way = self.ways[0]
-        checked, speed = self.speeds.get(way, (0, 1e5))
-        if time.time() - checked > 600:
-            with suppress(RuntimeError, OSError, subprocess.TimeoutExpired):
-                waits = []
-                for _ in range(3):
-                    began = time.time()
-                    self.run("true", timeout=60)
-                    waits.append(time.time() - began)
-                began = time.time()
-                sample = "timeout 20 sh -c 'base64 -w 0 /dev/urandom | head -c 10000000' || true"
-                got = self.run(sample, timeout=120)
-                speed = max(1, len(got)) / max(0.1, time.time() - began - min(waits))
-            self.speeds[way] = time.time(), speed
-        return speed
+        """Bytes per second from the card to this computer, rather too low than too high. It changes with the hours,
+        and the fastest way goes first. That a measurement fails is no reason to end a render."""
+        if time.time() - self.checked > 600:
+            broken = set()
+            for way in list(self.ways):
+                self.ways.sort(key=lambda other: other != way)
+                try:
+                    self.speeds[way] = self.measure()
+                except (RuntimeError, OSError, subprocess.TimeoutExpired):
+                    broken.add(way)
+            self.ways.sort(key=lambda way: (way in broken, -self.speeds.get(way, 0)))
+            self.checked = time.time()
+        return self.speeds.get(self.ways[0], 1e5)
 
-    def doubt(self):
-        """Measures again before the next answer."""
-        self.speeds = {way: (0, speed) for way, (_, speed) in self.speeds.items()}
+    def measure(self):
+        waits = []
+        for _ in range(3):
+            began = time.time()
+            self.run("true", timeout=60)
+            waits.append(time.time() - began)
+        began = time.time()
+        got = self.run(
+            "timeout 20 sh -c 'base64 -w 0 /dev/urandom | head -c 10000000' || true", timeout=120
+        )
+        return max(1, len(got)) / max(0.1, time.time() - began - min(waits))
 
     def send(self, path, command, timeout=900):
         with path.open("rb") as source:
@@ -600,18 +604,19 @@ def follow(vast, number, shell, end, keep, encode):
                 sure = ready - first[1] >= 10
                 # The film gets encoded in one place and then copied to another.
                 need = more + (own + more) * FILM * 2 * bool(encode)
-                if sure and need > free:
+                if sure and need > free and ready < frames / 4:  # Later on it is worth a try.
                     disk = math.ceil((there + need) / 1e6 * 1.2 + 10)
                     raise RuntimeError(
                         f"the film does not fit on the card, rent again with --disk {disk} at least"
                     )
 
-        def until(kb, least):
-            return now + max(least, kb * 1024 / speed * 1.2)
+        def copying(kb, least=RESERVE):
+            return max(least, kb * 1024 / speed * 1.2)
 
-        copied = until(there, RESERVE)
-        # Once there is no time left to save all frames, only the film itself can still save the work.
-        fits = rest + until(there - own + (own + more) * share, 60 if past else RESERVE) <= end
+        copied = now + copying(there)
+        film_too = rest + copying(there - own + (own + more) * share, 60 if past else RESERVE)
+        # Once there is no time left to save all frames, only the film can still save the work. That is worth a risk.
+        fits = now + film_too * (0.8 if past else 1) <= end
         if sure and not fits and not warned:
             log(
                 f"about {rest / 60:.0f} min to go, the budget ends before: only finished frames will come back"
@@ -624,7 +629,7 @@ def follow(vast, number, shell, end, keep, encode):
             return False
         else:  # One bad moment of the connection must not stop a render.
             doubt = True
-            shell.doubt()
+            shell.checked = 0
 
 
 def bring(shell, films, out, got):
@@ -665,6 +670,9 @@ def render(vast, a, options):
     check(root, films, options)
     a.out.mkdir(parents=True, exist_ok=True)
     tempfile.TemporaryFile(dir=a.out).close()
+    room = shutil.disk_usage(a.out).free / 1e9
+    if room < a.disk:
+        log(f"only {room:.0f} GB are free here: the frames of a film that does not get ready may need more")
     left = vast.mine()
     if left:
         log(f"still rented and costing money: {left}. `python -m tools.vast down` ends what was left over")
