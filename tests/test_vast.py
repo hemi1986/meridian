@@ -1,5 +1,6 @@
 import io
 import json
+import math
 import os
 import shutil
 import signal
@@ -27,7 +28,7 @@ class Service:
 
     def __init__(self, stubborn=0):
         self.asked, self.running, self.stubborn, self.offers = [], [], stubborn, [OFFER]
-        self.gone, self.trouble = [], {}
+        self.gone, self.trouble, self.user = [], {}, dict(credit=100)
 
     def __call__(self, request, timeout):
         method, path = request.method, request.full_url.removeprefix(vast.API)
@@ -55,6 +56,8 @@ class Service:
                 self.stubborn -= 1
             else:
                 self.running = []
+        elif path == "/v0/users/current/":
+            answer = self.user
         elif path == "/v1/instances/":
             answer = dict(instances=self.running)
         elif path.startswith("/v0/instances/"):
@@ -66,10 +69,16 @@ def lost(*_):
     raise URLError("connection reset")
 
 
+def says(text, film=1, ready=0, kb=0, frames=600, free=40_000_000, code="", others=0):
+    """What PROGRESS answers. The frames are full HD."""
+    size = f"RTX 4090 · {frames} missing / {frames} requested · (1920, 1080) × 16"
+    return f"{code}\n{film} {ready} {kb} {kb + others} {free}\n{size}\n{text}\n"
+
+
 def at_once(command, **_):
     """A rented card that answers everything the way a good one does, and is done at once."""
     if command == vast.PROGRESS.format("/work"):
-        return "0\n0\nready\n"
+        return says("ready", code="0")
     return "yes" if "watchdog.armed" in command or command == vast.GRAPHICS else "0"
 
 
@@ -114,7 +123,7 @@ class VastTest(unittest.TestCase):
         service, shell = Service(), card()
         shell.run.side_effect = at_once
         with mock.patch.object(vast, "reach", return_value=shell):
-            code, result = self.render(service, "--film", "one", "--", "--height", "1080")
+            code, result = self.render(service, "--film", "one", "--disk", "90", "--", "--height", "1080")
         self.assertEqual((code, result["ok"], result["gpu"]), (0, True, "RTX 4090"))
         shell.fetch.assert_called_once_with(self.root / "out", [])
         self.assertEqual(service.running, [])
@@ -122,7 +131,10 @@ class VastTest(unittest.TestCase):
         self.assertEqual(rent["env"]["NVIDIA_DRIVER_CAPABILITIES"], "all")
         self.assertIn("time.time() + 7200)", rent["onstart"])  # 1 dollar at 0.50 an hour.
         found = next(body for _, path, body, _ in service.asked if path == "/v0/bundles/")
-        self.assertEqual(found["allocated_storage"], rent["disk"])  # Else the price leaves out the storage.
+        # Else the price leaves out the storage.
+        self.assertEqual(
+            (found["allocated_storage"], found["disk_space"], rent["disk"]), (90, dict(gte=90), 90)
+        )
         self.assertNotIn("secret", json.dumps(rent))
 
     def test_a_failure_ends_the_rental_too(self):
@@ -142,6 +154,7 @@ class VastTest(unittest.TestCase):
         ):
             code, result = self.render(service)
         self.assertEqual((code, result["ok"]), (3, False))
+        self.assertIn("the budget is used up", result["reason"])
         shell.fetch.assert_called_once()
         self.assertEqual(service.running, [])
 
@@ -358,62 +371,211 @@ class VastTest(unittest.TestCase):
             if not ask().startswith("\n"):
                 break
             wait(0.1)
-        self.assertEqual(ask(), "1\n0\ndrawn\n")
+        code, numbers, size, text = ask().split("\n", 3)
+        self.assertEqual((code, numbers.split()[:4], size, text), ("1", ["0"] * 4, "", "drawn\n"))
 
-    def follow(self, answers, budget=3600, speed=1e6, keep=False):
+    @unittest.skipIf(os.name == "nt", "needs sh")
+    def test_the_card_counts_the_frames_of_the_film_at_work(self):
+        for name in (
+            "out/one/render/film.mp4",
+            "cache/one/frames/k/000001.png",
+            "cache/two films/frames/k/000001.png",
+        ):
+            (self.root / name).parent.mkdir(parents=True)
+            (self.root / name).write_bytes(b"x" * 9000)
+        frames = self.root / "cache/two films/frames/k"
+        for name in ("000002.png", "000002.json", ".pending-3.png"):
+            (frames / name).write_bytes(b"x" * 9000)
+        said = "film one\nRTX · 9 missing / 9 requested · (64, 36) × 1\nfilm two films\n"
+        (self.root / "log").write_text(said, encoding="utf-8")
+        _, numbers, size, text = self.ask().split("\n", 3)
+        film, ready, own, there, free = map(int, numbers.split())
+        self.assertEqual((film, ready, size, text), (2, 2, "", "film two films\n"))
+        self.assertGreaterEqual(own, 4 * 8)
+        self.assertGreaterEqual(there, own + 2 * 8)
+        self.assertGreater(free, 0)
+        (self.root / "log").write_text(
+            said + "RTX · 8 missing / 9 requested · (32, 18) × 1\n24/8\n", encoding="utf-8"
+        )
+        self.assertRegex(self.ask(), r"\n.*/ 9 requested · \(32, 18\) × 1\n24/8\n$")
+
+    def follow(self, answers, budget=60, speed=1e6, keep=False, encode=0.2):
         """Each poll takes a minute here; tells what came out, after how many of them and what the user read."""
         shell, now, start = mock.Mock(), [0], vast.time.time()
 
         def ask(*_, **__):
-            now[0] += 60
+            now[0] += 60 if shell.checked else 0  # In doubt it asks once more at once.
+            shell.checked = True
             return answers(now[0] // 60)
 
         shell.run.side_effect = ask
+        shell.speed.side_effect = lambda: speed(now[0] // 60) if callable(speed) else speed
         with (
             mock.patch.object(vast.time, "time", side_effect=lambda: start + now[0]),
             mock.patch.object(vast, "log") as log,
         ):
-            done = vast.follow(mock.Mock(), 41, shell, start + budget, speed, keep)
+            done = vast.follow(mock.Mock(), 41, shell, start + budget * 60, keep, encode)
         return done, now[0] // 60, " ".join(call.args[0] for call in log.call_args_list)
 
+    def drawn(self, frames, each=1, size=10_000, until=math.inf, **more):
+        """A frame every `each` minutes, the first after ten more. `until`: then the film is ready."""
+
+        def answers(n):
+            ready = min(frames, max(0, n - 10) // each)
+            return says(
+                f"frame {ready}", 1, ready, ready * size, frames, code="0" if n >= until else "", **more
+            )
+
+        return answers
+
     def test_follow_waits_for_the_end(self):
-        # The first frame takes long, but that is no reason to worry.
-        done, polls, said = self.follow(
-            lambda n: f"\n9\n{n}/20 · frame 1 · {500 + n * 60}.0s\n" if n < 20 else "0\n9\nready\n"
-        )
-        self.assertEqual((done, polls), (True, 20))
+        done, polls, said = self.follow(self.drawn(43, until=54))
+        self.assertEqual((done, polls), (True, 54))
         self.assertNotIn("the budget ends before", said)
-        self.assertEqual(self.follow(lambda n: "\n0\nbake\n")[:2], (False, 56))
+        # Without any progress it waits as long as the results leave time.
+        self.assertEqual(self.follow(lambda n: says("bake"))[:2], (False, 56))
 
     def test_a_slow_connection_stops_the_render_in_time(self):
-        def draw(frames, size=10_000):
-            return lambda n: f"\n{n * size}\n{n}/{frames} · frame 1 · {n * 60}.0s\n"
+        def saved(ready, polls, speed):
+            return (60 - polls) * 60 >= ready * 10_000 * 1024 / speed
 
         # 10 MB a minute at 100 kB a second: what an hour can draw takes more than another hour to copy.
-        done, polls, said = self.follow(draw(600), speed=1e5)
+        done, polls, said = self.follow(self.drawn(600), speed=1e5)
         self.assertFalse(done)
         self.assertIn("the budget ends before", said)
-        self.assertGreaterEqual(3600 - polls * 60, polls * 10_000 * 1024 / 1e5)
-        self.assertGreater(polls, 15)
+        self.assertTrue(saved(polls - 10, polls, 1e5))
+        self.assertGreater(polls, 25)
+        # On a fast one the last minutes are enough.
+        self.assertEqual(self.follow(self.drawn(600), speed=1e8)[1], 56)
         # A film that will be ready in time goes on, for nobody has to copy its frames ...
-        self.assertEqual(self.follow(draw(600), speed=1e8)[1], 56)
-        answers = draw(40)
-        done, polls, _ = self.follow(lambda n: answers(n) if n < 40 else "0\n9\nready\n", speed=1e5)
-        self.assertEqual((done, polls), (True, 40))
+        answers = self.drawn(40, until=52)
+        self.assertEqual(self.follow(answers, speed=1e5)[:2], (True, 52))
         # ... unless they are what was asked for.
-        self.assertLess(self.follow(answers, speed=1e5, keep=True)[1], 30)
+        self.assertLess(self.follow(answers, speed=1e5, keep=True)[1], 35)
+
+    def test_frames_that_take_long_get_time_to_be_copied_too(self):
+        # One frame in 20 minutes: before the second one nobody knows how long the film will take.
+        self.assertEqual(self.follow(self.drawn(600, each=20, size=100_000), speed=1e5)[1], 40)
+
+    def test_the_encoding_counts_too(self):
+        # 40 frames are drawn after 50 minutes. At 5 seconds for a million pixels they take 7 more to encode ...
+        self.assertLess(self.follow(self.drawn(40), speed=2e5, encode=5)[1], 36)
+        # ... and at half a second only one.
+        self.assertEqual(self.follow(self.drawn(40, until=54), speed=2e5, encode=0.5)[:2], (True, 54))
+
+    def test_every_film_has_a_pace_of_its_own(self):
+        def answers(n):
+            if n < 20:  # A slow film, and then one that draws ten frames a minute.
+                return says("one", 1, n // 5, n, 4)
+            return says("two", 2, (n - 20) * 10, (n - 20) * 100_000, 300, code="0" if n > 52 else "")
+
+        done, polls, said = self.follow(answers, speed=1e6)
+        self.assertEqual((done, polls), (True, 53))
+        self.assertNotIn("the budget ends before", said)
+
+    def test_a_slow_start_is_no_reason_to_worry_the_user(self):
+        def answers(n):
+            ready = n if n < 3 else min(250, n * 20 - 38)
+            return says("draws", 1, ready, ready, 250, code="0" if n > 20 else "")
+
+        done, _, said = self.follow(answers)
+        self.assertTrue(done)
+        self.assertNotIn("the budget ends before", said)
+
+    def test_a_film_too_big_for_the_disk_ends_early(self):
+        with self.assertRaisesRegex(RuntimeError, "--disk 97 at least"):
+            self.follow(self.drawn(600, size=100_000, free=30_000_000))
+        self.assertTrue(self.follow(self.drawn(40, size=100_000, free=30_000_000, until=52))[0])
+        # The frames alone would fit, but the film needs its place as well.
+        with self.assertRaisesRegex(RuntimeError, "does not fit"):
+            self.follow(self.drawn(80, size=100_000, free=8_000_000), budget=120)
+        answers = self.drawn(80, size=100_000, free=8_000_000, until=92)
+        self.assertTrue(self.follow(answers, budget=120, encode=0)[0])
+        # Once much is paid for, it is worth a try.
+        answers, tight = self.drawn(40, until=52), self.drawn(40, until=52, free=10_000)
+        self.assertTrue(self.follow(lambda n: (answers if n < 30 else tight)(n))[0])
+
+    def test_finished_films_count_in_full(self):
+        # A film that will be ready after 52 minutes, on a line that takes 24 more for the ones before it.
+        answers, before = (
+            self.drawn(40, until=52, others=1_400_000),
+            self.drawn(40, until=52, others=100_000),
+        )
+        self.assertLess(self.follow(answers, speed=1.2e6)[1], 38)
+        self.assertEqual(self.follow(before, speed=1.2e6)[:2], (True, 52))
+
+    def test_a_film_that_gets_late_after_all_goes_on(self):
+        def draw(ready):
+            return lambda n: says(f"{n}", 1, ready(n), ready(n) * 10_000, 42, code="0" if n > 57 else "")
+
+        # It loses five minutes when there is no time left to copy its frames: only the film can save the work.
+        answers = draw(lambda n: max(0, n - 10) if n < 45 else min(42, max(34, n - 15)))
+        done, polls, said = self.follow(answers, speed=3e5)
+        self.assertEqual((done, polls), (True, 58))
+        self.assertIn("stopping now would lose frames", said)
+        answers = draw(lambda n: min(41, max(0, n - 10)) if n < 57 else 42)
+        self.assertEqual(self.follow(answers, speed=1e6)[:2], (True, 58))
+        # Known early enough, all frames come back instead of a film that would be a close call.
+        self.assertIn(self.follow(self.drawn(46, until=57), speed=3e5)[1], range(38, 42))
+
+    def test_little_room_here_is_worth_a_word(self):
+        with mock.patch.object(vast.shutil, "disk_usage", return_value=mock.Mock(free=15e9)):
+            with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")):
+                self.render(Service())
+        self.assertIn(
+            "only 15 GB are free here", " ".join(call.args[0] for call in vast.log.call_args_list)
+        )
+
+    def test_a_film_whose_frames_are_deleted_is_not_behind(self):
+        def answers(n):
+            ready = min(40, n - 1) if n < 45 else 20  # The film is there, and its frames go.
+            return says(f"{n}", 1, ready, ready * 10_000, 40, code="0" if n > 48 else "")
+
+        done, _, said = self.follow(answers, speed=2e5)
+        self.assertTrue(done)
+        self.assertNotIn("the budget ends before", said)
+
+    def test_one_bad_moment_of_the_connection_does_not_stop_a_render(self):
+        answers, asked = self.drawn(600), []
+
+        def once(minute):
+            asked.append(minute)
+            return 1 if asked.count(12) == 1 and minute == 12 else 1e8
+
+        self.assertEqual(self.follow(answers, speed=once)[1], 56)
+        self.assertEqual(asked.count(12), 2)
+        self.assertEqual(self.follow(answers, speed=lambda n: 1 if n > 11 else 1e8)[1], 12)
 
     def test_the_connection_gets_measured(self):
-        shell, now = vast.Shell([("host", 22)], Path("key"), Path("known"), 1e12), [0]
+        shell, now = vast.Shell([("direct", 22), ("proxy", 23)], Path("key"), Path("known"), 1e12), [1000]
+        waits = [9, 2, 3]  # A slow first connection says nothing about the speed.
+        speeds = {"root@direct": 2e6, "root@proxy": 1e6}
 
         def run(command, **_):
-            now[0] += 2 + int(command.split()[2]) / 1e6  # Two seconds until it answers, then 1 MB a second.
+            sample, speed = "urandom" in command, speeds[shell.ways[0][-1]]
+            now[0] += waits.pop(0) if waits else 2
+            now[0] += 5 if sample else 0
+            if sample and not speed:
+                shell.turn()
+                raise RuntimeError("no route")
+            return "x" * int(speed * 5) if sample else ""
 
         with (
-            mock.patch.object(shell, "run", side_effect=run),
+            mock.patch.object(shell, "run", side_effect=run) as asked,
             mock.patch.object(vast.time, "time", side_effect=lambda: now[0]),
         ):
+            self.assertAlmostEqual(shell.speed(), 2e6)
+            shell.turn()
             self.assertAlmostEqual(shell.speed(), 1e6)
+            self.assertEqual(
+                asked.call_count, 8
+            )  # Not each time, but as the hours go by. The faster way returns.
+            now[0] += 700
+            self.assertAlmostEqual(shell.speed(), 2e6)
+            shell.checked, speeds["root@direct"] = 0, 0
+            self.assertAlmostEqual(shell.speed(), 1e6)
+            shell.checked, speeds["root@proxy"] = 0, 0
+            self.assertIn(shell.speed(), (1e6, 2e6))  # No answer at all: what was known stays.
 
     def test_a_lost_answer_does_not_lose_the_rental(self):
         service, shell = Service(), card()
@@ -557,7 +719,7 @@ class VastTest(unittest.TestCase):
     def test_a_failed_render_still_copies_the_results(self):
         service, shell = Service(), card()
         shell.run.side_effect = lambda command, **_: (
-            "1\n0\nboom\n" if command == vast.PROGRESS.format("/work") else at_once(command)
+            says("boom", code="1") if command == vast.PROGRESS.format("/work") else at_once(command)
         )
         # A connection that breaks and a file that is locked for a moment.
         shell.fetch.side_effect = [RuntimeError("connection lost"), PermissionError("in use"), None]
@@ -594,6 +756,37 @@ class VastTest(unittest.TestCase):
             self.assertEqual(self.render(service)[0], 0)
         self.assertEqual(shell.send.call_args_list[0].args[2], vast.math.inf)  # Only the budget ends it.
 
+    def test_an_upload_that_eats_the_budget_ends_early(self):
+        for each, ok in ((900, False), (1, True)):
+            service, shell, now = Service(), card(), [vast.time.time()]
+            service.offers = [OFFER, dict(OFFER, id=9, machine_id=2)]
+            shell.run.side_effect = at_once
+
+            def send(path, *_, now=now, each=each):
+                now[0] += each if path.name == "sample" else 0
+
+            shell.send.side_effect = send
+            with (
+                self.subTest(each),
+                mock.patch.object(vast, "reach", return_value=shell),
+                mock.patch.object(vast, "SAMPLE", 100),
+                mock.patch.object(vast.time, "time", side_effect=lambda now=now: now[0]),
+            ):
+                result = self.render(service)[1]
+                self.assertEqual(result["ok"], ok, result)
+                self.assertEqual("more than half" in result.get("message", ""), not ok)
+                self.assertEqual(sum(method == "PUT" for method, *_ in service.asked), 1)
+                self.assertEqual(service.running, [])
+
+    def test_the_credit_has_to_last(self):
+        service = Service()
+        service.user = dict(credit=0.4)
+        self.assertIn("$0.40 of credit", self.render(service)[1]["message"])
+        self.assertNotIn("PUT", [method for method, *_ in service.asked])
+        service.user = dict(credit=0.4, has_billing=True)  # Vast.ai loads more by itself.
+        with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")):
+            self.assertEqual(self.render(service)[1]["message"], "no ssh")
+
     def test_a_host_that_stops_before_the_budget_shortens_the_rental(self):
         service = Service()
         service.offers = [dict(OFFER, duration=3600)]
@@ -607,6 +800,50 @@ class VastTest(unittest.TestCase):
         with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")):
             self.assertEqual(self.render(service)[1]["message"], "no ssh")
         self.assertEqual([path for method, path, *_ in service.asked if method == "PUT"], ["/v0/asks/9/"])
+        # One that lasts as long as the budget comes first. Else the reason tells what it was.
+        service, shell = Service(), card()
+        shell.run.return_value = "yes"
+        service.offers = [dict(OFFER, duration=3600), dict(OFFER, id=9, machine_id=2, duration=9000)]
+        with (
+            mock.patch.object(vast, "reach", return_value=shell),
+            mock.patch.object(vast, "follow", return_value=False),
+        ):
+            self.assertIn("the budget is used up", self.render(service)[1]["reason"])
+            shutil.rmtree(self.root / "out")
+            service.offers.pop()
+            self.assertIn("this offer ends", self.render(service)[1]["reason"])
+        rented = [path for method, path, *_ in service.asked if method == "PUT"]
+        self.assertEqual(rented, ["/v0/asks/9/", "/v0/asks/7/"])
+        # But it may not cost much more, and one that is too dear for the budget does not hide the others.
+        for price in (0.6, 5):
+            service = Service()
+            service.offers = [dict(OFFER, id=9, machine_id=2, dph_total=price), dict(OFFER, duration=3600)]
+            with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")):
+                self.render(service)
+            rented = [path for method, path, *_ in service.asked if method == "PUT"]
+            self.assertEqual(rented, ["/v0/asks/7/"])
+        service.offers.pop()
+        self.assertEqual(
+            self.render(service)[1]["message"], "the budget is too small for this graphics card"
+        )
+
+    def test_the_options_tell_what_there_will_be_to_copy(self):
+        for options, keep, encode in (
+            (["--height", "1080", "--shutter", "180"], False, vast.ENCODE),
+            (["--hdr"], False, vast.ENCODE * 3),
+            (["--frames", "0:3"], True, 0),
+            (["--frame=0:3"], True, 0),  # Shortened, as the studio allows it.
+            (["--shot", "one"], True, 0),
+        ):
+            shell = card()
+            shell.run.return_value = "yes"
+            with (
+                self.subTest(options),
+                mock.patch.object(vast, "reach", return_value=shell),
+                mock.patch.object(vast, "follow", return_value=True) as follow,
+            ):
+                self.render(Service(), "--", *options)
+                self.assertEqual(follow.call_args.args[4:], (keep, encode))
 
     def test_setting_up_takes_a_second_try_and_then_the_next_card(self):
         service, shaky, good = Service(), card(), card()
@@ -710,7 +947,8 @@ class VastTest(unittest.TestCase):
     def test_reach_survives_a_bad_connection_but_not_a_bad_key(self):
         card, end = mock.Mock(), vast.time.time() + 3600
         running = dict(actual_status="running", ssh_host="proxy", ssh_port=5)
-        card.instance.side_effect = [URLError("no route"), dict(actual_status="loading"), running]
+        early = RuntimeError("Vast.ai says 404")  # Not every server there knows a new rental at once.
+        card.instance.side_effect = [URLError("no route"), early, dict(actual_status="loading"), running]
         with mock.patch.object(vast.Shell, "run", return_value=""):
             shell = vast.reach(card, 41, "ssh-ed25519 AAAA", Path("key"), Path("known"), end)
         self.assertIn("root@proxy", shell.ways[0])

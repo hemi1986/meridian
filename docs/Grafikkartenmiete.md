@@ -4,7 +4,7 @@ Ohne passende Grafikkarte rechnet Meridian mit [LLVMpipe](Softwarebetrieb.md) au
 
 ## Vorbereiten
 
-Lade bei Vast.ai nur so viel Guthaben auf, wie du ausgeben willst. Eine hinterlegte Kreditkarte belastet der Dienst von selbst, wenn es leer ist. Lege einen API-Schlüssel an und setze ihn als Umgebungsvariable `VAST_API_KEY`.
+Lade bei Vast.ai nur wenig mehr Guthaben auf, als dein Budget beträgt. Mehr als das Guthaben kannst du nicht verlieren. Reicht es nicht, hält der Dienst die Karte mitten im Render an. Hinterlege dafür keine Kreditkarte, sonst bucht er von selbst nach. Lege einen API-Schlüssel an und setze ihn als Umgebungsvariable `VAST_API_KEY`.
 
 Das Werkzeug braucht Python 3.12 und `ssh`, keine weiteren Pakete. Beides steckt auch im [Container](Container.md). Den SSH-Schlüssel für die Verbindung erzeugt es selbst und löscht ihn am Ende. Mit `--identity` nimmt es einen eigenen ohne Passphrase, die `.pub`-Datei liegt daneben.
 
@@ -15,7 +15,9 @@ python -m tools.vast offers
 python -m tools.vast offers --gpu RTX_5090 --country DE,NL,NO
 ```
 
-`offers` mietet nichts. Ohne `--gpu` zeigt es von jeder Grafikkarte das günstigste Angebot mit Nummer, Speicher, Stundenpreis und Land, mit `--gpu` die zehn günstigsten Angebote dieser Karte. Der Preis enthält die 40 GB Speicherplatz, die das Werkzeug mietet. `--max-price 0.5` und `--min-vram 24` grenzen weiter ein, `--json` liefert dasselbe für Programme.
+`offers` mietet nichts. Ohne `--gpu` zeigt es von jeder Grafikkarte das günstigste Angebot mit Nummer, Speicher, Stundenpreis und Land, mit `--gpu` die zehn günstigsten Angebote dieser Karte. `--max-price 0.5` und `--min-vram 24` grenzen weiter ein, `--json` liefert dasselbe für Programme.
+
+Der Preis enthält 40 GB Speicherplatz. Bis ein Film fertig ist, liegen dort alle seine Bilder, in 4K etwa 10 MB je Bild und mit HDR mehr. Für mehr als zwei Minuten in 4K miete deshalb mehr, etwa mit `--disk 100` bei `offers` und `render`. Reicht der Platz nicht, bricht das Werkzeug schon nach den ersten Bildern ab und nennt einen passenden Wert.
 
 ## Mieten und rendern
 
@@ -47,9 +49,9 @@ Manche Vermieter richten den Treiber nur zum Rechnen ein, OpenGL fehlt dann. Man
 
 Ist das Budget aufgebraucht, tritt ein Fehler auf oder drückst du Strg+C, holt das Werkzeug alle bis dahin fertigen Bilder nach `frames`. Erst ein zweites Strg+C bricht auch das Kopieren ab.
 
-Das Werkzeug misst dafür am Anfang die Verbindung. Reicht das Budget voraussichtlich nicht für den Film, warnt es früh und hört rechtzeitig auf, damit die fertigen Bilder noch ankommen. `ok` ist dann `false`.
+Das Werkzeug misst dafür die Verbindung und rechnet hoch, wann der Film fertig ist. Reicht das Budget nicht, warnt es früh und hört rechtzeitig auf, damit die fertigen Bilder noch ankommen. `ok` ist dann `false`. Reicht es nur noch für den fertigen Film und nicht mehr für alle Einzelbilder, rechnet es weiter und sagt es dir. Brichst du danach ab, gehen Bilder verloren.
 
-Mit derselben Fassung von Meridian und denselben Optionen rechnet jede andere Grafikkarte mit diesen Bildern weiter, `--llvmpipe` dagegen fängt von vorn an:
+Mit derselben Fassung von Meridian und denselben Optionen rechnet eine Grafikkarte in deinem Computer mit diesen Bildern weiter. Eine neue Miete und `--llvmpipe` fangen von vorn an:
 
 ```powershell
 python studio.py render Kurzfilm --profile master --cache .work\miete --out .work\film
@@ -63,9 +65,10 @@ Hast du Filme mit `--film` genannt, gehört ihr Name dazu, etwa `--cache .work\m
 
 Dafür sorgt das Werkzeug:
 
-- Fehler auf deinem Computer meldet es vor der Miete, etwa einen falschen Ordner oder fehlende Schreibrechte in `--out`. Ist Meridian mit seinen Paketen installiert, prüft es auch den Film und die Optionen nach `--`.
+- Fehler auf deinem Computer meldet es vor der Miete, etwa einen falschen Ordner, fehlende Schreibrechte in `--out` oder zu wenig Guthaben. Ist Meridian mit seinen Paketen installiert, prüft es auch den Film und die Optionen nach `--`.
 - Die Miete endet nach dem Render, nach einem Fehler und nach Strg+C. Es fragt so lange nach, bis sie nicht mehr in der Liste steht.
 - Ist das Budget aufgebraucht, beendet die Karte sich auch selbst, falls dein Computer aus ist. Diese Sicherung läuft, sobald die Karte gestartet ist, meist nach wenigen Minuten. Ohne sie wird nicht gerendert.
+- Würde das Hochladen mehr als die Hälfte des Budgets kosten, bricht es gleich ab.
 - Nach einem Verbindungsabbruch versucht es mehrere Minuten lang erneut und kopiert nur, was noch fehlt.
 
 Darauf achtest du:
