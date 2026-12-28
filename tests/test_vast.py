@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -17,7 +18,7 @@ from urllib.error import HTTPError, URLError
 
 from tools import vast
 
-CODE = vast.CODE
+CODE, CHECK = vast.CODE, vast.CHECK
 OFFER = dict(id=7, gpu_name="RTX 4090", gpu_ram=24564, dph_total=0.5, machine_id=1)
 
 
@@ -85,6 +86,7 @@ class VastTest(unittest.TestCase):
             mock.patch.object(vast.time, "sleep"),
             mock.patch.object(vast, "log"),
             mock.patch.object(vast.shutil, "which", return_value="ssh"),
+            mock.patch.object(vast, "CHECK", ""),  # The films here are no real ones.
             mock.patch.object(vast, "CODE", CODE[:2]),  # Packing all of it takes a second each time.
         ):
             patch.start()
@@ -106,7 +108,7 @@ class VastTest(unittest.TestCase):
         with mock.patch.object(vast, "reach", return_value=shell):
             code, result = self.render(service, "--film", "one", "--", "--height", "1080")
         self.assertEqual((code, result["ok"], result["gpu"]), (0, True, "RTX 4090"))
-        shell.fetch.assert_called_once_with(self.root / "out")
+        shell.fetch.assert_called_once_with(self.root / "out", [])
         self.assertEqual(service.running, [])
         rent = next(body for method, _, body, _ in service.asked if method == "PUT")
         self.assertEqual(rent["env"]["NVIDIA_DRIVER_CAPABILITIES"], "all")
@@ -167,14 +169,19 @@ class VastTest(unittest.TestCase):
     def test_nothing_is_rented_for_a_bad_request(self):
         gone = ("--offer", "8")
         (self.film / "empty").mkdir()
-        for more in (dict(film="../elsewhere"), dict(film="missing"), dict(film="empty"), dict(card=gone)):
+        (self.film / ".work/draft/studio").mkdir(parents=True)
+        (self.film / ".work/draft/studio/scene.yaml").write_text("x")
+        bad = [dict(film=film) for film in ("../elsewhere", "missing", "empty", ".work/draft")]
+        for more in (*bad, dict(card=gone)):
             service = Service()
             film = ("--film", more["film"]) if "film" in more else ()
-            self.assertEqual(self.render(service, *film, card=more.get("card", gone))[0], 3)
+            self.assertEqual(self.render(service, *film, card=more.get("card", ("--offer", "7")))[0], 3)
             self.assertFalse(any(method == "PUT" for method, *_ in service.asked))
         service = Service()
         with mock.patch.object(vast.shutil, "which", return_value=None):
             self.assertIn("ssh", self.render(service)[1]["message"])
+        with mock.patch.object(vast, "CHECK", "import sys; sys.exit('unknown profile')"):
+            self.assertEqual(self.render(service)[1]["message"], ".: unknown profile")
         (self.root / "out").rmdir()
         (self.root / "out").write_text("in the way")
         self.assertEqual(self.render(service)[0], 3)
@@ -247,7 +254,6 @@ class VastTest(unittest.TestCase):
             sys.executable
         )  # Not taken along, so it does not matter.
         (self.film / ".env").write_text("KEY=1")
-        (self.film / "settings").symlink_to(".env")
         (self.film / "again").symlink_to("one")
         target = io.BytesIO()
         vast.pack(target, self.film)
@@ -255,7 +261,12 @@ class VastTest(unittest.TestCase):
         with tarfile.open(fileobj=target) as tar:
             names = tar.getnames()
         self.assertIn("input/again/studio/scene.yaml", names)
-        self.assertFalse([name for name in names if "settings" in name or ".venv" in name])
+        self.assertFalse([name for name in names if ".env" in name or ".venv" in name])
+        for hidden in (".env", ".venv", ".venv/bin"):
+            (self.film / "settings").symlink_to(hidden)
+            with self.subTest(hidden), self.assertRaisesRegex(ValueError, "never copied"):
+                vast.pack(io.BytesIO(), self.film)
+            (self.film / "settings").unlink()
         (self.film / "one/two").symlink_to("../two")
         (self.film / "two").mkdir()
         (self.film / "two/one").symlink_to("../one")
@@ -299,7 +310,9 @@ class VastTest(unittest.TestCase):
     def test_the_job_goes_on_without_the_connection(self):
         (self.root / "job.sh").write_text("sleep 2; echo drawn; false")
         self.start()
-
+        group = (self.root / "group").read_text()
+        self.start()  # Again, for only the answer got lost.
+        self.assertEqual((self.root / "group").read_text(), group)
         ask = self.ask
         self.assertTrue(ask().startswith("\n"))  # Still at work, and that is no error.
         for _ in range(50):
@@ -343,9 +356,17 @@ class VastTest(unittest.TestCase):
             with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")):
                 self.assertEqual(self.render(service)[1]["message"], "no ssh")
             self.assertEqual(service.running, [])
-        service = Service(stubborn=100)
+        # Offline for longer than all the first attempts take: it goes on, for the rental does so too.
+        service = Service()
+        service.trouble = dict(DELETE=[lost] * 50)
         with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")):
-            self.assertIn("still runs and costs money", self.render(service)[1]["message"])
+            self.assertEqual(self.render(service)[1]["message"], "no ssh")
+        self.assertEqual(service.running, [])
+        for more in (dict(), dict(until=vast.time.time() + 3600, stopped=[True])):
+            with self.assertRaisesRegex(RuntimeError, "still runs and costs money"):
+                service = Service(stubborn=100)
+                service.running = [dict(id=41)]
+                vast.Vast("secret", service).destroy(41, **more)
 
     def test_ctrl_c_waits_for_the_rental(self):
         # A test run in the background ignores it.
@@ -379,6 +400,11 @@ class VastTest(unittest.TestCase):
                 self.assertEqual(self.render(service)[1]["error"], "KeyboardInterrupt")
             self.assertEqual(service.running, [])
             self.assertEqual(sum(method == "PUT" for method, *_ in service.asked), 1)
+        # Nobody knows whether there is a rental: that must not get lost behind the Ctrl+C.
+        service = Service()
+        service.trouble = dict(PUT=[lambda: press() and lost()])
+        with mock.patch.object(vast.Vast, "find", return_value=None):
+            self.assertIn("vast down", self.render(service)[1]["message"])
 
     def test_a_closed_window_does_not_stop_the_tool(self):
         mock.patch.stopall()
@@ -403,13 +429,82 @@ class VastTest(unittest.TestCase):
         shell.run.side_effect = lambda command, **_: (
             "1\nboom\n" if command == vast.PROGRESS.format("/work") else at_once(command)
         )
-        shell.fetch.side_effect = [RuntimeError("connection lost"), None]
+        # A connection that breaks and a file that is locked for a moment.
+        shell.fetch.side_effect = [RuntimeError("connection lost"), PermissionError("in use"), None]
         with mock.patch.object(vast, "reach", return_value=shell):
             self.assertIn("the render failed (1)", self.render(service)[1]["message"])
-        self.assertEqual(shell.fetch.call_count, 2)
+        self.assertEqual(shell.fetch.call_count, 3)
         asked = [call.args[0] for call in shell.run.call_args_list]
-        self.assertEqual(asked.count(vast.gather(["."])), 2)  # Without it the frames would stay behind.
+        self.assertEqual(asked.count(vast.gather(["."])), 3)  # Without it the frames would stay behind.
         self.assertEqual(service.running, [])
+
+    def test_setting_up_takes_a_second_try_and_then_the_next_card(self):
+        service, shaky, good = Service(), mock.Mock(), mock.Mock()
+        service.offers = [OFFER, dict(OFFER, id=9, machine_id=2)]
+        misses = [RuntimeError("connection reset")]
+
+        def once(command, **_):
+            if command == vast.INSTALL and misses:
+                raise misses.pop()
+            return at_once(command)
+
+        shaky.run.side_effect, good.run.side_effect = once, at_once
+        with mock.patch.object(vast, "reach", return_value=shaky):
+            self.assertEqual(self.render(service)[0], 0)
+        self.assertEqual(sum(method == "PUT" for method, *_ in service.asked), 1)
+        (self.root / "out").rmdir()
+        shaky.send.side_effect = RuntimeError("no space left over there")
+        with mock.patch.object(vast, "reach", side_effect=[shaky, good]):
+            self.assertEqual(self.render(service)[0], 0)
+        self.assertEqual(sum(method == "PUT" for method, *_ in service.asked), 3)
+        self.assertEqual(service.running, [])
+
+    def test_the_key_never_shows(self):
+        with mock.patch.dict(os.environ, VAST_API_KEY="secret\r\n"):
+            service = Service()
+            self.assertEqual(self.run_tool(service, "offers", "--json")[0], 0)
+            self.assertEqual(service.asked[0][3], "Bearer secret")
+        for key in ("sec\rret", "se cret", "sécret"):
+            with mock.patch.dict(os.environ, VAST_API_KEY=key):
+                code, result = self.run_tool(vast.urlopen, "offers", "--json")
+            self.assertEqual(code, 3)
+            self.assertIn("characters that no key has", result["message"])
+            self.assertNotIn("ret", result["message"])
+        # Whatever the settings of the user say, a stranger's computer gets no environment variable.
+        shell = vast.Shell("host", 22, Path("key"), Path("known"), 0)
+        self.assertEqual(shell.base[1:3], ["-F", "none"])
+
+    def test_the_studio_checks_film_and_options_before_the_rental(self):
+        with mock.patch.object(vast, "CHECK", CHECK.replace("sys.exit()", "sys.exit('no packages')")):
+            try:
+                vast.check(
+                    vast.HOME, ["projects/orbital"], ["--profile", "draft", "--frames", "0:3", "--json"]
+                )
+            except ValueError as exc:
+                if "no packages" in str(exc):
+                    self.skipTest("needs the packages of the studio")
+                raise
+            for options in (
+                ["--profile", "mastr"],
+                ["--heigth", "1080"],
+                ["--height", "1081"],
+                ["--frames", "x"],
+            ):
+                with self.subTest(options), self.assertRaisesRegex(ValueError, "projects/orbital: "):
+                    vast.check(vast.HOME, ["projects/orbital"], options)
+
+    def test_films_have_the_same_name_on_the_card(self):
+        for film in ("./one", str(self.film / "one"), os.path.join("one", "")):
+            service, shell = Service(), mock.Mock()
+            shell.run.side_effect = at_once
+            with (
+                self.subTest(film),
+                mock.patch.object(vast, "reach", return_value=shell),
+                mock.patch.object(vast, "job", return_value="") as job,
+            ):
+                self.assertEqual(self.render(service, "--film", film)[0], 0)
+                self.assertEqual(job.call_args.args[0], ["one"])
+            shutil.rmtree(self.root / "out")
 
     def test_only_a_card_that_is_gone_or_silent_is_given_up(self):
         card, action = mock.Mock(), mock.Mock()
@@ -424,6 +519,16 @@ class VastTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 vast.persist(card, 41, end, action, most=3)
             self.assertEqual(action.call_count, tries)
+        # A shaky connection that brings a file each time is not silent.
+        card.instance.return_value, got = dict(id=41), []
+
+        def copy():
+            got.append("frame")
+            if len(got) < 30:
+                raise RuntimeError("lost")
+
+        vast.persist(card, 41, end, copy, most=3, got=got)
+        self.assertEqual(len(got), 30)
 
     def test_reach_survives_a_bad_connection_but_not_a_bad_key(self):
         card, end = mock.Mock(), vast.time.time() + 3600
@@ -433,6 +538,14 @@ class VastTest(unittest.TestCase):
             shell = vast.reach(card, 41, "ssh-ed25519 AAAA", Path("key"), Path("known"), end)
         self.assertIn("root@proxy", shell.base)
         card.call.assert_called_once()
+        # Its own port is blocked and the answer to the key got lost: the way through Vast.ai still works.
+        both = running | dict(public_ipaddr="1.2.3.4", ports={"22/tcp": [dict(HostPort="40022")]})
+        card.instance.side_effect, card.call.side_effect = [both], RuntimeError("key already there")
+        with mock.patch.object(
+            vast.Shell, "run", side_effect=[vast.subprocess.TimeoutExpired("ssh", 30), ""]
+        ):
+            shell = vast.reach(card, 41, "ssh-ed25519 AAAA", Path("key"), Path("known"), end)
+        self.assertIn("root@proxy", shell.base)
         card.instance.side_effect = None
         card.instance.return_value = running
         with (
@@ -486,14 +599,38 @@ class VastTest(unittest.TestCase):
                 for _ in range(2):  # Again after a lost connection: that changes nothing.
                     subprocess.run(["bash", "-c", gather], check=True, timeout=30)
                 shell = vast.Shell("host", 22, Path("key"), Path("known"), vast.time.time() + 30)
-                shell.base = ["bash", "-c"]
+                shell.base, got = ["bash", "-c"], []
                 with mock.patch.object(vast, "RESULTS", vast.RESULTS.replace("{0}", folder)):
-                    shell.fetch(Path(folder, "back"))
+                    shell.fetch(Path(folder, "back"), got)
+                    self.assertEqual(len(got), len(set(got)))
+                    if expected:  # Only what is missing comes again.
+                        (lost,) = [name for name in got if name.endswith("000002.png")]
+                        shell.fetch(Path(folder, "again"), [name for name in got if name != lost])
+                        self.assertEqual(
+                            [p.name for p in Path(folder, "again").rglob("*.*")], ["000002.png"]
+                        )
                 found = Path(folder, "back/my film")
                 self.assertEqual(sorted(p.name for p in found.glob("frames/key/*")), expected)
                 self.assertEqual((found / "render/film.mp4").exists(), name in ("film", "frames"))
                 with self.assertRaises(ProcessLookupError):
                     os.killpg(int(Path(folder, "group").read_text()), 0)
+
+    @unittest.skipIf(os.name == "nt", "needs bash")
+    def test_copying_ends_with_the_budget(self):
+        (self.root / "out").mkdir()
+        (self.root / "out/film.mp4").write_text("x")
+        results = vast.RESULTS.replace("{0}", str(self.root))
+        for stays in (results + "; exec sleep 60", "exec sleep 60"):
+            began = vast.time.time()
+            shell = vast.Shell("host", 22, Path("key"), Path("known"), began + 1)
+            shell.base = ["bash", "-c"]
+            with (
+                mock.patch.object(vast, "RESULTS", stays),
+                self.assertRaises((RuntimeError, tarfile.TarError)),
+            ):
+                shell.fetch(self.root / "back", [])
+            self.assertLess(vast.time.time() - began, 10)
+        self.assertTrue((self.root / "back/film.mp4").exists())
 
     @unittest.skipIf(os.name == "nt", "needs bash")
     def test_a_job_that_vanished_is_an_error(self):
@@ -552,11 +689,11 @@ class VastTest(unittest.TestCase):
 
     def test_address_prefers_the_direct_port(self):
         proxy = dict(ssh_host="proxy", ssh_port=5)
-        self.assertEqual(vast.address(proxy), ("proxy", 5))
+        self.assertEqual(vast.addresses(proxy), [("proxy", 5)])
         ports = {"22/tcp": [dict(HostPort="40022")]}
-        self.assertEqual(
-            vast.address(proxy | dict(ports=ports, public_ipaddr="1.2.3.4")), ("1.2.3.4", 40022)
-        )
+        both = vast.addresses(proxy | dict(ports=ports, public_ipaddr="1.2.3.4"))
+        self.assertEqual(both, [("1.2.3.4", 40022), ("proxy", 5)])
+        self.assertEqual(vast.addresses({}), [])
 
 
 if __name__ == "__main__":

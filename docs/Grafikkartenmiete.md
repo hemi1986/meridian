@@ -56,8 +56,9 @@ Manche Vermieter richten den Treiber nur zum Rechnen ein, OpenGL fehlt dann. Man
 
 - `--budget` ist die Obergrenze für die Miete in US-Dollar, über alle ausprobierten Karten hinweg. Fünf Minuten vor dem Ende endet das Rendern, und das Werkzeug holt, was fertig ist. `ok` ist dann `false`. Reichen die fünf Minuten für sehr viele große Bilder nicht, behältst du die schon kopierten. Filme kommen vor Einzelbildern.
 - Der Datenverkehr kommt hinzu. Angeboten werden nur Karten, bei denen er höchstens 0,02 $ je GB kostet.
-- Fehlt `ssh`, `scene.yaml` oder das Schreibrecht in `--out`, meldet das Werkzeug das vor der Miete.
-- Die Miete endet auch nach einem Fehler, nach Strg+C und wenn du das Fenster schließt. Das Werkzeug fragt so lange nach, bis sie nicht mehr in der Liste steht. Gelingt das nicht, sagt es das.
+- Was auf deinem Computer schiefgehen kann, meldet das Werkzeug vor der Miete: ein fehlendes `ssh`, ein falscher Ordner, kein Schreibrecht in `--out`. Ist Meridian mit seinen Paketen installiert, prüft es auch den Film und die Optionen nach `--`.
+- Die Miete endet auch nach einem Fehler und nach Strg+C. Das Werkzeug fragt so lange nach, bis sie nicht mehr in der Liste steht, ohne Internet bis zum Ende des Budgets. Unter Windows beende es nie über das Schließen des Fensters: Dafür lässt Windows keine Zeit, und die Miete läuft weiter.
+- Fällt die Verbindung aus, versucht das Werkzeug es mehrere Minuten lang erneut und kopiert nur, was noch fehlt. Schlägt das Einrichten einer Karte fehl, kommt mit `--gpu` die nächste dran.
 - Zusätzlich beendet die Miete sich beim Erreichen des Budgets selbst, auch wenn dein Computer aus ist. Bevor das Werkzeug rendert, prüft es, ob diese Sicherung läuft. Sonst gibt es die Karte zurück.
 - Lass deinen Computer bis zum Ende wach. Schläft er ein, wartet die fertige Karte auf ihn, und du bezahlst sie. Ist das Budget vorher aufgebraucht, sind die Ergebnisse verloren.
 - Ob eine Grafikkarte hängt, erkennt das Werkzeug nicht. Wähle das Budget so, dass du es notfalls ganz verlieren kannst.
@@ -65,4 +66,4 @@ Manche Vermieter richten den Treiber nur zum Rechnen ein, OpenGL fehlt dann. Man
 
 ## Was du hochlädst
 
-Die gemietete Grafikkarte steckt im Rechner einer fremden Person, die auf die Daten zugreifen könnte. Lade nur Material hoch, das du weitergeben darfst. Der ganze angegebene Ordner wird kopiert, ohne `.env`-Dateien, `.git` und Caches. Links werden wie ihr Ziel behandelt: Einer auf eine `.env`-Datei wird ausgelassen, einer aus dem Ordner hinaus führt vor der Miete zum Abbruch. Dein SSH-Agent wird nicht weitergereicht. Der API-Schlüssel bleibt auf deinem Computer.
+Die gemietete Grafikkarte steckt im Rechner einer fremden Person, die auf die Daten zugreifen könnte. Lade nur Material hoch, das du weitergeben darfst. Der ganze angegebene Ordner wird kopiert, ohne `.env`-Dateien, `.git` und Caches. Ein Link, der aus dem Ordner hinaus oder auf etwas davon Ausgenommenes führt, bricht den Lauf vor der Miete ab. Deine SSH-Einstellungen gelten für die Verbindung nicht, der fremde Rechner bekommt weder deinen SSH-Agent noch Umgebungsvariablen. Der API-Schlüssel bleibt auf deinem Computer.
