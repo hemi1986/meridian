@@ -37,10 +37,13 @@ LABEL = "meridian-render"
 CODE = ("studio.py", "requirements.txt", "meridian", "schemas")
 SKIP = {".git", ".ssh", ".meridian", ".work", ".venv", "__pycache__", "node_modules"}
 MAX_PRICE = 0.8  # US dollars per hour, unless --max-price says otherwise.
-DISK = 40  # GB. Storage costs money too, so the offers are priced with it.
+DISK = 40  # GB, unless --disk says otherwise. Storage costs money too, so the offers are priced with it.
 TRIES = 4  # Offers of the chosen card one after the other, until one can draw.
 RESERVE = (
     300  # Seconds before the end of the budget in which the results are copied, more on a slow connection.
+)
+ENCODE = (
+    0.2  # Seconds for each frame and million pixels: H.264 takes 0.12 on the processor beside an RTX 3070.
 )
 DEAD = {"exited", "offline", "unknown"}
 PACKAGES = "libegl1 libgl1 libgles2 libopengl0 build-essential libx11-dev fonts-dejavu-core"
@@ -59,14 +62,18 @@ START = """cd {0} || exit 1
 [ ! -s group ] || exit 0
 echo $$ > group
 nohup sh -c 'bash -o pipefail job.sh > log 2>&1; echo $? > done' < /dev/null > /dev/null 2>&1 &"""
-# First the exit code, empty until the end, then the KB there are to copy, then the last line of the log. A job that left no code, as after a restart
-# of the host, is `gone`: waiting for it would use up the whole budget.
-PROGRESS = """cd {0} || exit 1
+# First the exit code, empty until the end. A job that left none, as after a restart of the host, is `gone`: waiting
+# for it would use up the whole budget. Then the number of the film, its finished frames, the KB there are to copy and
+# the KB that are free, then what the studio said about the size of the film, then the last line of the log.
+PROGRESS = """cd {0} && touch log || exit 1
 kill -s 0 -- -$(cat group) 2>/dev/null || [ -s done ] || echo gone > done
 echo $(cat done 2>/dev/null)
+film=$(sed -n 's/^film //p' log | tail -n 1)
+echo $(grep -c '^film ' log) $(find "cache/$film/frames" -name '[0-9]*.png' 2>/dev/null | wc -l) $(
 find out cache -type f \\( -path 'out/*' -o -path '*/frames/*' \\) -exec du -k {{}} + 2>/dev/null |
-awk '{{s += $1}} END {{print s + 0}}'
-tail -n 1 log | cut -c1-300"""
+awk '{{s += $1}} END {{print s + 0}}') $(df -Pk . | awk 'NR == 2 {{print $4}}')
+awk '/^film / {{size = ""}} / missing .* requested / {{size = $0}} {{last = $0}}
+END {{print substr(size, 1, 300); print substr(last, 1, 300)}}' log"""
 STOP = """group=$(cat {0}/group 2>/dev/null) && kill -s TERM -- -$group 2>/dev/null &&
 for i in 1 2 3 4 5 6; do sleep 0.5; kill -s 0 -- -$group 2>/dev/null || break; done
 [ -z "$group" ] || kill -s KILL -- -$group 2>/dev/null"""
@@ -173,7 +180,7 @@ class Vast:
         except (HTTPException, ValueError) as exc:
             raise ConnectionError(f"{said}: {exc}")
 
-    def offers(self, gpu=None, max_price=None, min_vram=8, country=None, only=None):
+    def offers(self, gpu=None, max_price=None, min_vram=8, country=None, disk=DISK, only=None):
         """The cheapest first. A chosen offer is asked for by its number alone: the list changes with every call."""
         if only is not None:
             wanted = dict(ask_contract_id=dict(eq=only))
@@ -193,8 +200,8 @@ class Vast:
                 rented=dict(eq=False),
                 num_gpus=dict(eq=1),
                 cpu_cores_effective=dict(gte=8),
-                disk_space=dict(gte=DISK),
-                allocated_storage=DISK,
+                disk_space=dict(gte=disk),
+                allocated_storage=disk,
                 inet_down=dict(gte=300),
                 inet_up=dict(gte=100),
                 inet_up_cost=dict(lte=0.02),
@@ -206,7 +213,7 @@ class Vast:
             ),
         ).get("offers", [])
 
-    def rent(self, offer, seconds, label):
+    def rent(self, offer, seconds, label, disk=DISK):
         script = WATCHDOG.format(seconds=int(seconds), api=API)
         start = f"nohup python3 -c {shlex.quote(script)} > /watchdog.log 2>&1 & echo $! > /watchdog.pid"
         wanted = dict(
@@ -216,7 +223,7 @@ class Vast:
             env=dict(NVIDIA_DRIVER_CAPABILITIES="all"),
             onstart=start,
             runtype="ssh_direc ssh_proxy",
-            disk=DISK,
+            disk=disk,
             label=label,
             # Rather no rental than one that waits for its card and costs storage.
             cancel_unavail=True,
@@ -386,7 +393,8 @@ class Shell:
         """Nothing here takes longer than `until`. The computer over there belongs to a stranger: without ~/.ssh/config
         it gets no SSH agent, no tunnel and no environment variable."""
         self.until = until
-        self.ways = [["-p", str(port), f"root@{host}"] for host, port in ways]
+        self.ways = [("-p", str(port), f"root@{host}") for host, port in ways]
+        self.speeds = {}
         self.base = [
             "ssh",
             "-F",
@@ -432,13 +440,20 @@ class Shell:
         self.ways.append(self.ways.pop(0))
 
     def speed(self):
-        """Bytes per second from the card to this computer, rather too low than too high."""
-        times = []
-        for size in (0, 10_000_000):
+        """Bytes per second from the card to this computer, rather too low than too high. Each way has its own."""
+        way = self.ways[0]
+        if way not in self.speeds:
+            waits = []
+            for _ in range(3):
+                began = time.time()
+                self.run("true", timeout=60)
+                waits.append(time.time() - began)
             began = time.time()
-            self.run(f"head -c {size} /dev/urandom")
-            times.append(time.time() - began)
-        return size / max(0.1, times[1] - times[0])
+            got = self.run(
+                "timeout 20 sh -c 'base64 -w 0 /dev/urandom | head -c 10000000' || true", timeout=120
+            )
+            self.speeds[way] = max(1, len(got)) / max(0.1, time.time() - began - min(waits))
+        return self.speeds[way]
 
     def send(self, path, command, timeout=900):
         with path.open("rb") as source:
@@ -489,7 +504,9 @@ def reach(vast, number, public, identity, known, until, patience=600):
                 except RuntimeError as exc:
                     # The key may be there all the same, if only an answer got lost.
                     log(f"{exc}")
-        except OSError as exc:
+        except Unusable:
+            raise
+        except (RuntimeError, OSError) as exc:  # A new rental may not be known everywhere yet.
             log(f"{exc}, trying again")
             time.sleep(10)
             continue
@@ -534,16 +551,21 @@ def persist(vast, number, until, action, most=20, got=()):
         time.sleep(10)
 
 
-def follow(vast, number, shell, end, speed, keep):
+def follow(vast, number, shell, end, keep, encode):
     """Shows the progress until the job ends; says whether the budget let it finish. A film that will not be ready in
-    time stops early enough to copy its frames, however slow the connection. `keep`: they are wanted anyway."""
-    seen, first, late, warned = "", None, False, False
+    time stops early enough to copy its frames, however slow the connection. `keep`: they are wanted anyway.
+    `encode`: seconds for each frame and million pixels, once all are drawn."""
+    seen, first, drawn, warned = "", None, None, False
+
+    def ask():
+        return shell.run(PROGRESS.format("/work"), timeout=60), shell.speed()
+
     while True:
         try:
-            answer = persist(vast, number, end, lambda: shell.run(PROGRESS.format("/work"), timeout=60))
+            answer, speed = persist(vast, number, end, ask)
         except Late:
             return False
-        code, size, text = answer.split("\n", 2)
+        code, numbers, size, text = answer.split("\n", 3)
         if text != seen:
             log(text.strip())
             seen = text
@@ -552,20 +574,39 @@ def follow(vast, number, shell, end, speed, keep):
                 last = shell.run("tail -c 1500 /work/log", timeout=60)
                 raise RuntimeError(f"the render failed ({code}): {last}")
             return True
-        copying, left = int(size) * 1024 / speed * 1.2, end - time.time()
-        if step := re.match(r"(\d+)/(\d+) · .* ([\d.]+)s\s*$", text):
-            ready, frames, took = int(step[1]), int(step[2]), float(step[3])
-            if first is None or ready < first[0]:
-                first = ready, took  # The first frame of a film takes much longer than the others.
-            elif ready > first[0]:
-                rest = (frames - ready) * (took - first[1]) / (ready - first[0])
-                late = rest + max(RESERVE, copying * frames / ready if keep else 0) > left
-                if late and not warned:
-                    log(
-                        f"about {rest / 60:.0f} min to go, the budget ends before: only finished frames will come back"
-                    )
-                    warned = True
-        if left < (max(RESERVE, copying) if late else RESERVE):
+        film, ready, there, free = map(int, numbers.split())
+        now = time.time()
+        if first and first[0] != film:
+            first, drawn, warned = None, None, False
+        if ready and not first:
+            first = film, now, ready, there  # The first frame takes much longer than the others.
+        # Unknown yet: how long the film still takes, and how many KB come on top of those that are there.
+        rest, more, sure = math.inf, 0, False
+        if first and (found := re.search(r" / (\d+) requested \D*(\d+), (\d+)", size)):
+            frames, width, height = map(int, found.groups())
+            coding = frames * width * height / 1e6 * encode
+            if ready >= frames:
+                drawn = drawn or now
+                rest, sure = max(0, coding - (now - drawn)), True
+            elif ready > first[2]:
+                share = (frames - ready) / (ready - first[2])
+                rest, more = share * (now - first[1]) + coding, share * (there - first[3])
+                sure = ready - first[2] >= 10
+                if sure and more > free:
+                    need = math.ceil((there + more) / 1e6 * 1.2 + 10)
+                    raise RuntimeError(f"the film does not fit on the card, rent again with --disk {need}")
+
+        def copying(kb):
+            return max(RESERVE, kb * 1024 / speed * 1.2)
+
+        # A film is much smaller than its frames.
+        late = now + rest + copying((there + more) * (1 if keep else 0.1)) > end
+        if late and sure and not warned:
+            log(
+                f"about {rest / 60:.0f} min to go, the budget ends before: only finished frames will come back"
+            )
+            warned = True
+        if late and now + copying(there) > end:
             return False
         time.sleep(10)
 
@@ -622,7 +663,11 @@ def render(vast, a, options):
                 )
         log(f"packed {archive.stat().st_size / 1e6:.0f} MB")
         spent, tried = 0.0, set()
-        for offer in vast.offers(a.gpu, a.max_price, a.min_vram, a.country, a.offer):
+        offers = vast.offers(a.gpu, a.max_price, a.min_vram, a.country, a.disk, a.offer)
+        # Rather a little more an hour than a host that stops before the budget is used up.
+        for offer in sorted(
+            offers, key=lambda o: (o.get("duration") or math.inf) < a.budget / o["dph_total"] * 3600
+        ):
             if len(tried) == TRIES or offer.get("machine_id") in tried:
                 continue
             if (offer.get("duration") or math.inf) < RESERVE * 3:  # Its host stops soon.
@@ -704,7 +749,7 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
     try:
         with held() as stopped:
             try:
-                number = vast.rent(offer["id"], seconds, f"{LABEL}-{secrets.token_hex(4)}")
+                number = vast.rent(offer["id"], seconds, f"{LABEL}-{secrets.token_hex(4)}", a.disk)
             except Unusable:
                 if not stopped:
                     raise
@@ -732,7 +777,6 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
                 steady(lambda: shell.run(INSTALL))
                 steady(lambda: shell.run(REQUIREMENTS))
                 steady(lambda: shell.send(script, "cat > /work/job.sh"))
-                speed = steady(shell.speed)
                 started = time.time()
                 steady(lambda: shell.run(START.format("/work"), timeout=60))
             except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
@@ -748,8 +792,9 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
                     return False
 
             try:
-                keep = a.frames or any(option.startswith(("--frames", "--shots")) for option in options)
-                finished = follow(vast, number, shell, end, speed, keep)
+                single = any(option.startswith(("--frames", "--shots")) for option in options)
+                encode = 0 if single else ENCODE * (3 if "--hdr" in options else 1)
+                finished = follow(vast, number, shell, end, a.frames or single, encode)
                 rendered = time.time() - started
             except KeyboardInterrupt:
                 patient = False
@@ -771,7 +816,10 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
             if stopped:  # Else the next card would follow one that was no use.
                 raise KeyboardInterrupt
     finished = finished and whole
-    more = {} if finished else dict(reason="the budget is used up, the results are incomplete")
+    why = (
+        "the budget is used up" if seconds == budget / price * 3600 else "this offer ends before the budget"
+    )
+    more = {} if finished else dict(reason=f"{why}, the results are incomplete")
     return dict(ok=finished, render_s=round(rendered), **more)
 
 
@@ -783,6 +831,9 @@ def parser():
         "--max-price", type=float, help=f"most US dollars per hour, else {MAX_PRICE} for a list"
     )
     shared.add_argument("--min-vram", type=float, default=8, help="least memory of the card in GB")
+    shared.add_argument(
+        "--disk", type=int, default=DISK, help=f"GB to rent for frames and films, else {DISK}"
+    )
     shared.add_argument("--country", type=lambda s: s.split(","), help="only there, such as DE,NL,NO")
     cards = dict(type=lambda s: s.replace("_", " ").split(","), metavar="CARD")
     c = sub.add_parser("offers", parents=[shared], help="graphics cards to choose from, the cheapest first")
@@ -822,7 +873,7 @@ def main(argv=None, send=urlopen):
             )
         vast = Vast(key, send)
         if a.command == "offers":
-            found = vast.offers(a.gpu, a.max_price, a.min_vram, a.country)
+            found = vast.offers(a.gpu, a.max_price, a.min_vram, a.country, a.disk)
             found = found[:10] if a.gpu else cheapest(found)
             if not a.json:
                 print(table(found))

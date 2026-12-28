@@ -16,7 +16,9 @@ python -m tools.vast offers
 python -m tools.vast offers --gpu RTX_5090 --country DE,NL,NO
 ```
 
-`offers` mietet nichts. Ohne `--gpu` zeigt es von jeder Grafikkarte das günstigste Angebot mit Nummer, Speicher, Stundenpreis und Land, mit `--gpu` die zehn günstigsten Angebote dieser Karte. Der Preis enthält die 40 GB Speicherplatz, die das Werkzeug mietet. `--max-price 0.5` und `--min-vram 24` grenzen weiter ein, `--json` liefert dasselbe für Programme.
+`offers` mietet nichts. Ohne `--gpu` zeigt es von jeder Grafikkarte das günstigste Angebot mit Nummer, Speicher, Stundenpreis und Land, mit `--gpu` die zehn günstigsten Angebote dieser Karte. `--max-price 0.5` und `--min-vram 24` grenzen weiter ein, `--json` liefert dasselbe für Programme.
+
+Der Preis enthält 40 GB Speicherplatz. Bis ein Film fertig ist, liegen dort alle seine Bilder, in 4K etwa 10 MB je Bild und mit HDR mehr. Für mehr als zwei Minuten in 4K miete deshalb mehr, etwa mit `--disk 100` bei `offers` und `render`. Reicht der Platz nicht, bricht das Werkzeug schon nach den ersten Bildern ab und nennt einen passenden Wert.
 
 ## Mieten und rendern
 
@@ -48,7 +50,7 @@ Manche Vermieter richten den Treiber nur zum Rechnen ein, OpenGL fehlt dann. Man
 
 Ist das Budget aufgebraucht, tritt ein Fehler auf oder drückst du Strg+C, holt das Werkzeug alle bis dahin fertigen Bilder nach `frames`. Erst ein zweites Strg+C bricht auch das Kopieren ab.
 
-Das Werkzeug misst dafür am Anfang die Verbindung. Reicht das Budget voraussichtlich nicht für den Film, warnt es früh und hört rechtzeitig auf, damit die fertigen Bilder noch ankommen. `ok` ist dann `false`.
+Das Werkzeug misst dafür die Verbindung und rechnet hoch, wann der Film fertig ist. Reicht das Budget nicht, warnt es früh und hört rechtzeitig auf, damit die fertigen Bilder noch ankommen. `ok` ist dann `false`.
 
 Mit derselben Fassung von Meridian und denselben Optionen rechnet jede andere Grafikkarte mit diesen Bildern weiter, `--llvmpipe` dagegen fängt von vorn an:
 
