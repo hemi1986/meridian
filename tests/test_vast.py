@@ -68,7 +68,15 @@ def lost(*_):
 
 def at_once(command, **_):
     """A rented card that answers everything the way a good one does, and is done at once."""
-    return "yes" if command in (vast.ARMED, vast.GRAPHICS) else "0"
+    if command == vast.PROGRESS.format("/work"):
+        return "0\n0\nready\n"
+    return "yes" if "watchdog.armed" in command or command == vast.GRAPHICS else "0"
+
+
+def card():
+    shell = mock.Mock()
+    shell.speed.return_value = 1e6
+    return shell
 
 
 class VastTest(unittest.TestCase):
@@ -80,7 +88,7 @@ class VastTest(unittest.TestCase):
         for folder in (self.film, self.film / "one"):
             (folder / "studio").mkdir(parents=True)
             (folder / "studio/scene.yaml").write_text("x")
-        (self.root / "key.pub").write_text("ssh-ed25519 AAAA\n")
+        (self.root / "key.pub").write_text("ssh-ed25519 AAAA somebody\n")
         for patch in (
             mock.patch.dict(os.environ, VAST_API_KEY="secret", COPYFILE_DISABLE="1"),
             mock.patch.object(vast.time, "sleep"),
@@ -103,7 +111,7 @@ class VastTest(unittest.TestCase):
         return self.run_tool(service, "render", *paths, "--budget", "1", *card, *more)
 
     def test_render_brings_results_back_and_ends_the_rental(self):
-        service, shell = Service(), mock.Mock()
+        service, shell = Service(), card()
         shell.run.side_effect = at_once
         with mock.patch.object(vast, "reach", return_value=shell):
             code, result = self.render(service, "--film", "one", "--", "--height", "1080")
@@ -112,7 +120,7 @@ class VastTest(unittest.TestCase):
         self.assertEqual(service.running, [])
         rent = next(body for method, _, body, _ in service.asked if method == "PUT")
         self.assertEqual(rent["env"]["NVIDIA_DRIVER_CAPABILITIES"], "all")
-        self.assertIn("min(time.time() + 7200, ", rent["onstart"])  # 1 dollar at 0.50 an hour.
+        self.assertIn("time.time() + 7200)", rent["onstart"])  # 1 dollar at 0.50 an hour.
         found = next(body for _, path, body, _ in service.asked if path == "/v0/bundles/")
         self.assertEqual(found["allocated_storage"], rent["disk"])  # Else the price leaves out the storage.
         self.assertNotIn("secret", json.dumps(rent))
@@ -126,7 +134,7 @@ class VastTest(unittest.TestCase):
         self.assertEqual(sum(method == "DELETE" for method, *_ in service.asked), 3)
 
     def test_an_exhausted_budget_still_copies_the_results(self):
-        service, shell = Service(), mock.Mock()
+        service, shell = Service(), card()
         shell.run.return_value = "yes"
         with (
             mock.patch.object(vast, "reach", return_value=shell),
@@ -138,7 +146,7 @@ class VastTest(unittest.TestCase):
         self.assertEqual(service.running, [])
 
     def test_a_card_without_opengl_goes_back_and_the_next_offer_comes(self):
-        service, bare, good = Service(), mock.Mock(), mock.Mock()
+        service, bare, good = Service(), card(), card()
         service.offers = [OFFER, dict(OFFER, id=8), dict(OFFER, id=9, machine_id=2)]
         bare.run.return_value, good.run.return_value = "", "yes"
         with (
@@ -168,7 +176,7 @@ class VastTest(unittest.TestCase):
         self.assertFalse(identity.exists())
 
     def test_an_offer_that_is_gone_makes_room_for_the_next(self):
-        service, shell = Service(), mock.Mock()
+        service, shell = Service(), card()
         service.offers, service.gone = [OFFER, dict(OFFER, id=9, machine_id=2)], ["/v0/asks/7/"]
         shell.run.return_value = "yes"
         with (
@@ -194,6 +202,11 @@ class VastTest(unittest.TestCase):
             self.assertEqual(self.render(service, *film, card=more.get("card", ("--offer", "7")))[0], 3)
             self.assertFalse(any(method == "PUT" for method, *_ in service.asked))
         service = Service()
+        inside = ("--identity", str(self.film / "key"))
+        (self.film / "key.pub").write_text("ssh-ed25519 AAAA")
+        self.assertIn(
+            "keep the SSH key", self.render(service, *inside, card=("--offer", "7"))[1]["message"]
+        )
         with mock.patch.object(vast.shutil, "which", return_value=None):
             self.assertIn("ssh", self.render(service)[1]["message"])
         # On a Mac this film is found under both names, on the card only under one.
@@ -254,6 +267,9 @@ class VastTest(unittest.TestCase):
         target.seek(0)
         with tarfile.open(fileobj=target) as tar:
             names = tar.getnames()
+            self.assertEqual(
+                {(item.uname, item.gname, item.uid, item.gid) for item in tar}, {("", "", 0, 0)}
+            )
         self.assertIn("input/one/studio/scene.yaml", names)
         self.assertIn("studio/meridian/cli.py", names)
         self.assertIn("studio/studio.py", names)
@@ -283,7 +299,9 @@ class VastTest(unittest.TestCase):
             names = tar.getnames()
         self.assertIn("input/again/studio/scene.yaml", names)
         self.assertFalse([name for name in names if ".env" in name or ".venv" in name])
-        for hidden in (".env", ".venv", ".venv/bin"):
+        for name in ("Server.PEM", "production.env"):
+            (self.film / name).write_text("KEY")
+        for hidden in (".env", ".venv", ".venv/bin", "Server.PEM", "production.env"):
             (self.film / "settings").symlink_to(hidden)
             with self.subTest(hidden), self.assertRaisesRegex(ValueError, "never copied"):
                 vast.pack(io.BytesIO(), self.film)
@@ -340,21 +358,70 @@ class VastTest(unittest.TestCase):
             if not ask().startswith("\n"):
                 break
             wait(0.1)
-        self.assertEqual(ask(), "1\ndrawn\n")
+        self.assertEqual(ask(), "1\n0\ndrawn\n")
+
+    def follow(self, answers, budget=3600, speed=1e6, keep=False):
+        """Each poll takes a minute here; tells what came out, after how many of them and what the user read."""
+        shell, now, start = mock.Mock(), [0], vast.time.time()
+
+        def ask(*_, **__):
+            now[0] += 60
+            return answers(now[0] // 60)
+
+        shell.run.side_effect = ask
+        with (
+            mock.patch.object(vast.time, "time", side_effect=lambda: start + now[0]),
+            mock.patch.object(vast, "log") as log,
+        ):
+            done = vast.follow(mock.Mock(), 41, shell, start + budget, speed, keep)
+        return done, now[0] // 60, " ".join(call.args[0] for call in log.call_args_list)
 
     def test_follow_waits_for_the_end(self):
-        shell = mock.Mock()
-        shell.run.side_effect = ["\n24/528\n"] * 20 + ["0\nready\n"]
-        self.assertTrue(vast.follow(mock.Mock(), 41, shell, vast.time.time() + 60))
-        self.assertEqual(shell.run.call_count, 21)
+        # The first frame takes long, but that is no reason to worry.
+        done, polls, said = self.follow(
+            lambda n: f"\n9\n{n}/20 · frame 1 · {500 + n * 60}.0s\n" if n < 20 else "0\n9\nready\n"
+        )
+        self.assertEqual((done, polls), (True, 20))
+        self.assertNotIn("the budget ends before", said)
+        self.assertEqual(self.follow(lambda n: "\n0\nbake\n")[:2], (False, 56))
+
+    def test_a_slow_connection_stops_the_render_in_time(self):
+        def draw(frames, size=10_000):
+            return lambda n: f"\n{n * size}\n{n}/{frames} · frame 1 · {n * 60}.0s\n"
+
+        # 10 MB a minute at 100 kB a second: what an hour can draw takes more than another hour to copy.
+        done, polls, said = self.follow(draw(600), speed=1e5)
+        self.assertFalse(done)
+        self.assertIn("the budget ends before", said)
+        self.assertGreaterEqual(3600 - polls * 60, polls * 10_000 * 1024 / 1e5)
+        self.assertGreater(polls, 15)
+        # A film that will be ready in time goes on, for nobody has to copy its frames ...
+        self.assertEqual(self.follow(draw(600), speed=1e8)[1], 56)
+        answers = draw(40)
+        done, polls, _ = self.follow(lambda n: answers(n) if n < 40 else "0\n9\nready\n", speed=1e5)
+        self.assertEqual((done, polls), (True, 40))
+        # ... unless they are what was asked for.
+        self.assertLess(self.follow(answers, speed=1e5, keep=True)[1], 30)
+
+    def test_the_connection_gets_measured(self):
+        shell, now = vast.Shell([("host", 22)], Path("key"), Path("known"), 1e12), [0]
+
+        def run(command, **_):
+            now[0] += 2 + int(command.split()[2]) / 1e6  # Two seconds until it answers, then 1 MB a second.
+
+        with (
+            mock.patch.object(shell, "run", side_effect=run),
+            mock.patch.object(vast.time, "time", side_effect=lambda: now[0]),
+        ):
+            self.assertAlmostEqual(shell.speed(), 1e6)
 
     def test_a_lost_answer_does_not_lose_the_rental(self):
-        service, shell = Service(), mock.Mock()
+        service, shell = Service(), card()
         service.trouble = dict(PUT=[lost])
         shell.run.side_effect = at_once
         with mock.patch.object(vast, "reach", return_value=shell) as reach:
             self.assertEqual(self.render(service)[0], 0)
-        self.assertEqual(reach.call_args.args[1], 41)
+        self.assertEqual(reach.call_args.args[1:3], (41, "ssh-ed25519 AAAA"))
         self.assertEqual(service.running, [])
         # An answer without a number does not mean that there is no rental.
         service = Service()
@@ -362,6 +429,11 @@ class VastTest(unittest.TestCase):
         with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")):
             self.assertEqual(self.render(service)[1]["message"], "no ssh")
         self.assertEqual(service.running, [])
+        # Nor does a list that cannot be read.
+        service = Service()
+        service.trouble = dict(PUT=[lambda: io.BytesIO(b"")])
+        with mock.patch.object(vast.Vast, "mine", side_effect=[[], *[RuntimeError("429")] * 4]):
+            self.assertIn("vast down", self.render(service)[1]["message"])
         # Nothing to be found: then at least the way to make sure of it.
         service.trouble = dict(PUT=[lambda: service.running.clear() or lost()])
         self.assertIn("vast down", self.render(service)[1]["message"])
@@ -383,6 +455,20 @@ class VastTest(unittest.TestCase):
             with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")):
                 self.assertEqual(self.render(service)[1]["message"], "no ssh")
             self.assertEqual(service.running, [])
+        # So new that the list does not show it yet, and the service refuses to end it.
+        service, late = Service(), []
+
+        def not_yet():
+            late.append(service.running.pop() if service.running else None)
+            raise HTTPError("", 400, "Bad Request", None, io.BytesIO(b"not ready"))
+
+        def there():
+            service.running.append(dict(id=41))
+            raise HTTPError("", 400, "Bad Request", None, io.BytesIO(b"not ready"))
+
+        service.running, service.trouble = [dict(id=41)], dict(DELETE=[not_yet, there])
+        vast.Vast("secret", service).destroy(41)
+        self.assertEqual((service.running, service.trouble["DELETE"]), ([], []))
         # Offline for longer than all the first attempts take: it goes on, for the rental does so too.
         service = Service()
         service.trouble = dict(DELETE=[lost] * 50)
@@ -414,6 +500,23 @@ class VastTest(unittest.TestCase):
             service.running.clear()
             raise HTTPError("", 410, "Gone", None, io.BytesIO(b""))
 
+        # Right before ending: that must not skip it.
+        service, real = Service(), vast.held
+        hits = [KeyboardInterrupt, KeyboardInterrupt]
+
+        def held():
+            if service.running and hits:
+                raise hits.pop()
+            return real()
+
+        with (
+            mock.patch.object(vast, "held", side_effect=held),
+            mock.patch.object(vast, "reach", side_effect=vast.Unusable("no OpenGL")),
+        ):
+            service.offers = [OFFER, dict(OFFER, id=9, machine_id=2)]
+            self.assertEqual(self.render(service)[1]["error"], "KeyboardInterrupt")
+        self.assertEqual((service.running, hits), ([], []))
+        self.assertEqual(sum(method == "PUT" for method, *_ in service.asked), 1)
         useless = vast.Unusable("no OpenGL")
         for trouble, end in (
             (dict(PUT=[pressed]), None),
@@ -444,17 +547,17 @@ class VastTest(unittest.TestCase):
         self.assertEqual(shown.getvalue(), "]0;title 1/2\n")
 
     def test_a_rental_that_cannot_end_itself_goes_back(self):
-        service, shell = Service(), mock.Mock()
-        shell.run.side_effect = lambda command, **_: "" if command == vast.ARMED else "yes"
+        service, shell = Service(), card()
+        shell.run.side_effect = lambda command, **_: "" if "watchdog.armed" in command else "yes"
         with mock.patch.object(vast, "reach", return_value=shell):
             self.assertEqual(self.render(service)[0], 3)
         self.assertEqual(service.running, [])
         self.assertFalse(any("job.sh" in call.args[0] for call in shell.run.call_args_list))
 
     def test_a_failed_render_still_copies_the_results(self):
-        service, shell = Service(), mock.Mock()
+        service, shell = Service(), card()
         shell.run.side_effect = lambda command, **_: (
-            "1\nboom\n" if command == vast.PROGRESS.format("/work") else at_once(command)
+            "1\n0\nboom\n" if command == vast.PROGRESS.format("/work") else at_once(command)
         )
         # A connection that breaks and a file that is locked for a moment.
         shell.fetch.side_effect = [RuntimeError("connection lost"), PermissionError("in use"), None]
@@ -472,7 +575,7 @@ class VastTest(unittest.TestCase):
             (KeyboardInterrupt, 0, 1),
             (KeyboardInterrupt, 1, 1),
         ):
-            service, shell = Service(), mock.Mock()
+            service, shell = Service(), card()
             shell.run.side_effect = at_once
             shell.fetch.side_effect = [KeyboardInterrupt] * presses + [None]
             with (
@@ -485,7 +588,7 @@ class VastTest(unittest.TestCase):
                 self.assertEqual(service.running, [])
 
     def test_a_slow_upload_does_not_change_the_card(self):
-        service, shell = Service(), mock.Mock()
+        service, shell = Service(), card()
         shell.run.side_effect = at_once
         with mock.patch.object(vast, "reach", return_value=shell):
             self.assertEqual(self.render(service)[0], 0)
@@ -496,10 +599,17 @@ class VastTest(unittest.TestCase):
         service.offers = [dict(OFFER, duration=3600)]
         with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")) as reach:
             self.render(service)
-        self.assertLess(reach.call_args.args[5], vast.time.time() + 3600 - vast.RESERVE + 1)
+        self.assertLess(reach.call_args.args[5], vast.time.time() + 3600 + 1)
+        # Too soon even for that: no reason to blame the budget, the next one is fine.
+        service = Service()
+        soon = [dict(OFFER, id=number, machine_id=number, duration=600) for number in range(10, 16)]
+        service.offers = [*soon, dict(OFFER, id=9, machine_id=2)]
+        with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")):
+            self.assertEqual(self.render(service)[1]["message"], "no ssh")
+        self.assertEqual([path for method, path, *_ in service.asked if method == "PUT"], ["/v0/asks/9/"])
 
     def test_setting_up_takes_a_second_try_and_then_the_next_card(self):
-        service, shaky, good = Service(), mock.Mock(), mock.Mock()
+        service, shaky, good = Service(), card(), card()
         service.offers = [OFFER, dict(OFFER, id=9, machine_id=2)]
         misses = [RuntimeError("connection reset")]
 
@@ -555,7 +665,7 @@ class VastTest(unittest.TestCase):
 
     def test_films_have_the_same_name_on_the_card(self):
         for film in ("./one", str(self.film / "one"), os.path.join("one", "")):
-            service, shell = Service(), mock.Mock()
+            service, shell = Service(), card()
             shell.run.side_effect = at_once
             with (
                 self.subTest(film),
@@ -670,7 +780,7 @@ class VastTest(unittest.TestCase):
                 Path(folder, "job.sh").write_text(script.replace("/work/", f"{folder}/"))
                 self.start()
                 for _ in range(100):
-                    if self.ask() != "\n" and (name == "budget" or not self.ask().startswith("\n")):
+                    if "drawn" in self.ask() and (name == "budget" or not self.ask().startswith("\n")):
                         break
                     wait(0.1)
                 gather = vast.gather(["my film"]).replace("/work", folder)
@@ -706,7 +816,9 @@ class VastTest(unittest.TestCase):
                 mock.patch.object(vast, "RESULTS", stays),
                 self.assertRaises((RuntimeError, tarfile.TarError)),
             ):
+                shell.ways.append(["other way"])
                 shell.fetch(self.root / "back", [])
+            self.assertEqual(shell.ways[0], ["other way"])
             self.assertLess(vast.time.time() - began, 10)
         self.assertTrue((self.root / "back/film.mp4").exists())
 
@@ -739,9 +851,9 @@ class VastTest(unittest.TestCase):
         self.addCleanup(server.shutdown)
         end, armed = self.root / "watchdog.end", self.root / "watchdog.armed"
 
-        def run(count, seconds=1, late=0, key="only this one"):
+        def run(count, seconds=1, key="only this one"):
             api = f"http://127.0.0.1:{server.server_port}"
-            script = vast.WATCHDOG.format(seconds=seconds, end=vast.time.time() + seconds - late, api=api)
+            script = vast.WATCHDOG.format(seconds=seconds, api=api)
             script = script.replace("/watchdog", (self.root / "watchdog").as_posix())
             script = script.replace("else 60)", "else 0.1)").replace("sleep(5 ", "sleep(0.1 ")
             keys = dict(CONTAINER_ID="41", CONTAINER_API_KEY=key) if key else {}
@@ -771,8 +883,18 @@ class VastTest(unittest.TestCase):
         self.assertEqual((end.read_text(), asked[0][0]), (first, "DELETE"))
         end.unlink()
         asked.clear()
-        self.assertLess(run(1, seconds=60, late=60), 30)  # The card took long to start: that counts too.
-        self.assertEqual(asked[0][0], "DELETE")
+        run(1, seconds=60)
+        # The tool tells what is really left, by the clock of the card.
+        files = (self.root / "watchdog").as_posix()
+        (self.root / "watchdog.pid").write_text(str(os.getpid()))
+        if os.name != "nt":
+            command = vast.ARMED.format(1).replace("/watchdog", files)
+            done = subprocess.run(["sh", "-c", command], capture_output=True, text=True, timeout=5)
+            self.assertEqual(done.stdout, "yes\n")
+            self.assertLess(float(end.read_text()), vast.time.time() + 2)
+            asked.clear()
+            self.assertLess(run(2, seconds=60), 10)
+            self.assertIn("DELETE", [method for method, *_ in asked])
 
     def test_address_prefers_the_direct_port(self):
         proxy = dict(ssh_host="proxy", ssh_port=5)
