@@ -8,6 +8,7 @@ Vast.ai only.
 
 import argparse
 import json
+import math
 import os
 import re
 import secrets
@@ -41,7 +42,9 @@ TRIES = 4  # Offers of the chosen card one after the other, until one can draw.
 RESERVE = 300  # Seconds before the end of the budget in which only the results are copied.
 DEAD = {"exited", "offline", "unknown"}
 PACKAGES = "libegl1 libgl1 libgles2 libopengl0 build-essential libx11-dev fonts-dejavu-core"
-INSTALL = f"apt-get update -qq && apt-get install -y -qq --no-install-recommends {PACKAGES}"
+# A first try whose connection broke may still be at work, or have left something half done.
+INSTALL = f"""dpkg --configure -a; apt-get update -qq &&
+apt-get install -y -qq -o DPkg::Lock::Timeout=300 --no-install-recommends {PACKAGES}"""
 REQUIREMENTS = f"{PYTHON} -m pip install -q --root-user-action=ignore -r /work/studio/requirements.txt"
 # Some hosts install the driver for computing only. Others forget to tell EGL about it.
 GRAPHICS = """ldconfig -p | grep -q libEGL_nvidia.so.0 || exit 0; echo yes
@@ -79,22 +82,28 @@ p = Project(a.project, a.cache)
 RenderJob(p, profile(a))
 frame_list(p, a.frames, a.shots)
 """
-# Runs beside the rented card. The key there may only touch this one rental. The end is kept in a file: a host that
-# restarts runs this again, but the budget does not start anew.
+# Runs beside the rented card. The key there may only touch this one rental, and a first question shows that it works.
+# The end is kept in a file: a host that restarts runs this again, but the budget does not start anew. It counts from
+# the rental on, unless the clock over there is wrong.
 WATCHDOG = """import os, time, urllib.request as r
 url = "{api}/v0/instances/" + os.environ["CONTAINER_ID"] + "/"
 head = {{"Authorization": "Bearer " + os.environ["CONTAINER_API_KEY"]}}
 if not os.path.exists("/watchdog.end"):
-    open("/watchdog.end", "w").write(str(time.time() + {seconds}))
-time.sleep(max(0, float(open("/watchdog.end").read()) - time.time()))
+    open("/watchdog.end", "w").write(str(min(time.time() + {seconds}, {end})))
+end, armed = float(open("/watchdog.end").read()), False
 while True:
-    try: r.urlopen(r.Request(url, method="DELETE", headers=head), timeout=30)
+    left = end - time.time()
+    try:
+        if left <= 0 or not armed:
+            r.urlopen(r.Request(url, method="GET" if left > 0 else "DELETE", headers=head), timeout=30)
+            armed = True
+            open("/watchdog.armed", "w").write("yes")
     except Exception as e: print(e, flush=True)
-    time.sleep(60)
+    time.sleep(5 if not armed else min(60, left) if left > 0 else 60)
 """
 # The card may let the key in before it starts the watchdog.
 ARMED = """for i in $(seq 30); do
-[ -s /watchdog.end ] && kill -s 0 $(cat /watchdog.pid) && echo yes && break; sleep 2; done"""
+[ -s /watchdog.armed ] && kill -s 0 $(cat /watchdog.pid) && echo yes && break; sleep 2; done"""
 STOPS = [
     getattr(signal, name) for name in ("SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK") if hasattr(signal, name)
 ]
@@ -187,7 +196,7 @@ class Vast:
         ).get("offers", [])
 
     def rent(self, offer, seconds, label):
-        script = WATCHDOG.format(seconds=int(seconds), api=API)
+        script = WATCHDOG.format(seconds=int(seconds), end=int(time.time() + seconds), api=API)
         start = f"nohup python3 -c {shlex.quote(script)} > /watchdog.log 2>&1 & echo $! > /watchdog.pid"
         wanted = dict(
             client_id="me",
@@ -201,18 +210,21 @@ class Vast:
             # Rather no rental than one that waits for its card and costs storage.
             cancel_unavail=True,
         )
+        trouble = f"offer {offer} is gone"
         try:
             number = self.call("PUT", f"/v0/asks/{offer}/", wanted).get("new_contract")
         except OSError as exc:
+            number, trouble = None, exc
+        if not number:
             # Only the answer is lost for sure. The label tells whether there is a rental.
             number = self.find(label)
-            if not number:
-                raise RuntimeError(
-                    f"no answer for offer {offer} and no sign of a rental ({exc}). Make sure with "
-                    "`python -m tools.vast down`: one that runs all the same costs money until the budget is used up"
-                )
+        if not number and isinstance(trouble, OSError):
+            raise RuntimeError(
+                f"no answer for offer {offer} and no sign of a rental ({trouble}). Make sure with "
+                "`python -m tools.vast down`: one that runs all the same costs money until the budget is used up"
+            )
         if not number:
-            raise Unusable(f"offer {offer} is gone")
+            raise Unusable(trouble)
         return number
 
     def find(self, label):
@@ -278,7 +290,8 @@ def left_out(path):
 
 
 def pack(target, root, code=HOME):
-    """The studio's code and the folder. A link that leads elsewhere is refused, and what is left out not looked at."""
+    """The studio's code and the folder; returns the names. A link that leads elsewhere is refused, and what is left
+    out not looked at."""
     root = Path(root).resolve()
 
     def keep(item):
@@ -301,6 +314,7 @@ def pack(target, root, code=HOME):
         for name in CODE:
             tar.add(code / name, f"studio/{name}", filter=keep)
         tar.add(root, "input", filter=inside)
+        return set(tar.getnames())
 
 
 def places(film):
@@ -341,33 +355,40 @@ def gather(films):
 
 
 class Shell:
-    def __init__(self, host, port, identity, known, until):
+    def __init__(self, ways, identity, known, until):
         """Nothing here takes longer than `until`. The computer over there belongs to a stranger: without ~/.ssh/config
         it gets no SSH agent, no tunnel and no environment variable."""
         self.until = until
-        self.base = ["ssh", "-F", "none", "-p", str(port), "-o", f"UserKnownHostsFile={known}"]
-        self.base += [
-            "-o",
+        self.ways = [["-p", str(port), f"root@{host}"] for host, port in ways]
+        self.base = ["ssh", "-F", "none", "-i", str(identity), "-o", f"UserKnownHostsFile={known}"]
+        for option in (
             "StrictHostKeyChecking=accept-new",
-            "-o",
             "BatchMode=yes",
-            "-o",
             "ConnectTimeout=15",
-        ]
-        self.base += ["-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=4", "-o", "LogLevel=ERROR"]
-        self.base += ["-o", "IdentitiesOnly=yes", "-i", str(identity), f"root@{host}"]
+            "ServerAliveInterval=15",
+            "ServerAliveCountMax=4",
+            "LogLevel=ERROR",
+            "IdentitiesOnly=yes",
+        ):
+            self.base += ["-o", option]
 
     def run(self, command, stdin=None, check=True, timeout=900):
         left = self.until - time.time()
         if left <= 0:
             raise RuntimeError("the budget is used up")
-        done = subprocess.run(
-            [*self.base, command],
-            stdin=stdin or subprocess.DEVNULL,
-            capture_output=True,
-            timeout=min(timeout, left),
-        )
-        if check and done.returncode:
+        code = 255  # What ssh says when it is not the command that failed but the connection.
+        try:
+            done = subprocess.run(
+                [*self.base, *self.ways[0], command],
+                stdin=stdin or subprocess.DEVNULL,
+                capture_output=True,
+                timeout=min(timeout, left),
+            )
+            code = done.returncode
+        finally:
+            if code == 255:  # The other way may work.
+                self.ways.append(self.ways.pop(0))
+        if check and code:
             raise RuntimeError(f"{command[:60]}: {done.stderr.decode(errors='replace')[-600:]}")
         return done.stdout.decode(errors="replace")
 
@@ -378,8 +399,9 @@ class Shell:
     def fetch(self, out, got):
         """The filter `data` keeps a foreign computer from writing outside the folder. `got` lists the files that have
         arrived: after a lost connection only the others follow."""
-        command = [*self.base, RESULTS.format("/work")]
-        with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
+        command = [*self.base, *self.ways[0], RESULTS.format("/work")]
+        pipes, said = dict(stdin=subprocess.PIPE, stdout=subprocess.PIPE), tempfile.TemporaryFile()
+        with said, subprocess.Popen(command, stderr=said, **pipes) as process:
             end = threading.Timer(max(1, self.until - time.time()), process.kill)
             end.start()
             try:
@@ -391,12 +413,12 @@ class Shell:
                         got.append(item.name)
                 while process.stdout.read(65536):
                     pass
-                process.wait()
+                if process.wait():
+                    said.seek(0)
+                    raise RuntimeError(f"copying: {said.read(9999).decode(errors='replace')[-600:]}")
             finally:
                 end.cancel()
                 process.kill()
-        if process.returncode:
-            raise RuntimeError("copying the results failed")
 
 
 def reach(vast, number, public, identity, known, until, patience=600):
@@ -419,9 +441,9 @@ def reach(vast, number, public, identity, known, until, patience=600):
             log(f"{exc}, trying again")
             time.sleep(10)
             continue
-        refused = False
-        for where in addresses(instance) if state == "running" else ():
-            shell = Shell(*where, identity, known, until)
+        refused, ways = False, addresses(instance) if state == "running" else []
+        shell = Shell(ways, identity, known, until)
+        for _ in ways:
             try:
                 shell.run("true", timeout=30)
                 return shell
@@ -448,6 +470,8 @@ def persist(vast, number, until, action, most=20, got=()):
                 misses += 1
             except OSError:
                 there = True
+            except RuntimeError:  # An odd answer says nothing about the rental.
+                there, misses = True, misses + 1
             if len(got) > seen:
                 misses, seen = 0, len(got)
             if not there or misses > most or time.time() + 10 > until:
@@ -510,8 +534,6 @@ def render(vast, a, options, identity, public):
         path = (root / film).resolve()
         if not path.is_relative_to(root) or not (path / "studio/scene.yaml").is_file():
             raise ValueError(f"{film} is no film inside {a.folder}: it needs studio/scene.yaml")
-        if left_out(path.relative_to(root)):
-            raise ValueError(f"{film} lies in a folder that is never copied")
         films.append(path.relative_to(root).as_posix())
     films = list(dict.fromkeys(films))
     check(root, films, options)
@@ -523,7 +545,12 @@ def render(vast, a, options, identity, public):
     with tempfile.TemporaryDirectory() as folder:
         archive = Path(folder) / "input.tar.gz"
         with archive.open("wb") as target:
-            pack(target, root)
+            names = pack(target, root)
+        for film in films:
+            if f"{PurePosixPath('input', film)}/studio/scene.yaml" not in names:
+                raise ValueError(
+                    f"{film} is not among the files to copy: look at its spelling and its folders"
+                )
         log(f"packed {archive.stat().st_size / 1e6:.0f} MB")
         spent, tried = 0.0, set()
         for offer in vast.offers(a.gpu, a.max_price, a.min_vram, a.country, a.offer):
@@ -577,7 +604,7 @@ def table(offers):
 def session(vast, offer, budget, public, identity, films, a, options, archive):
     """One rental from beginning to end."""
     price = offer["dph_total"]
-    seconds = budget / price * 3600
+    seconds = min(budget / price * 3600, offer.get("duration") or math.inf)  # Some hosts stop before.
     if seconds < RESERVE * 3:
         raise ValueError("the budget is too small for this graphics card")
     # Not the monotonic clock: it stands still while this computer sleeps, the rental does not.
@@ -611,7 +638,9 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
                 if "yes" not in steady(lambda: shell.run(GRAPHICS)):
                     raise Unusable("the rented card has no OpenGL driver")
                 log(f"reached after {time.time() - began:.0f} s, copying")
-                steady(lambda: shell.send(archive, "mkdir -p /work && tar -xzf - -C /work", 1800))
+                # A slow connection of this computer would be no faster with the next card.
+                unpack = "mkdir -p /work && tar -xzf - -C /work"
+                persist(vast, number, deadline, lambda: shell.send(archive, unpack, math.inf), most=5)
                 log("installing")
                 steady(lambda: shell.run(INSTALL))
                 steady(lambda: shell.run(REQUIREMENTS))
@@ -620,13 +649,27 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
                 steady(lambda: shell.run(START.format("/work"), timeout=60))
             except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
                 raise Unusable(f"{exc}")
+            got, patient = [], True
+
+            def copy():
+                shell.until = began + seconds
+                persist(vast, number, shell.until, lambda: bring(shell, films, a.out, got), got=got)
+
             try:
                 finished = follow(vast, number, shell, deadline)
                 rendered = time.time() - started
+            except KeyboardInterrupt:
+                patient = False
+                raise
             finally:
                 log(f"copying the results to {a.out}")
-                shell.until, got = began + seconds, []
-                persist(vast, number, shell.until, lambda: bring(shell, films, a.out, got), got=got)
+                try:
+                    copy()
+                except KeyboardInterrupt:
+                    if not patient:
+                        raise
+                    log("still copying what is paid for, Ctrl+C once more gives it up")
+                    copy()
     finally:
         if number:
             with held() as stopped:
