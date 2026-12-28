@@ -39,12 +39,9 @@ SKIP = {".git", ".ssh", ".meridian", ".work", ".venv", "__pycache__", "node_modu
 MAX_PRICE = 0.8  # US dollars per hour, unless --max-price says otherwise.
 DISK = 40  # GB, unless --disk says otherwise. Storage costs money too, so the offers are priced with it.
 TRIES = 4  # Offers of the chosen card one after the other, until one can draw.
-RESERVE = (
-    300  # Seconds before the end of the budget in which the results are copied, more on a slow connection.
-)
-ENCODE = (
-    0.2  # Seconds for each frame and million pixels: H.264 takes 0.12 on the processor beside an RTX 3070.
-)
+RESERVE = 300  # Seconds at the end of the budget to copy the results, more on a slow connection.
+FILM = 0.1  # A film with its clips needs less than this part of what its frames need.
+ENCODE = 0.2  # Seconds for each frame and million pixels. Beside an RTX 3070 it was 0.12.
 DEAD = {"exited", "offline", "unknown"}
 PACKAGES = "libegl1 libgl1 libgles2 libopengl0 build-essential libx11-dev fonts-dejavu-core"
 # A first try whose connection broke may still be at work, or have left something half done.
@@ -63,15 +60,17 @@ START = """cd {0} || exit 1
 echo $$ > group
 nohup sh -c 'bash -o pipefail job.sh > log 2>&1; echo $? > done' < /dev/null > /dev/null 2>&1 &"""
 # First the exit code, empty until the end. A job that left none, as after a restart of the host, is `gone`: waiting
-# for it would use up the whole budget. Then the number of the film, its finished frames, the KB there are to copy and
-# the KB that are free, then what the studio said about the size of the film, then the last line of the log.
+# for it would use up the whole budget. Then the number of the film, its finished frames, their KB, the KB of all there
+# is to copy and the KB that are free, then what the studio said about the size of the film, then the log's last line.
 PROGRESS = """cd {0} && touch log || exit 1
 kill -s 0 -- -$(cat group) 2>/dev/null || [ -s done ] || echo gone > done
 echo $(cat done 2>/dev/null)
-film=$(sed -n 's/^film //p' log | tail -n 1)
-echo $(grep -c '^film ' log) $(find "cache/$film/frames" -name '[0-9]*.png' 2>/dev/null | wc -l) $(
-find out cache -type f \\( -path 'out/*' -o -path '*/frames/*' \\) -exec du -k {{}} + 2>/dev/null |
-awk '{{s += $1}} END {{print s + 0}}') $(df -Pk . | awk 'NR == 2 {{print $4}}')
+films=$(sed -n 's/^film //p' log)
+frames="cache/$(printf '%s\\n' "$films" | tail -n 1)/frames"
+kb() {{ find "$@" -type f \\( -path 'out/*' -o -path '*/frames/*' \\) -exec du -k {{}} + 2>/dev/null |
+awk '{{s += $1}} END {{print s + 0}}'; }}
+echo $(printf '%s\\n' "$films" | grep -c .) $(find "$frames" -name '[0-9]*.png' 2>/dev/null | wc -l) \\
+$(kb "$frames") $(kb out cache) $(df -Pk . | awk 'NR == 2 {{print $4}}')
 awk '/^film / {{size = ""}} / missing .* requested / {{size = $0}} {{last = $0}}
 END {{print substr(size, 1, 300); print substr(last, 1, 300)}}' log"""
 STOP = """group=$(cat {0}/group 2>/dev/null) && kill -s TERM -- -$group 2>/dev/null &&
@@ -440,20 +439,27 @@ class Shell:
         self.ways.append(self.ways.pop(0))
 
     def speed(self):
-        """Bytes per second from the card to this computer, rather too low than too high. Each way has its own."""
+        """Bytes per second from the card to this computer, rather too low than too high. Each way has its own, and
+        it changes with the hours. That a measurement fails is no reason to end a render."""
         way = self.ways[0]
-        if way not in self.speeds:
-            waits = []
-            for _ in range(3):
+        checked, speed = self.speeds.get(way, (0, 1e5))
+        if time.time() - checked > 600:
+            with suppress(RuntimeError, OSError, subprocess.TimeoutExpired):
+                waits = []
+                for _ in range(3):
+                    began = time.time()
+                    self.run("true", timeout=60)
+                    waits.append(time.time() - began)
                 began = time.time()
-                self.run("true", timeout=60)
-                waits.append(time.time() - began)
-            began = time.time()
-            got = self.run(
-                "timeout 20 sh -c 'base64 -w 0 /dev/urandom | head -c 10000000' || true", timeout=120
-            )
-            self.speeds[way] = max(1, len(got)) / max(0.1, time.time() - began - min(waits))
-        return self.speeds[way]
+                sample = "timeout 20 sh -c 'base64 -w 0 /dev/urandom | head -c 10000000' || true"
+                got = self.run(sample, timeout=120)
+                speed = max(1, len(got)) / max(0.1, time.time() - began - min(waits))
+            self.speeds[way] = time.time(), speed
+        return speed
+
+    def doubt(self):
+        """Measures again before the next answer."""
+        self.speeds = {way: (0, speed) for way, (_, speed) in self.speeds.items()}
 
     def send(self, path, command, timeout=900):
         with path.open("rb") as source:
@@ -555,7 +561,7 @@ def follow(vast, number, shell, end, keep, encode):
     """Shows the progress until the job ends; says whether the budget let it finish. A film that will not be ready in
     time stops early enough to copy its frames, however slow the connection. `keep`: they are wanted anyway.
     `encode`: seconds for each frame and million pixels, once all are drawn."""
-    seen, first, drawn, warned = "", None, None, False
+    seen, share, film = "", 1 if keep else FILM, None
 
     def ask():
         return shell.run(PROGRESS.format("/work"), timeout=60), shell.speed()
@@ -574,41 +580,51 @@ def follow(vast, number, shell, end, keep, encode):
                 last = shell.run("tail -c 1500 /work/log", timeout=60)
                 raise RuntimeError(f"the render failed ({code}): {last}")
             return True
-        film, ready, there, free = map(int, numbers.split())
         now = time.time()
-        if first and first[0] != film:
-            first, drawn, warned = None, None, False
+        current, ready, own, there, free = map(int, numbers.split())
+        if current != film:
+            film, first, drawn, warned, past, doubt = current, None, None, False, False, False
         if ready and not first:
-            first = film, now, ready, there  # The first frame takes much longer than the others.
-        # Unknown yet: how long the film still takes, and how many KB come on top of those that are there.
+            first = now, ready, own  # The first frame takes much longer than the others.
+        # Unknown yet: how long the film still takes, and how many KB its other frames need.
         rest, more, sure = math.inf, 0, False
         if first and (found := re.search(r" / (\d+) requested \D*(\d+), (\d+)", size)):
             frames, width, height = map(int, found.groups())
             coding = frames * width * height / 1e6 * encode
-            if ready >= frames:
+            if drawn or ready >= frames:  # Once the film is there, its frames go.
                 drawn = drawn or now
                 rest, sure = max(0, coding - (now - drawn)), True
-            elif ready > first[2]:
-                share = (frames - ready) / (ready - first[2])
-                rest, more = share * (now - first[1]) + coding, share * (there - first[3])
-                sure = ready - first[2] >= 10
-                if sure and more > free:
-                    need = math.ceil((there + more) / 1e6 * 1.2 + 10)
-                    raise RuntimeError(f"the film does not fit on the card, rent again with --disk {need}")
+            elif ready > first[1]:
+                left = (frames - ready) / (ready - first[1])
+                rest, more = left * (now - first[0]) + coding, left * (own - first[2])
+                sure = ready - first[1] >= 10
+                # The film gets encoded in one place and then copied to another.
+                need = more + (own + more) * FILM * 2 * bool(encode)
+                if sure and need > free:
+                    disk = math.ceil((there + need) / 1e6 * 1.2 + 10)
+                    raise RuntimeError(
+                        f"the film does not fit on the card, rent again with --disk {disk} at least"
+                    )
 
-        def copying(kb):
-            return max(RESERVE, kb * 1024 / speed * 1.2)
+        def until(kb, least):
+            return now + max(least, kb * 1024 / speed * 1.2)
 
-        # A film is much smaller than its frames.
-        late = now + rest + copying((there + more) * (1 if keep else 0.1)) > end
-        if late and sure and not warned:
+        copied = until(there, RESERVE)
+        # Once there is no time left to save all frames, only the film itself can still save the work.
+        fits = rest + until(there - own + (own + more) * share, 60 if past else RESERVE) <= end
+        if sure and not fits and not warned:
             log(
                 f"about {rest / 60:.0f} min to go, the budget ends before: only finished frames will come back"
             )
             warned = True
-        if late and now + copying(there) > end:
+        if fits or copied <= end:
+            past, doubt = copied > end, False
+            time.sleep(10)
+        elif doubt:
             return False
-        time.sleep(10)
+        else:  # One bad moment of the connection must not stop a render.
+            doubt = True
+            shell.doubt()
 
 
 def bring(shell, films, out, got):
@@ -664,13 +680,20 @@ def render(vast, a, options):
         log(f"packed {archive.stat().st_size / 1e6:.0f} MB")
         spent, tried = 0.0, set()
         offers = vast.offers(a.gpu, a.max_price, a.min_vram, a.country, a.disk, a.offer)
-        # Rather a little more an hour than a host that stops before the budget is used up.
-        for offer in sorted(
-            offers, key=lambda o: (o.get("duration") or math.inf) < a.budget / o["dph_total"] * 3600
-        ):
+        why = "no usable offer: choose another card from `offers`"
+
+        def price(offer):
+            """A host that stops before the budget is used up may cost a film. That is worth a little more."""
+            short = (offer.get("duration") or math.inf) < a.budget / offer["dph_total"] * 3600
+            return offer["dph_total"] * (1.1 if short else 1)
+
+        for offer in sorted(offers, key=price):
             if len(tried) == TRIES or offer.get("machine_id") in tried:
                 continue
             if (offer.get("duration") or math.inf) < RESERVE * 3:  # Its host stops soon.
+                continue
+            if (a.budget - spent) / offer["dph_total"] * 3600 < RESERVE * 3:
+                why = f"the {'rest of the ' if tried else ''}budget is too small for this graphics card"
                 continue
             tried.add(offer.get("machine_id"))
             began = time.time()
@@ -685,7 +708,7 @@ def render(vast, a, options):
             # Without traffic, at most $0.02 per GB.
             cost = spent + (time.time() - began) / 3600 * offer["dph_total"]
             return dict(result, out=str(a.out), gpu=offer["gpu_name"], cost_usd=round(cost, 2))
-    raise ValueError("no usable offer: choose another card from `offers`")
+    raise ValueError(why)
 
 
 def cheapest(offers):
@@ -734,8 +757,6 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
     """One rental from beginning to end."""
     price = offer["dph_total"]
     seconds = min(budget / price * 3600, offer.get("duration") or math.inf)
-    if seconds < RESERVE * 3:
-        raise ValueError("the budget is too small for this graphics card")
     # Not the monotonic clock: it stands still while this computer sleeps, the rental does not.
     began = time.time()
     end = began + seconds
@@ -792,8 +813,9 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
                     return False
 
             try:
-                single = any(option.startswith(("--frames", "--shots")) for option in options)
-                encode = 0 if single else ENCODE * (3 if "--hdr" in options else 1)
+                # The studio takes shortened options too.
+                single = any(option.startswith(("--fr", "--sho")) for option in options)
+                encode = 0 if single else ENCODE * (3 if "--hd" in map(lambda o: o[:4], options) else 1)
                 finished = follow(vast, number, shell, end, a.frames or single, encode)
                 rendered = time.time() - started
             except KeyboardInterrupt:
