@@ -98,6 +98,10 @@ class OrchestraTest(unittest.TestCase):
         result, _ = self.play(film(voices=[{"instrument": "organ", "at": 0, "play": "A5/1"}]))
         self.assertIn("semitones", result["review"][0])
 
+    def test_score_too_quiet_to_measure_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "too quiet"):
+            self.play(film(voices=[{"instrument": "organ", "at": 0, "play": "A4/1", "gain_db": -60}]))
+
     def test_same_score_same_track(self):
         self.assertEqual(self.play(film())[0]["sha256"], self.play(film())[0]["sha256"])
 

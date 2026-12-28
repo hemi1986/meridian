@@ -474,6 +474,8 @@ def perform(score_path, library, index_path, out):
     if not np.abs(track).max() > 0:
         raise ValueError("the score is silent")
     track = signal.sosfilt(signal.butter(2, 28, "highpass", fs=RATE, output="sos"), track, axis=0)
+    if not np.isfinite(loudness(track)):
+        raise ValueError("the score is too quiet to be measured, raise gain_db")
     # The limiter takes loudness away, so the gain needs a few rounds.
     boost = 10 ** ((score.loudness - loudness(track)) / 20)
     for _ in range(4):
