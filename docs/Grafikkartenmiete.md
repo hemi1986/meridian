@@ -4,7 +4,7 @@ Ohne passende Grafikkarte rechnet Meridian mit [LLVMpipe](Softwarebetrieb.md) au
 
 ## Vorbereiten
 
-Lege bei Vast.ai ein Guthaben und einen API-Schlüssel an. Setze ihn als Umgebungsvariable `VAST_API_KEY`.
+Lade bei Vast.ai nur so viel Guthaben auf, wie du ausgeben willst. Eine hinterlegte Kreditkarte belastet der Dienst von selbst, wenn es leer ist. Lege einen API-Schlüssel an und setze ihn als Umgebungsvariable `VAST_API_KEY`.
 
 Das Werkzeug braucht Python 3.12 und `ssh`, keine weiteren Pakete. Beides steckt auch im [Container](Container.md). Den SSH-Schlüssel für die Verbindung erzeugt es selbst und löscht ihn am Ende. Mit `--identity` nimmt es einen eigenen ohne Passphrase, die `.pub`-Datei liegt daneben.
 
@@ -15,7 +15,7 @@ python -m tools.vast offers
 python -m tools.vast offers --gpu RTX_5090 --country DE,NL,NO
 ```
 
-`offers` mietet nichts. Ohne `--gpu` zeigt es von jeder Grafikkarte das günstigste Angebot mit Nummer, Speicher, Stundenpreis und Land, mit `--gpu` die zehn günstigsten Angebote dieser Karte. `--max-price 0.5` und `--min-vram 24` grenzen weiter ein, `--json` liefert dasselbe für Programme.
+`offers` mietet nichts. Ohne `--gpu` zeigt es von jeder Grafikkarte das günstigste Angebot mit Nummer, Speicher, Stundenpreis und Land, mit `--gpu` die zehn günstigsten Angebote dieser Karte. Der Preis enthält die 40 GB Speicherplatz, die das Werkzeug mietet. `--max-price 0.5` und `--min-vram 24` grenzen weiter ein, `--json` liefert dasselbe für Programme.
 
 ## Mieten und rendern
 
@@ -31,7 +31,7 @@ Oder nenne nur die Karte, dann nimmt das Werkzeug ihr günstigstes Angebot:
 python -m tools.vast render Kurzfilm --gpu RTX_4090 --out .work\miete --budget 2 -- --profile master
 ```
 
-Eins von beiden ist Pflicht. Alles nach `--` geht unverändert an `studio.py render`. Beginne mit wenigen Bildern, zum Beispiel `-- --profile master --frames 0:3`, und rechne die Zeit aus `render.json` hoch.
+Eins von beiden ist Pflicht. Alles nach `--` geht unverändert an `studio.py render`. Beginne mit wenigen Bildern, zum Beispiel `-- --profile master --frames 0:3`, und rechne die Zeit aus `render.json` hoch. Eine solche Auswahl ergibt keinen Film, die Bilder kommen einzeln zurück.
 
 Teilen sich mehrere Projekte einen Ordner, nenne sie einzeln. Sie laufen nacheinander auf derselben Grafikkarte:
 
@@ -39,17 +39,29 @@ Teilen sich mehrere Projekte einen Ordner, nenne sie einzeln. Sie laufen nachein
 python -m tools.vast render Reihe --film teil-1 --film teil-2 --gpu RTX_4090 --out .work\miete --budget 3 --frames -- --height 1080 --samples 16
 ```
 
-Je Film entstehen in `--out` der Ordner `render` und `render.json`, mit `--frames` vor dem `--` auch die Einzelbilder. `doctor.json` nennt die Grafikkarte. Meldet sich dort nur LLVMpipe, bricht der Lauf ab.
+Je Film entstehen in `--out` der Ordner `render` und `render.json`, mit `--frames` vor dem `--` auch die Einzelbilder unter `frames`. `doctor.json` nennt die Grafikkarte. Meldet sich dort nur LLVMpipe, bricht der Lauf ab.
+
+Endet das Rendern vorher, weil das Budget aufgebraucht ist, ein Fehler auftritt oder du Strg+C drückst, holt das Werkzeug alle bis dahin fertigen Bilder nach `frames`. Mit derselben Fassung von Meridian und denselben Optionen rechnet jede andere Grafikkarte damit weiter, `--llvmpipe` dagegen fängt von vorn an:
+
+```powershell
+python studio.py render Kurzfilm --profile master --cache .work\miete --out .work\film
+```
+
+Hast du Filme mit `--film` genannt, gehört ihr Name dazu, etwa `--cache .work\miete\teil-2`. Ein zweites Strg+C bricht auch das Kopieren ab. Die Miete endet trotzdem.
 
 Manche Vermieter richten den Treiber nur zum Rechnen ein, OpenGL fehlt dann. Manche Angebote sind schon vergeben und stehen trotzdem noch in der Liste. Mit `--gpu` probiert das Werkzeug das nächste Angebot derselben Karte, höchstens vier. Mit `--offer` bricht es ab, und du suchst ein anderes aus. Die Zeit dafür zählt zum Budget.
 
 ## Kosten
 
-- `--budget` ist die Obergrenze für die Miete in US-Dollar. Fünf Minuten vor dem Ende endet das Rendern, und das Werkzeug holt, was fertig ist. `ok` ist dann `false`.
+- `--budget` ist die Obergrenze für die Miete in US-Dollar, über alle ausprobierten Karten hinweg. Fünf Minuten vor dem Ende endet das Rendern, und das Werkzeug holt, was fertig ist. `ok` ist dann `false`. Reichen die fünf Minuten für sehr viele große Bilder nicht, behältst du die schon kopierten. Filme kommen vor Einzelbildern.
 - Der Datenverkehr kommt hinzu. Angeboten werden nur Karten, bei denen er höchstens 0,02 $ je GB kostet.
-- Die Miete endet auch nach einem Fehler oder Strg+C. Verliert dein Computer die Verbindung, beendet sie sich beim Erreichen des Budgets selbst.
-- `python -m tools.vast down` beendet übrig gebliebene Mieten dieses Werkzeugs. Andere bleiben unberührt.
+- Fehlt `ssh`, `scene.yaml` oder das Schreibrecht in `--out`, meldet das Werkzeug das vor der Miete.
+- Die Miete endet auch nach einem Fehler, nach Strg+C und wenn du das Fenster schließt. Das Werkzeug fragt so lange nach, bis sie nicht mehr in der Liste steht. Gelingt das nicht, sagt es das.
+- Zusätzlich beendet die Miete sich beim Erreichen des Budgets selbst, auch wenn dein Computer aus ist. Bevor das Werkzeug rendert, prüft es, ob diese Sicherung läuft. Sonst gibt es die Karte zurück.
+- Lass deinen Computer bis zum Ende wach. Schläft er ein, wartet die fertige Karte auf ihn, und du bezahlst sie. Ist das Budget vorher aufgebraucht, sind die Ergebnisse verloren.
+- Ob eine Grafikkarte hängt, erkennt das Werkzeug nicht. Wähle das Budget so, dass du es notfalls ganz verlieren kannst.
+- `python -m tools.vast down` beendet übrig gebliebene Mieten dieses Werkzeugs, auch eine, die gerade noch rendert. Andere bleiben unberührt. Prüfe nach einer Fehlermeldung zusätzlich auf [cloud.vast.ai](https://cloud.vast.ai/instances/), dass nichts mehr läuft.
 
 ## Was du hochlädst
 
-Die gemietete Grafikkarte steckt im Rechner einer fremden Person, die auf die Daten zugreifen könnte. Lade nur Material hoch, das du weitergeben darfst. Der ganze angegebene Ordner wird kopiert, ohne `.env`-Dateien, `.git` und Caches. Ein Link, der aus dem Ordner hinausführt, führt zum Abbruch. Der API-Schlüssel bleibt auf deinem Computer.
+Die gemietete Grafikkarte steckt im Rechner einer fremden Person, die auf die Daten zugreifen könnte. Lade nur Material hoch, das du weitergeben darfst. Der ganze angegebene Ordner wird kopiert, ohne `.env`-Dateien, `.git` und Caches. Links werden wie ihr Ziel behandelt: Einer auf eine `.env`-Datei wird ausgelassen, einer aus dem Ordner hinaus führt vor der Miete zum Abbruch. Dein SSH-Agent wird nicht weitergereicht. Der API-Schlüssel bleibt auf deinem Computer.

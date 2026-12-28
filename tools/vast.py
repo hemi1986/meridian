@@ -9,13 +9,19 @@ Vast.ai only.
 import argparse
 import json
 import os
+import re
+import secrets
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import time
+from contextlib import contextmanager, suppress
+from http.client import HTTPException
 from pathlib import Path, PurePosixPath
 from urllib.error import HTTPError
 from urllib.parse import quote
@@ -29,6 +35,8 @@ PYTHON = "/venv/main/bin/python"
 LABEL = "meridian-render"
 CODE = ("studio.py", "requirements.txt", "meridian", "schemas")
 SKIP = {".git", ".meridian", ".work", ".venv", "__pycache__", "node_modules"}
+MAX_PRICE = 0.8  # US dollars per hour, unless --max-price says otherwise.
+DISK = 40  # GB. Storage costs money too, so the offers are priced with it.
 TRIES = 4  # Offers of the chosen card one after the other, until one can draw.
 RESERVE = 300  # Seconds before the end of the budget in which only the results are copied.
 DEAD = {"exited", "offline", "unknown"}
@@ -38,21 +46,40 @@ GRAPHICS = """ldconfig -p | grep -q libEGL_nvidia.so.0 || exit 0; echo yes
 file=/usr/share/glvnd/egl_vendor.d/10_nvidia.json; mkdir -p $(dirname $file)
 [ -e $file ] || echo '{"file_format_version": "1.0.0", "ICD": {"library_path": "libEGL_nvidia.so.0"}}' > $file"""
 # Goes on by itself. Every output is redirected: one that stays open would keep the connection waiting for the end.
+# sshd makes this shell the leader of a process group, and the job stays in it.
 START = """cd {0} || exit 1
+echo $$ > group
 nohup sh -c 'bash -o pipefail job.sh > log 2>&1; echo $? > done' < /dev/null > /dev/null 2>&1 &"""
-# First the exit code, empty until the end, then the last line of the log.
+# First the exit code, empty until the end, then the last line of the log. A job that left no code, as after a restart
+# of the host, is `gone`: waiting for it would use up the whole budget.
 PROGRESS = """cd {0} || exit 1
+kill -s 0 -- -$(cat group) 2>/dev/null || [ -s done ] || echo gone > done
 echo $(cat done 2>/dev/null); tail -n 1 log | cut -c1-300"""
-# Runs beside the rented card. The key there may only touch this one rental.
+STOP = """group=$(cat {0}/group 2>/dev/null) && kill -s TERM -- -$group 2>/dev/null &&
+for i in 1 2 3 4 5 6; do sleep 0.5; kill -s 0 -- -$group 2>/dev/null || break; done
+[ -z "$group" ] || kill -s KILL -- -$group 2>/dev/null"""
+# The films first: should the time run out, only single frames are missing.
+RESULTS = """cd {0}/out && {{ find . -type f ! -path '*/frames/*'; find . -type f -path '*/frames/*'; }} |
+tar -cf - --exclude='.pending-*' -T -"""
+# Runs beside the rented card. The key there may only touch this one rental. The end is kept in a file: a host that
+# restarts runs this again, but the budget does not start anew.
 WATCHDOG = """import os, time, urllib.request as r
-time.sleep({seconds})
 url = "{api}/v0/instances/" + os.environ["CONTAINER_ID"] + "/"
 head = {{"Authorization": "Bearer " + os.environ["CONTAINER_API_KEY"]}}
+if not os.path.exists("/watchdog.end"):
+    open("/watchdog.end", "w").write(str(time.time() + {seconds}))
+time.sleep(max(0, float(open("/watchdog.end").read()) - time.time()))
 while True:
     try: r.urlopen(r.Request(url, method="DELETE", headers=head), timeout=30)
     except Exception as e: print(e, flush=True)
     time.sleep(60)
 """
+# The card may let the key in before it starts the watchdog.
+ARMED = """for i in $(seq 30); do
+[ -s /watchdog.end ] && kill -s 0 $(cat /watchdog.pid) && echo yes && break; sleep 2; done"""
+STOPS = [
+    getattr(signal, name) for name in ("SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK") if hasattr(signal, name)
+]
 
 
 class Unusable(RuntimeError):
@@ -60,7 +87,24 @@ class Unusable(RuntimeError):
 
 
 def log(text):
-    print(text, file=sys.stderr, flush=True)
+    """The window may be closed by now, and that must not keep a rental from ending. Some text comes from the card."""
+    with suppress(OSError, ValueError):
+        print("".join(c for c in text if c.isprintable() or c == "\n"), file=sys.stderr, flush=True)
+
+
+@contextmanager
+def held():
+    """Ctrl+C has to wait: stopping here would leave a rental behind that nobody ends. Tells whether it came."""
+    came = []
+    before = {name: signal.getsignal(name) for name in STOPS}
+    before = {name: handler for name, handler in before.items() if handler not in (None, signal.SIG_IGN)}
+    for name in before:
+        signal.signal(name, lambda *_: came.append(True))
+    try:
+        yield came
+    finally:
+        for name, handler in before.items():
+            signal.signal(name, handler)
 
 
 class Vast:
@@ -70,22 +114,34 @@ class Vast:
     def call(self, method, path, body=None):
         head = {"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"}
         data = None if body is None else json.dumps(body).encode()
+        said = f"Vast.ai {method} {path}"
         try:
             with self.send(Request(API + path, data, head, method=method), timeout=60) as answer:
-                text = answer.read()
+                found = json.loads(answer.read() or "{}")
+            if not isinstance(found, dict):
+                raise ValueError("an answer of another kind")
+            return found
         except HTTPError as exc:
-            text = exc.read(300).decode(errors="replace")
+            text = ""
+            with suppress(OSError, HTTPException):
+                text = exc.read(300).decode(errors="replace")
             # The list may still show an offer that nobody can rent any more.
-            kind = Unusable if "no_such_ask" in text else RuntimeError
-            raise kind(f"Vast.ai {method} {path}: {exc.code} {text}")
-        return json.loads(text) if text else {}
+            if method == "PUT" and (exc.code in (404, 410) or "no_such_ask" in text):
+                kind = Unusable
+            else:
+                # Busy or broken over there: worth another try, and the request may have worked all the same.
+                kind = ConnectionError if exc.code == 429 or exc.code >= 500 else RuntimeError
+            raise kind(f"{said}: {exc.code} {text}")
+        except (HTTPException, ValueError) as exc:
+            raise ConnectionError(f"{said}: {exc}")
 
-    def offers(self, gpu=None, max_price=0.8, min_vram=8, country=None, only=None):
+    def offers(self, gpu=None, max_price=None, min_vram=8, country=None, only=None):
         """The cheapest first. A chosen offer is asked for by its number alone: the list changes with every call."""
         if only is not None:
             wanted = dict(ask_contract_id=dict(eq=only))
+            wanted |= dict(dph_total=dict(lte=max_price)) if max_price else {}
         else:
-            wanted = dict(dph_total=dict(lte=max_price), gpu_ram=dict(gte=min_vram * 1000))
+            wanted = dict(dph_total=dict(lte=max_price or MAX_PRICE), gpu_ram=dict(gte=min_vram * 1000))
             wanted |= dict(gpu_name={"in": gpu}) if gpu else {}
             wanted |= dict(geolocation={"in": country}) if country else {}
         return self.call(
@@ -99,7 +155,8 @@ class Vast:
                 rented=dict(eq=False),
                 num_gpus=dict(eq=1),
                 cpu_cores_effective=dict(gte=8),
-                disk_space=dict(gte=40),
+                disk_space=dict(gte=DISK),
+                allocated_storage=DISK,
                 inet_down=dict(gte=300),
                 inet_up=dict(gte=100),
                 inet_up_cost=dict(lte=0.02),
@@ -111,31 +168,52 @@ class Vast:
             ),
         ).get("offers", [])
 
-    def rent(self, offer, seconds):
+    def rent(self, offer, seconds, label):
         script = WATCHDOG.format(seconds=int(seconds), api=API)
-        start = f"nohup python3 -c {shlex.quote(script)} > /watchdog.log 2>&1 &"
-        answer = self.call(
-            "PUT",
-            f"/v0/asks/{offer}/",
-            dict(
-                client_id="me",
-                image=IMAGE,
-                # Without `graphics` the container gets CUDA but no OpenGL driver.
-                env=dict(NVIDIA_DRIVER_CAPABILITIES="all"),
-                onstart=start,
-                runtype="ssh_direc ssh_proxy",
-                disk=40,
-                label=LABEL,
-            ),
+        start = f"nohup python3 -c {shlex.quote(script)} > /watchdog.log 2>&1 & echo $! > /watchdog.pid"
+        wanted = dict(
+            client_id="me",
+            image=IMAGE,
+            # Without `graphics` the container gets CUDA but no OpenGL driver.
+            env=dict(NVIDIA_DRIVER_CAPABILITIES="all"),
+            onstart=start,
+            runtype="ssh_direc ssh_proxy",
+            disk=DISK,
+            label=label,
+            # Rather no rental than one that waits for its card and costs storage.
+            cancel_unavail=True,
         )
-        if not answer.get("new_contract"):
-            raise RuntimeError(f"offer {offer} is gone, choose another one")
-        return answer["new_contract"]
+        try:
+            number = self.call("PUT", f"/v0/asks/{offer}/", wanted).get("new_contract")
+        except OSError as exc:
+            # Only the answer is lost for sure. The label tells whether there is a rental.
+            number = self.find(label)
+            if not number:
+                raise RuntimeError(
+                    f"no answer for offer {offer} and no sign of a rental ({exc}). Make sure with "
+                    "`python -m tools.vast down`: one that runs all the same costs money until the budget is used up"
+                )
+        if not number:
+            raise Unusable(f"offer {offer} is gone")
+        return number
+
+    def find(self, label):
+        for wait in (0, 5, 10, 20):
+            time.sleep(wait)
+            with suppress(Exception):
+                for number in self.mine(re.escape(label)):
+                    return number
+
+    def mine(self, label=f"{LABEL}(-[0-9a-f]{{8}})?"):
+        """The rentals of this tool, by their label."""
+        return [i["id"] for i in self.instances() if re.fullmatch(label, i.get("label") or "")]
 
     def instances(self):
         found, after = [], ""
         while True:
             page = self.call("GET", "/v1/instances/" + (f"?after_token={quote(after)}" if after else ""))
+            if "instances" not in page:
+                raise ConnectionError("Vast.ai sent no list of rentals")
             found += page["instances"]
             after = page.get("next_token")
             if not after:
@@ -148,14 +226,19 @@ class Vast:
     def destroy(self, number):
         """Asks until the rental is really over: only then it costs nothing any more."""
         for wait in (2, 5, 10, 20, 40, 60):
+            trouble = "still in the list"
             try:
-                self.call("DELETE", f"/v0/instances/{number}/")
+                with suppress(RuntimeError):  # It may have ended itself already: the list tells.
+                    self.call("DELETE", f"/v0/instances/{number}/")
                 if all(i["id"] != number for i in self.instances()):
                     return
-            except (OSError, RuntimeError) as exc:
-                log(f"ending rental {number}: {exc}")
+            except Exception as exc:  # Whatever it is, giving up would cost money.
+                trouble = exc
+            log(f"ending rental {number}: {trouble}")
             time.sleep(wait)
-        raise RuntimeError(f"rental {number} still runs and costs money: end it on cloud.vast.ai")
+        raise RuntimeError(
+            f"rental {number} still runs and costs money: end it with `python -m tools.vast down` or on cloud.vast.ai"
+        )
 
 
 def address(instance):
@@ -169,20 +252,33 @@ def address(instance):
 
 
 def pack(target, root, code=HOME):
-    """The studio's code and the folder. A link that leaves the folder is refused, nothing else follows it."""
+    """The studio's code and the folder. A link that leaves the folder is refused, skipped folders are not looked at."""
     root = Path(root).resolve()
 
     def keep(item):
         parts = PurePosixPath(item.name).parts
         return None if SKIP & set(parts) or parts[-1].startswith(".env") else item
 
-    for path in root.rglob("*"):
-        if path.is_symlink() and not path.resolve().is_relative_to(root):
-            raise ValueError(f"{path.relative_to(root)} leads out of the folder")
+    def inside(item):
+        if keep(item) is None:
+            return None
+        path = root.joinpath(*PurePosixPath(item.name).parts[1:])
+        real, name = path.resolve(), path.relative_to(root)
+        if not real.is_relative_to(root):
+            raise ValueError(f"{name} leads out of the folder")
+        if path.is_symlink() and real in [folder.resolve() for folder in path.parents]:
+            raise ValueError(f"{name} leads back to a folder it lies in")
+        return None if real.name.startswith(".env") else item
+
     with tarfile.open(fileobj=target, mode="w|gz", dereference=True) as tar:
         for name in CODE:
             tar.add(code / name, f"studio/{name}", filter=keep)
-        tar.add(root, "input", filter=keep)
+        tar.add(root, "input", filter=inside)
+
+
+def places(film):
+    """Where the rented card puts a film, and where the frames lie until it is done."""
+    return PurePosixPath("/work/out", film), PurePosixPath("/work/cache", film)
 
 
 def job(films, options, frames):
@@ -196,20 +292,33 @@ def job(films, options, frames):
         "fi",
     ]
     for film in films:
-        place = PurePosixPath("/work/out", film)
-        cache = PurePosixPath("/work/cache", film)
+        place, cache = places(film)
         command = [PYTHON, "studio.py", "render", str(PurePosixPath("/work/input", film)), *options]
         command += ["--cache", str(cache), "--out", str(place / "render"), "--json"]
         lines += [f"echo film {shlex.quote(film)}", f"mkdir -p {shlex.quote(str(place))}"]
         lines += [f"{shlex.join(command)} | tee {shlex.quote(str(place / 'render.json'))}"]
-        if frames:
-            lines += [f"cp -r {shlex.quote(str(cache / 'frames'))} {shlex.quote(str(place / 'frames'))}"]
+        if not frames:
+            # The film is there, so nobody needs its frames. A selection such as --frames 0:3 makes no film.
+            film, single = shlex.quote(str(place / "render")), shlex.quote(str(cache / "frames"))
+            lines += [f"[ ! -d {film} ] || rm -rf {single}"]
     return "\n".join(lines) + "\n"
 
 
+def gather(films):
+    """Stops the job and puts the frames that are left beside the films: they are paid for."""
+    lines = [STOP.format("/work"), "mkdir -p /work/out"]
+    for film in films:
+        place, cache = (shlex.quote(str(path)) for path in places(film))
+        lines += [f"[ ! -d {cache}/frames ] || {{ mkdir -p {place} && mv {cache}/frames {place}/; }}"]
+    return "\n".join(lines) + "\ntrue\n"
+
+
 class Shell:
-    def __init__(self, host, port, identity, known):
-        self.base = ["ssh", "-p", str(port), "-o", f"UserKnownHostsFile={known}"]
+    def __init__(self, host, port, identity, known, until):
+        """Nothing here takes longer than `until`. The computer over there belongs to a stranger, so it gets no SSH
+        agent and no tunnel, whatever ~/.ssh/config says."""
+        self.until = until
+        self.base = ["ssh", "-a", "-x", "-p", str(port), "-o", f"UserKnownHostsFile={known}"]
         self.base += [
             "-o",
             "StrictHostKeyChecking=accept-new",
@@ -219,68 +328,104 @@ class Shell:
             "ConnectTimeout=15",
         ]
         self.base += ["-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=4", "-o", "LogLevel=ERROR"]
+        self.base += ["-o", "ClearAllForwardings=yes"]
         self.base += ["-o", "IdentitiesOnly=yes", "-i", str(identity), f"root@{host}"]
 
     def run(self, command, stdin=None, check=True, timeout=900):
+        left = self.until - time.time()
+        if left <= 0:
+            raise RuntimeError("the budget is used up")
         done = subprocess.run(
-            [*self.base, command], stdin=stdin or subprocess.DEVNULL, capture_output=True, timeout=timeout
+            [*self.base, command],
+            stdin=stdin or subprocess.DEVNULL,
+            capture_output=True,
+            timeout=min(timeout, left),
         )
         if check and done.returncode:
             raise RuntimeError(f"{command[:60]}: {done.stderr.decode(errors='replace')[-600:]}")
         return done.stdout.decode(errors="replace")
 
     def fetch(self, out):
-        """The filter `data` keeps a foreign computer from writing outside the folder."""
+        """The filter `data` keeps a foreign computer from writing outside the folder. Files arrive one by one, so a
+        connection that breaks leaves the first ones."""
         out.mkdir(parents=True, exist_ok=True)
-        with subprocess.Popen([*self.base, "tar -cf - -C /work/out ."], stdout=subprocess.PIPE) as process:
-            with tarfile.open(fileobj=process.stdout, mode="r|") as tar:
-                tar.extractall(out, filter="data")
+        with subprocess.Popen([*self.base, RESULTS.format("/work")], stdout=subprocess.PIPE) as process:
+            end = threading.Timer(max(1, self.until - time.time()), process.kill)
+            end.start()
+            try:
+                with tarfile.open(fileobj=process.stdout, mode="r|") as tar:
+                    tar.extractall(out, filter="data")
+            finally:
+                end.cancel()
         if process.returncode:
             raise RuntimeError("copying the results failed")
 
 
-def reach(vast, number, public, identity, known, patience=600):
+def reach(vast, number, public, identity, known, until, patience=600):
     """Waits until the rented card is ready and lets the key in."""
-    end, attached = time.monotonic() + patience, False
-    while time.monotonic() < end:
-        instance = vast.instance(number) or {}
-        state = instance.get("actual_status")
-        if state in DEAD:
-            raise Unusable(f"the rented card is {state}: {instance.get('status_msg')}")
-        if not attached:
-            vast.call("POST", f"/v0/instances/{number}/ssh/", dict(ssh_key=public))
-            attached = True
+    end, attached, denied = min(until, time.time() + patience), False, 0
+    while time.time() < end:
+        try:
+            instance = vast.instance(number) or {}
+            state = instance.get("actual_status")
+            if state in DEAD:
+                raise Unusable(f"the rented card is {state}: {instance.get('status_msg')}")
+            if not attached:
+                vast.call("POST", f"/v0/instances/{number}/ssh/", dict(ssh_key=public))
+                attached = True
+        except OSError as exc:
+            log(f"{exc}, trying again")
+            time.sleep(10)
+            continue
         where = address(instance) if state == "running" else None
         if where:
-            shell = Shell(*where, identity, known)
+            shell = Shell(*where, identity, known, until)
             try:
                 shell.run("true", timeout=30)
                 return shell
-            except (RuntimeError, subprocess.TimeoutExpired):
-                pass
+            except (RuntimeError, subprocess.TimeoutExpired) as exc:
+                denied += "Permission denied" in str(exc)
+                # Two minutes are enough for the key. The next card would not take it either.
+                if denied > 12:
+                    raise RuntimeError(
+                        f"the rented card refuses the key {identity}: does it need a passphrase?"
+                    )
         time.sleep(10)
     raise Unusable("the rented card did not start in time")
 
 
-def follow(shell, deadline):
-    """Shows the progress until the job ends; says whether the budget let it finish."""
-    seen, misses = "", 0
-    while time.monotonic() < deadline:
+def persist(vast, number, until, action, most=10):
+    """Tries again after a lost connection. While this computer is offline the card goes on and costs the same, so
+    only a card that is gone or stays silent is given up."""
+    misses = 0
+    while True:
         try:
-            code, _, text = shell.run(PROGRESS.format("/work"), timeout=60).partition("\n")
-            misses = 0
-        except (RuntimeError, subprocess.TimeoutExpired):
-            misses += 1
-            if misses > 10:
+            return action()
+        except (RuntimeError, tarfile.TarError, subprocess.TimeoutExpired) as exc:
+            try:
+                there = vast.instance(number)
+                misses += 1
+            except OSError:
+                there = True
+            if not there or misses > most or time.time() + 10 > until:
                 raise
-            time.sleep(10)
-            continue
+            log(f"{exc}, trying again")
+        time.sleep(10)
+
+
+def follow(vast, number, shell, deadline):
+    """Shows the progress until the job ends; says whether the budget let it finish."""
+    seen = ""
+    while time.time() < deadline:
+        answer = persist(vast, number, deadline, lambda: shell.run(PROGRESS.format("/work"), timeout=60))
+        code, _, text = answer.partition("\n")
         if text != seen:
             log(text.strip())
             seen = text
         if code:
             if code != "0":
-                raise RuntimeError(f"the render failed: {shell.run('tail -c 1500 /work/log', timeout=60)}")
+                last = shell.run("tail -c 1500 /work/log", timeout=60)
+                raise RuntimeError(f"the render failed ({code}): {last}")
             return True
         time.sleep(10)
     return False
@@ -296,31 +441,51 @@ def key_pair(identity, folder):
     return identity, Path(f"{identity}.pub").read_text(encoding="utf-8").strip()
 
 
+def bring(shell, films, out):
+    shell.run(gather(films), timeout=60)
+    shell.fetch(out)
+
+
 def render(vast, a, options, identity, public):
+    """What can go wrong on this computer goes wrong before the rental, while it costs nothing."""
     if a.out.exists() and any(a.out.iterdir()):
         raise ValueError("choose a new or empty folder for --out")
-    films = a.film or ["."]
+    if not shutil.which("ssh"):
+        raise ValueError("install ssh, it is not on the PATH")
+    films = list(dict.fromkeys(a.film or ["."]))
     for film in films:
         if (
             not (a.folder / film).resolve().is_relative_to(a.folder.resolve())
-            or not (a.folder / film).is_dir()
+            or not (a.folder / film / "studio/scene.yaml").is_file()
         ):
-            raise ValueError(f"{film} is no folder inside {a.folder}")
-    spent, tried = 0.0, set()
-    for offer in vast.offers(a.gpu, a.max_price, a.min_vram, a.country, a.offer):
-        if len(tried) == TRIES or offer.get("machine_id") in tried:
-            continue
-        tried.add(offer.get("machine_id"))
-        began = time.monotonic()
-        try:
-            result = session(vast, offer, a.budget - spent, public, identity, films, a, options)
-        except Unusable as exc:
-            log(f"{exc}")
-            spent += (time.monotonic() - began) / 3600 * offer["dph_total"]
-            continue
-        # Without traffic, at most $0.02 per GB.
-        cost = spent + (time.monotonic() - began) / 3600 * offer["dph_total"]
-        return dict(result, out=str(a.out), gpu=offer["gpu_name"], cost_usd=round(cost, 2))
+            raise ValueError(f"{film} is no film inside {a.folder}: it needs studio/scene.yaml")
+    a.out.mkdir(parents=True, exist_ok=True)
+    tempfile.TemporaryFile(dir=a.out).close()
+    left = vast.mine()
+    if left:
+        log(f"still rented and costing money: {left}. `python -m tools.vast down` ends what was left over")
+    with tempfile.TemporaryDirectory() as folder:
+        archive = Path(folder) / "input.tar.gz"
+        with archive.open("wb") as target:
+            pack(target, a.folder)
+        log(f"packed {archive.stat().st_size / 1e6:.0f} MB")
+        spent, tried = 0.0, set()
+        for offer in vast.offers(a.gpu, a.max_price, a.min_vram, a.country, a.offer):
+            if len(tried) == TRIES or offer.get("machine_id") in tried:
+                continue
+            tried.add(offer.get("machine_id"))
+            began = time.time()
+            try:
+                result = session(
+                    vast, offer, a.budget - spent, public, identity, films, a, options, archive
+                )
+            except Unusable as exc:
+                log(f"{exc}")
+                spent += (time.time() - began) / 3600 * offer["dph_total"]
+                continue
+            # Without traffic, at most $0.02 per GB.
+            cost = spent + (time.time() - began) / 3600 * offer["dph_total"]
+            return dict(result, out=str(a.out), gpu=offer["gpu_name"], cost_usd=round(cost, 2))
     raise ValueError("no usable offer: choose another card from `offers`")
 
 
@@ -353,24 +518,33 @@ def table(offers):
     )
 
 
-def session(vast, offer, budget, public, identity, films, a, options):
+def session(vast, offer, budget, public, identity, films, a, options, archive):
     """One rental from beginning to end."""
     price = offer["dph_total"]
     seconds = budget / price * 3600
     if seconds < RESERVE * 3:
         raise ValueError("the budget is too small for this graphics card")
-    began = time.monotonic()
-    number = vast.rent(offer["id"], seconds)
-    log(f"rented {offer['gpu_name']} for ${price:.3f}/h, at most {seconds / 60:.0f} min (rental {number})")
+    # Not the monotonic clock: it stands still while this computer sleeps, the rental does not.
+    began = time.time()
+    deadline = began + seconds - RESERVE
+    number = None
     try:
+        with held() as stopped:
+            try:
+                number = vast.rent(offer["id"], seconds, f"{LABEL}-{secrets.token_hex(4)}")
+            finally:
+                if stopped:
+                    raise KeyboardInterrupt
+        log(
+            f"rented {offer['gpu_name']} for ${price:.3f}/h, at most {seconds / 60:.0f} min (rental {number})"
+        )
         with tempfile.TemporaryDirectory() as folder:
-            shell = reach(vast, number, public, identity, Path(folder) / "known_hosts")
+            shell = reach(vast, number, public, identity, Path(folder) / "known_hosts", deadline)
+            if "yes" not in shell.run(ARMED, timeout=120):
+                raise Unusable("the rental could not end itself")
             if "yes" not in shell.run(GRAPHICS):
                 raise Unusable("the rented card has no OpenGL driver")
-            log(f"reached after {time.monotonic() - began:.0f} s, copying")
-            archive = Path(folder) / "input.tar.gz"
-            with archive.open("wb") as target:
-                pack(target, a.folder)
+            log(f"reached after {time.time() - began:.0f} s, copying")
             with archive.open("rb") as source:
                 shell.run("mkdir -p /work && tar -xzf - -C /work", stdin=source, timeout=1800)
             log("installing")
@@ -382,17 +556,24 @@ def session(vast, offer, budget, public, identity, films, a, options):
             script.write_bytes(job(films, options, a.frames).encode())
             with script.open("rb") as source:
                 shell.run("cat > /work/job.sh", stdin=source)
-            started = time.monotonic()
+            started = time.time()
             try:
                 shell.run(START.format("/work"), timeout=60)
-                finished = follow(shell, began + seconds - RESERVE)
-                rendered = time.monotonic() - started
+                finished = follow(vast, number, shell, deadline)
+                rendered = time.time() - started
             finally:
-                log("copying the results")
-                shell.fetch(a.out)
+                log(f"copying the results to {a.out}")
+                shell.until = began + seconds
+                persist(vast, number, shell.until, lambda: bring(shell, films, a.out), most=3)
     finally:
-        vast.destroy(number)
-        log(f"rental {number} ended")
+        if number:
+            with held() as stopped:
+                log(f"ending rental {number}")
+                vast.destroy(number)
+            used = time.time() - began
+            log(f"rental {number} ended after {used / 60:.0f} min, about ${used / 3600 * price:.2f}")
+            if stopped:  # Else the next card would follow one that was no use.
+                raise KeyboardInterrupt
     more = {} if finished else dict(reason="the budget is used up, the results are incomplete")
     return dict(ok=finished, render_s=round(rendered), **more)
 
@@ -401,7 +582,9 @@ def parser():
     p = argparse.ArgumentParser(prog="python -m tools.vast", description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="command", required=True)
     shared = argparse.ArgumentParser(add_help=False)
-    shared.add_argument("--max-price", type=float, default=0.8, help="most US dollars per hour")
+    shared.add_argument(
+        "--max-price", type=float, help=f"most US dollars per hour, else {MAX_PRICE} for a list"
+    )
     shared.add_argument("--min-vram", type=float, default=8, help="least memory of the card in GB")
     shared.add_argument("--country", type=lambda s: s.split(","), help="only there, such as DE,NL,NO")
     cards = dict(type=lambda s: s.replace("_", " ").split(","), metavar="CARD")
@@ -423,7 +606,7 @@ def parser():
     card.add_argument("--offer", type=int, help="exactly this offer, by its number from `offers`")
     card.add_argument("--gpu", **cards, help="the cheapest offer of this card, such as RTX_4090")
     c.add_argument("--identity", type=Path, help="SSH key, .pub beside it; else one only for this rental")
-    c.add_argument("--frames", action="store_true", help="also bring back the single frames")
+    c.add_argument("--frames", action="store_true", help="also bring back the frames of finished films")
     sub.add_parser("down", help="end rentals of this tool that were left over")
     return p
 
@@ -446,10 +629,14 @@ def main(argv=None, send=urlopen):
             fields = ("id", "gpu_name", "gpu_ram", "dph_total", "geolocation", "reliability", "inet_down")
             result = dict(ok=True, offers=[{f: o.get(f) for f in fields} for o in found])
         elif a.command == "down":
-            found = [i["id"] for i in vast.instances() if i.get("label") == LABEL]
+            found, left = vast.mine(), []
             for number in found:
-                vast.destroy(number)
-            result = dict(ok=True, destroyed=found)
+                try:
+                    vast.destroy(number)
+                except RuntimeError as exc:
+                    log(f"{exc}")
+                    left.append(number)
+            result = dict(ok=not left, destroyed=[n for n in found if n not in left], left=left)
         else:
             with tempfile.TemporaryDirectory() as folder:
                 result = render(vast, a, options, *key_pair(a.identity, folder))
@@ -460,6 +647,8 @@ def main(argv=None, send=urlopen):
 
 
 if __name__ == "__main__":
-    # Also when somebody ends this program, the rental has to end.
-    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    # Also when somebody ends this program or closes the window, the rental has to end.
+    for name in STOPS:
+        if signal.getsignal(name) != signal.SIG_IGN:
+            signal.signal(name, signal.default_int_handler)
     sys.exit(main())

@@ -234,6 +234,8 @@ Das ursprüngliche Projekt unter `projects/orbital` ist absichtlich auch ein gew
 | Speicher für wiederkehrende Bauteile messen und im Film teilen | [Instanzen](docs/Instanzen.md) |
 | CoreSlopper, lokale Komponenten, Timing, QA | [CoreSlopper](docs/CoreSlopper.md) |
 | Architektur, Tests, Ausbaustufen und Charaktere | [Entwicklung](docs/Entwicklung.md) |
+| Änderungen je Fassung | [Änderungen](CHANGELOG.md) |
+| Eine neue Fassung veröffentlichen | [Release](docs/Release.md) |
 | Bildquellen, Bearbeitungen und Nachweise | [Quellen](docs/Quellen.md) |
 
 ## Lizenz und Quellen
