@@ -1,19 +1,38 @@
-# As in .gitignore: own films, reference media, caches and keys never get into the image.
-# The last line that fits decides, so the general rules come after the projects.
-projects/*
+# Only what belongs to Meridian gets into the image, so a film beside it stays out. The last line that fits decides.
+*
+!.agents
+!.dockerignore
+!.gitattributes
+!.github
+!.gitignore
+!AGENTS.md
+!CHANGELOG.md
+!Dockerfile
+!LICENSE
+!README.md
+!archive.yaml
+!docs
+!fixtures
+!integrations
+!meridian
+!orbital.yaml
 !projects/orbital
 !projects/bandmaschine
+!pyproject.toml
+!requirements.txt
+!schemas
+!setup.cmd
+!studio.cmd
+!studio.py
+!tests
+!tools
+# As in .gitignore: reference media, caches and keys stay out there too.
 projects/*/assets/footage
 projects/*/studio/receipts
 projects/*/assets/references/*
 !projects/orbital/assets/references/earth.jpg
 !projects/orbital/assets/references/scope-clouds.jpg
 !projects/bandmaschine/assets/references/rc11ef59d0154.glb
-.git
-.work
-.venv
-.deps
-.ruff_cache
 **/.meridian
 **/__pycache__
 **/.env*
