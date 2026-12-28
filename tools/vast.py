@@ -35,7 +35,7 @@ IMAGE = "vastai/base-image:stock-ubuntu26.04-py312-2026-12-18"
 PYTHON = "/venv/main/bin/python"
 LABEL = "meridian-render"
 CODE = ("studio.py", "requirements.txt", "meridian", "schemas")
-SKIP = {".git", ".meridian", ".work", ".venv", "__pycache__", "node_modules"}
+SKIP = {".git", ".ssh", ".meridian", ".work", ".venv", "__pycache__", "node_modules"}
 MAX_PRICE = 0.8  # US dollars per hour, unless --max-price says otherwise.
 DISK = 40  # GB. Storage costs money too, so the offers are priced with it.
 TRIES = 4  # Offers of the chosen card one after the other, until one can draw.
@@ -83,17 +83,17 @@ RenderJob(p, profile(a))
 frame_list(p, a.frames, a.shots)
 """
 # Runs beside the rented card. The key there may only touch this one rental, and a first question shows that it works.
-# The end is kept in a file: a host that restarts runs this again, but the budget does not start anew. It counts from
-# the rental on, unless the clock over there is wrong.
+# The end is kept in a file: a host that restarts runs this again, but the budget does not start anew.
 WATCHDOG = """import os, time, urllib.request as r
 url = "{api}/v0/instances/" + os.environ["CONTAINER_ID"] + "/"
 head = {{"Authorization": "Bearer " + os.environ["CONTAINER_API_KEY"]}}
 if not os.path.exists("/watchdog.end"):
-    open("/watchdog.end", "w").write(str(min(time.time() + {seconds}, {end})))
-end, armed = float(open("/watchdog.end").read()), False
+    open("/watchdog.end", "w").write(str(time.time() + {seconds}))
+armed = False
 while True:
-    left = end - time.time()
+    left = 5
     try:
+        left = float(open("/watchdog.end").read()) - time.time()
         if left <= 0 or not armed:
             r.urlopen(r.Request(url, method="GET" if left > 0 else "DELETE", headers=head), timeout=30)
             armed = True
@@ -101,9 +101,11 @@ while True:
     except Exception as e: print(e, flush=True)
     time.sleep(5 if not armed else min(60, left) if left > 0 else 60)
 """
-# The card may let the key in before it starts the watchdog.
+# The card may let the key in before it starts the watchdog. Then it learns what is left of the budget: the time it
+# took to start counts too, and only its own clock matters.
 ARMED = """for i in $(seq 30); do
-[ -s /watchdog.armed ] && kill -s 0 $(cat /watchdog.pid) && echo yes && break; sleep 2; done"""
+[ -s /watchdog.armed ] && kill -s 0 $(cat /watchdog.pid) && echo $(($(date +%s) + {0})) > /watchdog.new &&
+mv /watchdog.new /watchdog.end && echo yes && break; sleep 2; done"""
 STOPS = [
     getattr(signal, name) for name in ("SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK") if hasattr(signal, name)
 ]
@@ -196,7 +198,7 @@ class Vast:
         ).get("offers", [])
 
     def rent(self, offer, seconds, label):
-        script = WATCHDOG.format(seconds=int(seconds), end=int(time.time() + seconds), api=API)
+        script = WATCHDOG.format(seconds=int(seconds), api=API)
         start = f"nohup python3 -c {shlex.quote(script)} > /watchdog.log 2>&1 & echo $! > /watchdog.pid"
         wanted = dict(
             client_id="me",
@@ -256,13 +258,18 @@ class Vast:
     def destroy(self, number, until=0, stopped=()):
         """Asks until the rental is really over: only then it costs nothing any more. Without a connection that can
         take long, but not longer than the budget, and Ctrl+C gives up."""
-        waits = [2, 5, 10, 20, 40, 60]
+        waits, clear = [2, 5, 10, 20, 40, 60], 0
         while waits or (time.time() < until and not stopped):
-            trouble = "still in the list"
+            trouble, sure = "still in the list", 1
             try:
-                with suppress(RuntimeError):  # It may have ended itself already: the list tells.
+                try:
                     self.call("DELETE", f"/v0/instances/{number}/")
-                if all(i["id"] != number for i in self.instances()):
+                except (
+                    RuntimeError
+                ) as exc:  # It has ended itself already, or is so new that the list lags behind.
+                    trouble, sure = exc, 3
+                clear = clear + 1 if all(i["id"] != number for i in self.instances()) else 0
+                if clear >= sure:
                     return
             except Exception as exc:  # Whatever it is, giving up would cost money.
                 trouble = exc
@@ -286,7 +293,7 @@ def addresses(instance):
 
 def left_out(path):
     """Secrets, caches and everything else that stays on this computer."""
-    return any(part in SKIP or part.startswith(".env") for part in path.parts)
+    return any(part in SKIP or part.startswith(".env") or part.endswith(".pem") for part in path.parts)
 
 
 def pack(target, root, code=HOME):
@@ -360,7 +367,15 @@ class Shell:
         it gets no SSH agent, no tunnel and no environment variable."""
         self.until = until
         self.ways = [["-p", str(port), f"root@{host}"] for host, port in ways]
-        self.base = ["ssh", "-F", "none", "-i", str(identity), "-o", f"UserKnownHostsFile={known}"]
+        self.base = [
+            "ssh",
+            "-F",
+            "none",
+            "-i",
+            str(identity),
+            "-o",
+            f'UserKnownHostsFile="{known.as_posix()}"',
+        ]
         for option in (
             "StrictHostKeyChecking=accept-new",
             "BatchMode=yes",
@@ -520,8 +535,13 @@ def render(vast, a, options):
     if not shutil.which("ssh"):
         raise ValueError("install ssh, it is not on the PATH")
     identity = a.identity.expanduser()
-    public = Path(f"{identity}.pub").read_text(encoding="utf-8").strip()
+    # Without the comment at its end, often a name or a mail address.
+    public = " ".join(Path(f"{identity}.pub").read_text(encoding="utf-8").split()[:2])
     root, films = a.folder.resolve(), []
+    if identity.resolve().is_relative_to(root):
+        raise ValueError(
+            f"keep the SSH key out of {a.folder}: everything in there is copied to the rented card"
+        )
     for film in a.film or ["."]:
         path = (root / film).resolve()
         if not path.is_relative_to(root) or not (path / "studio/scene.yaml").is_file():
@@ -593,10 +613,25 @@ def table(offers):
     )
 
 
+def end(vast, number, until):
+    """Ends a rental and tells whether Ctrl+C came meanwhile. Pressed just before `held`, it must not skip this."""
+    while True:
+        try:
+            with held() as stopped:
+                log(f"ending rental {number}")
+                vast.destroy(number, until, stopped)
+                return bool(stopped)
+        except KeyboardInterrupt:
+            pass
+
+
 def session(vast, offer, budget, public, identity, films, a, options, archive):
     """One rental from beginning to end."""
     price = offer["dph_total"]
-    seconds = min(budget / price * 3600, offer.get("duration") or math.inf)  # Some hosts stop before.
+    lasts = offer.get("duration") or math.inf
+    if lasts < RESERVE * 3:
+        raise Unusable(f"offer {offer['id']} ends too soon")
+    seconds = min(budget / price * 3600, lasts)
     if seconds < RESERVE * 3:
         raise ValueError("the budget is too small for this graphics card")
     # Not the monotonic clock: it stands still while this computer sleeps, the rental does not.
@@ -625,7 +660,9 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
             script = Path(folder) / "job.sh"
             script.write_bytes(job(films, options, a.frames).encode())
             try:
-                if "yes" not in steady(lambda: shell.run(ARMED, timeout=120)):
+                if "yes" not in steady(
+                    lambda: shell.run(ARMED.format(int(began + seconds - time.time())), timeout=120)
+                ):
                     raise Unusable("the rental could not end itself")
                 if "yes" not in steady(lambda: shell.run(GRAPHICS)):
                     raise Unusable("the rented card has no OpenGL driver")
@@ -664,9 +701,7 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
                     copy()
     finally:
         if number:
-            with held() as stopped:
-                log(f"ending rental {number}")
-                vast.destroy(number, began + seconds, stopped)
+            stopped = end(vast, number, began + seconds)
             used = time.time() - began
             log(f"rental {number} ended after {used / 60:.0f} min, about ${used / 3600 * price:.2f}")
             if stopped:  # Else the next card would follow one that was no use.

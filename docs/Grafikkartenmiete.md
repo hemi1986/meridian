@@ -66,4 +66,4 @@ Manche Vermieter richten den Treiber nur zum Rechnen ein, OpenGL fehlt dann. Man
 
 ## Was du hochlädst
 
-Die gemietete Grafikkarte steckt im Rechner einer fremden Person, die auf die Daten zugreifen könnte. Lade nur Material hoch, das du weitergeben darfst. Der ganze angegebene Ordner wird kopiert, ohne `.env`-Dateien, `.git` und Caches. Ein Link, der aus dem Ordner hinaus oder auf etwas davon Ausgenommenes führt, bricht den Lauf vor der Miete ab. Deine SSH-Einstellungen gelten für die Verbindung nicht, der fremde Rechner bekommt weder deinen SSH-Agent noch Umgebungsvariablen. Der API-Schlüssel bleibt auf deinem Computer.
+Die gemietete Grafikkarte steckt im Rechner einer fremden Person, die auf die Daten zugreifen könnte. Lade nur Material hoch, das du weitergeben darfst. Der ganze angegebene Ordner wird kopiert, ohne `.env`- und `.pem`-Dateien, `.git`, `.ssh` und Caches. Ein Link, der aus dem Ordner hinaus oder auf etwas davon Ausgenommenes führt, bricht den Lauf vor der Miete ab. Deine SSH-Einstellungen gelten für die Verbindung nicht, der fremde Rechner bekommt weder deinen SSH-Agent noch Umgebungsvariablen. Der API-Schlüssel bleibt auf deinem Computer.
