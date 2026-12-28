@@ -39,7 +39,9 @@ SKIP = {".git", ".ssh", ".meridian", ".work", ".venv", "__pycache__", "node_modu
 MAX_PRICE = 0.8  # US dollars per hour, unless --max-price says otherwise.
 DISK = 40  # GB. Storage costs money too, so the offers are priced with it.
 TRIES = 4  # Offers of the chosen card one after the other, until one can draw.
-RESERVE = 300  # Seconds before the end of the budget in which only the results are copied.
+RESERVE = (
+    300  # Seconds before the end of the budget in which the results are copied, more on a slow connection.
+)
 DEAD = {"exited", "offline", "unknown"}
 PACKAGES = "libegl1 libgl1 libgles2 libopengl0 build-essential libx11-dev fonts-dejavu-core"
 # A first try whose connection broke may still be at work, or have left something half done.
@@ -57,11 +59,14 @@ START = """cd {0} || exit 1
 [ ! -s group ] || exit 0
 echo $$ > group
 nohup sh -c 'bash -o pipefail job.sh > log 2>&1; echo $? > done' < /dev/null > /dev/null 2>&1 &"""
-# First the exit code, empty until the end, then the last line of the log. A job that left no code, as after a restart
+# First the exit code, empty until the end, then the KB there are to copy, then the last line of the log. A job that left no code, as after a restart
 # of the host, is `gone`: waiting for it would use up the whole budget.
 PROGRESS = """cd {0} || exit 1
 kill -s 0 -- -$(cat group) 2>/dev/null || [ -s done ] || echo gone > done
-echo $(cat done 2>/dev/null); tail -n 1 log | cut -c1-300"""
+echo $(cat done 2>/dev/null)
+find out cache -type f \\( -path 'out/*' -o -path '*/frames/*' \\) -exec du -k {{}} + 2>/dev/null |
+awk '{{s += $1}} END {{print s + 0}}'
+tail -n 1 log | cut -c1-300"""
 STOP = """group=$(cat {0}/group 2>/dev/null) && kill -s TERM -- -$group 2>/dev/null &&
 for i in 1 2 3 4 5 6; do sleep 0.5; kill -s 0 -- -$group 2>/dev/null || break; done
 [ -z "$group" ] || kill -s KILL -- -$group 2>/dev/null"""
@@ -113,6 +118,10 @@ STOPS = [
 
 class Unusable(RuntimeError):
     """This card is gone, does not start or cannot draw. Another offer may."""
+
+
+class Late(RuntimeError):
+    """No time is left for another try."""
 
 
 def log(text):
@@ -212,29 +221,37 @@ class Vast:
             # Rather no rental than one that waits for its card and costs storage.
             cancel_unavail=True,
         )
-        trouble = f"offer {offer} is gone"
+        number = lost = None
         try:
             number = self.call("PUT", f"/v0/asks/{offer}/", wanted).get("new_contract")
         except OSError as exc:
-            number, trouble = None, exc
+            lost = exc
         if not number:
             # Only the answer is lost for sure. The label tells whether there is a rental.
-            number = self.find(label)
-        if not number and isinstance(trouble, OSError):
+            try:
+                number = self.find(label)
+            except OSError as exc:
+                lost = exc
+        if not number and lost:
             raise RuntimeError(
-                f"no answer for offer {offer} and no sign of a rental ({trouble}). Make sure with "
+                f"no answer for offer {offer} and no sign of a rental ({lost}). Make sure with "
                 "`python -m tools.vast down`: one that runs all the same costs money until the budget is used up"
             )
         if not number:
-            raise Unusable(trouble)
+            raise Unusable(f"offer {offer} is gone")
         return number
 
     def find(self, label):
         for wait in (0, 5, 10, 20):
             time.sleep(wait)
-            with suppress(Exception):
+            trouble = None
+            try:
                 for number in self.mine(re.escape(label)):
                     return number
+            except Exception as exc:
+                trouble = exc
+        if trouble:
+            raise ConnectionError(trouble)
 
     def mine(self, label=f"{LABEL}(-[0-9a-f]{{8}})?"):
         """The rentals of this tool, by their label."""
@@ -293,7 +310,8 @@ def addresses(instance):
 
 def left_out(path):
     """Secrets, caches and everything else that stays on this computer."""
-    return any(part in SKIP or part.startswith(".env") or part.endswith(".pem") for part in path.parts)
+    names = [part.lower() for part in path.parts]
+    return any(name in SKIP or name.startswith(".env") or name.endswith((".env", ".pem")) for name in names)
 
 
 def pack(target, root, code=HOME):
@@ -302,6 +320,8 @@ def pack(target, root, code=HOME):
     root = Path(root).resolve()
 
     def keep(item):
+        item.uid = item.gid = 0
+        item.uname = item.gname = ""  # Nobody over there needs the name of this account.
         return None if left_out(PurePosixPath(item.name)) else item
 
     def inside(item):
@@ -401,11 +421,24 @@ class Shell:
             )
             code = done.returncode
         finally:
-            if code == 255:  # The other way may work.
-                self.ways.append(self.ways.pop(0))
+            if code == 255:
+                self.turn()
         if check and code:
             raise RuntimeError(f"{command[:60]}: {done.stderr.decode(errors='replace')[-600:]}")
         return done.stdout.decode(errors="replace")
+
+    def turn(self):
+        """The other way to the card may work."""
+        self.ways.append(self.ways.pop(0))
+
+    def speed(self):
+        """Bytes per second from the card to this computer, rather too low than too high."""
+        times = []
+        for size in (0, 10_000_000):
+            began = time.time()
+            self.run(f"head -c {size} /dev/urandom")
+            times.append(time.time() - began)
+        return size / max(0.1, times[1] - times[0])
 
     def send(self, path, command, timeout=900):
         with path.open("rb") as source:
@@ -417,6 +450,7 @@ class Shell:
         command = [*self.base, *self.ways[0], RESULTS.format("/work")]
         pipes, said = dict(stdin=subprocess.PIPE, stdout=subprocess.PIPE), tempfile.TemporaryFile()
         with said, subprocess.Popen(command, stderr=said, **pipes) as process:
+            whole = False
             end = threading.Timer(max(1, self.until - time.time()), process.kill)
             end.start()
             try:
@@ -431,9 +465,12 @@ class Shell:
                 if process.wait():
                     said.seek(0)
                     raise RuntimeError(f"copying: {said.read(9999).decode(errors='replace')[-600:]}")
+                whole = True
             finally:
                 end.cancel()
                 process.kill()
+                if not whole:
+                    self.turn()
 
 
 def reach(vast, number, public, identity, known, until, patience=600):
@@ -489,18 +526,24 @@ def persist(vast, number, until, action, most=20, got=()):
                 there, misses = True, misses + 1
             if len(got) > seen:
                 misses, seen = 0, len(got)
-            if not there or misses > most or time.time() + 10 > until:
+            if time.time() + 10 > until:
+                raise Late(f"out of time: {exc}")
+            if not there or misses > most:
                 raise
             log(f"{exc}, trying again")
         time.sleep(10)
 
 
-def follow(vast, number, shell, deadline):
-    """Shows the progress until the job ends; says whether the budget let it finish."""
-    seen = ""
-    while time.time() < deadline:
-        answer = persist(vast, number, deadline, lambda: shell.run(PROGRESS.format("/work"), timeout=60))
-        code, _, text = answer.partition("\n")
+def follow(vast, number, shell, end, speed, keep):
+    """Shows the progress until the job ends; says whether the budget let it finish. A film that will not be ready in
+    time stops early enough to copy its frames, however slow the connection. `keep`: they are wanted anyway."""
+    seen, first, late, warned = "", None, False, False
+    while True:
+        try:
+            answer = persist(vast, number, end, lambda: shell.run(PROGRESS.format("/work"), timeout=60))
+        except Late:
+            return False
+        code, size, text = answer.split("\n", 2)
         if text != seen:
             log(text.strip())
             seen = text
@@ -509,8 +552,22 @@ def follow(vast, number, shell, deadline):
                 last = shell.run("tail -c 1500 /work/log", timeout=60)
                 raise RuntimeError(f"the render failed ({code}): {last}")
             return True
+        copying, left = int(size) * 1024 / speed * 1.2, end - time.time()
+        if step := re.match(r"(\d+)/(\d+) · .* ([\d.]+)s\s*$", text):
+            ready, frames, took = int(step[1]), int(step[2]), float(step[3])
+            if first is None or ready < first[0]:
+                first = ready, took  # The first frame of a film takes much longer than the others.
+            elif ready > first[0]:
+                rest = (frames - ready) * (took - first[1]) / (ready - first[0])
+                late = rest + max(RESERVE, copying * frames / ready if keep else 0) > left
+                if late and not warned:
+                    log(
+                        f"about {rest / 60:.0f} min to go, the budget ends before: only finished frames will come back"
+                    )
+                    warned = True
+        if left < (max(RESERVE, copying) if late else RESERVE):
+            return False
         time.sleep(10)
-    return False
 
 
 def bring(shell, films, out, got):
@@ -568,6 +625,8 @@ def render(vast, a, options):
         for offer in vast.offers(a.gpu, a.max_price, a.min_vram, a.country, a.offer):
             if len(tried) == TRIES or offer.get("machine_id") in tried:
                 continue
+            if (offer.get("duration") or math.inf) < RESERVE * 3:  # Its host stops soon.
+                continue
             tried.add(offer.get("machine_id"))
             began = time.time()
             try:
@@ -613,30 +672,29 @@ def table(offers):
     )
 
 
-def end(vast, number, until):
+def give_back(vast, number, until):
     """Ends a rental and tells whether Ctrl+C came meanwhile. Pressed just before `held`, it must not skip this."""
+    pressed = False
     while True:
         try:
             with held() as stopped:
                 log(f"ending rental {number}")
                 vast.destroy(number, until, stopped)
-                return bool(stopped)
+                return pressed or bool(stopped)
         except KeyboardInterrupt:
-            pass
+            pressed = True
 
 
 def session(vast, offer, budget, public, identity, films, a, options, archive):
     """One rental from beginning to end."""
     price = offer["dph_total"]
-    lasts = offer.get("duration") or math.inf
-    if lasts < RESERVE * 3:
-        raise Unusable(f"offer {offer['id']} ends too soon")
-    seconds = min(budget / price * 3600, lasts)
+    seconds = min(budget / price * 3600, offer.get("duration") or math.inf)
     if seconds < RESERVE * 3:
         raise ValueError("the budget is too small for this graphics card")
     # Not the monotonic clock: it stands still while this computer sleeps, the rental does not.
     began = time.time()
-    deadline = began + seconds - RESERVE
+    end = began + seconds
+    deadline = end - RESERVE
     number = None
 
     def steady(action):
@@ -656,12 +714,12 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
             f"rented {offer['gpu_name']} for ${price:.3f}/h, at most {seconds / 60:.0f} min (rental {number})"
         )
         with tempfile.TemporaryDirectory() as folder:
-            shell = reach(vast, number, public, identity, Path(folder) / "known_hosts", deadline)
+            shell = reach(vast, number, public, identity, Path(folder) / "known_hosts", end)
             script = Path(folder) / "job.sh"
             script.write_bytes(job(films, options, a.frames).encode())
             try:
                 if "yes" not in steady(
-                    lambda: shell.run(ARMED.format(int(began + seconds - time.time())), timeout=120)
+                    lambda: shell.run(ARMED.format(int(end - time.time())), timeout=120)
                 ):
                     raise Unusable("the rental could not end itself")
                 if "yes" not in steady(lambda: shell.run(GRAPHICS)):
@@ -674,6 +732,7 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
                 steady(lambda: shell.run(INSTALL))
                 steady(lambda: shell.run(REQUIREMENTS))
                 steady(lambda: shell.send(script, "cat > /work/job.sh"))
+                speed = steady(shell.speed)
                 started = time.time()
                 steady(lambda: shell.run(START.format("/work"), timeout=60))
             except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
@@ -681,11 +740,16 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
             got, patient = [], True
 
             def copy():
-                shell.until = began + seconds
-                persist(vast, number, shell.until, lambda: bring(shell, films, a.out, got), got=got)
+                try:
+                    persist(vast, number, end, lambda: bring(shell, films, a.out, got), got=got)
+                    return True
+                except Late as exc:
+                    log(f"{exc}")
+                    return False
 
             try:
-                finished = follow(vast, number, shell, deadline)
+                keep = a.frames or any(option.startswith(("--frames", "--shots")) for option in options)
+                finished = follow(vast, number, shell, end, speed, keep)
                 rendered = time.time() - started
             except KeyboardInterrupt:
                 patient = False
@@ -693,19 +757,20 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
             finally:
                 log(f"copying the results to {a.out}")
                 try:
-                    copy()
+                    whole = copy()
                 except KeyboardInterrupt:
                     if not patient:
                         raise
                     log("still copying what is paid for, Ctrl+C once more gives it up")
-                    copy()
+                    whole = copy()
     finally:
         if number:
-            stopped = end(vast, number, began + seconds)
+            stopped = give_back(vast, number, end)
             used = time.time() - began
             log(f"rental {number} ended after {used / 60:.0f} min, about ${used / 3600 * price:.2f}")
             if stopped:  # Else the next card would follow one that was no use.
                 raise KeyboardInterrupt
+    finished = finished and whole
     more = {} if finished else dict(reason="the budget is used up, the results are incomplete")
     return dict(ok=finished, render_s=round(rendered), **more)
 
