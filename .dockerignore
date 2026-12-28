@@ -1,4 +1,14 @@
 # As in .gitignore: own films, reference media, caches and keys never get into the image.
+# The last line that fits decides, so the general rules come after the projects.
+projects/*
+!projects/orbital
+!projects/bandmaschine
+projects/*/assets/footage
+projects/*/studio/receipts
+projects/*/assets/references/*
+!projects/orbital/assets/references/earth.jpg
+!projects/orbital/assets/references/scope-clouds.jpg
+!projects/bandmaschine/assets/references/rc11ef59d0154.glb
 .git
 .work
 .venv
@@ -6,16 +16,12 @@
 .ruff_cache
 **/.meridian
 **/__pycache__
-projects/*
-!projects/orbital
-!projects/bandmaschine
-projects/*/assets/footage
-projects/*/studio/receipts
 **/.env*
 **/*.pem
 **/*.mplate
 **/*.mp4
 **/*.mov
 **/*.exr
-*.wav
-*.zip
+**/*.wav
+!projects/orbital/audio/song.wav
+**/*.zip

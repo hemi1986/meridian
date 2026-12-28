@@ -30,7 +30,7 @@ docker run --rm -e VAST_API_KEY meridian python -m tools.vast offers
 docker run --rm -e VAST_API_KEY -v ${PWD}:/film meridian python -m tools.vast render /film/Kurzfilm --gpu RTX_4090 --out /film/miete --budget 2 -- --profile master
 ```
 
-Beende einen laufenden Render mit Strg+C. Das Werkzeug holt dann, was fertig ist, und beendet die Miete. `docker stop` lässt dafür nur zehn Sekunden Zeit. Wird der Container vorher beendet, räumt `python -m tools.vast down` auf. Sonst endet die Miete beim Erreichen des Budgets.
+Beende einen laufenden Render mit Strg+C. Das Werkzeug holt dann alle fertigen Bilder und beendet die Miete. `docker stop` lässt dafür nur zehn Sekunden Zeit. Wird der Container vorher beendet, räumt `python -m tools.vast down` auf. Sonst endet die Miete beim Erreichen des Budgets.
 
 ## Dateirechte unter Linux
 
