@@ -47,6 +47,7 @@ Das ist am Pilotprojekt prüfbar. Die erste Inszenierung steuert die Kamera übe
 | [Regen und Licht](Renderer.md) | `rain.py`, `light.py`, `shaders/wet.glsl` | Abschirmung im Wind, Reifenspuren, Tropfen und getrennte Lichtanteile |
 | Projekt und Vorlagen | `project.py`, `workspace.py`, `studies.py`, `glb.py` | Medienprüfung, SHA-256, Kontaktbogen, Import eingebetteter Oberflächen, portable Momentaufnahme |
 | [Musik und Regie](Nordkai.md) | `rhythm.py`, `score.py` | Optionaler Pulsvorschlag, explizite Zeitmarken, Bewegungsfenster, Fokus und Schnitt |
+| [Orchester](Orchester.md) | `orchestra.py` | Messung lokaler Aufnahmen, Partitur auf Bildnummern, Raumklang, Lautheit und Bericht |
 | [Bewegte Vorschau](Referenzpaket.md) | `proxy.py`, `animatic.py`, `shaders/proxy.*` | Kamera und Objektbewegung für einzelne Welten und komplette Schnitte |
 | [Kontrollbilder](Referenzpaket.md) | `guides.py`, `anchors.py`, `measure.py`, `compare.py`, `viewer/compare.*` | Masken, Kalibrierung, geprüfte Einzelbilder, Rückprojektion, Bewegungsfeld und lokaler Vergleich |
 | Auftrag | `production.py` | Mehrere Sets, Auswahl von Einstellungen, gemeinsame Zeitachse und fertige Übergabe |
@@ -82,6 +83,8 @@ $env:MERIDIAN_GPU_TESTS = '1'
 ```
 
 Die normale Suite prüft unter anderem die Schemata, ungültige Eingaben, neue Sets ohne vorhandene Kameras, Timing, Rigs, Flanschabstände, Blickrichtungen, eine geplante Schnittfolge, Signalkurven, den EXR-Datenstrom und die saubere Einbettung von Text in die Sichtungsseite. Die GPU-Prüfung benötigt einen echten OpenGL-Kontext und FFmpeg. Sie erzeugt eine kurze Bildfolge absichtlich unvollständig, rendert rückwärts nach, beschädigt Testdateien im temporären Verzeichnis und stellt sie über den Cache wieder her. Dann prüft sie beide Bildformate, den HDR-Stream, Ton, den Player und die Übergabe. Sie installiert und startet kein fremdes Schnittprogramm.
+
+Bei jedem PR und jedem Push auf `main` prüft die CI den Code mit `ruff`, führt die normale Suite unter Linux und Windows aus und baut das Quellpaket. Die GPU-Prüfung läuft dort nicht. Trage sichtbare Änderungen unter `Unreleased` in [CHANGELOG.md](../CHANGELOG.md) ein. [Release](Release.md) beschreibt den Weg zu einer neuen Fassung.
 
 Die Steuerung einer erzeugten Sichtungsseite lässt sich optional mit Node und `node tests/viewer.mjs PFAD/Studio.html` prüfen. Der Test lädt die Metadaten des Programms und simuliert Eingaben am aktuellen Playercode. Er prüft Schnittpunkte, Vor- und Rücksprung, Linsen, Clipzuordnung, Tonzustand und schnelle Wechsel während des Ladens. Browserdarstellung und Videodekodierung prüft er damit nicht. Für die Bedienung im Browser stellt `python tests/player_fixture.py` synthetische Testbilder auf der lokalen Loopback-Adresse bereit.
 

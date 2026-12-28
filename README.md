@@ -121,6 +121,8 @@ Mit einer [Bildstudie und zwölf markierten Punkten](docs/Kameraprobe.md) lässt
 
 ## Musik und Referenzpakete aus 0.4
 
+[Orchester und Geräusche](docs/Orchester.md) spielt eine geschriebene Partitur bildgenau mit lokalen Instrumentaufnahmen. Vorbereitet ist die freie Bibliothek VSCO 2 Community Edition.
+
 [NORDKAI](docs/Nordkai.md) verbindet eine alte Bahnsteighalle, einen einfahrenden Triebwagen und einen Schärfezug zum zurückgelassenen Gepäck. Die beiden Kameras teilen sich einen Zeitplan mit 20 Schlägen. [Frühschicht](fixtures/nordkai/early.yaml) verwendet dieselben Bauteile im Depot und auf einem Marktplatz. Die Szenen sind in Code und YAML gebaut. Der optionale Musterautor erzeugt Musik und Geräusche lokal.
 
 ```powershell
@@ -230,6 +232,8 @@ Das ursprüngliche Projekt unter `projects/orbital` ist absichtlich auch ein gew
 | Speicher für wiederkehrende Bauteile messen und im Film teilen | [Instanzen](docs/Instanzen.md) |
 | CoreSlopper, lokale Komponenten, Timing, QA | [CoreSlopper](docs/CoreSlopper.md) |
 | Architektur, Tests, Ausbaustufen und Charaktere | [Entwicklung](docs/Entwicklung.md) |
+| Änderungen je Fassung | [Änderungen](CHANGELOG.md) |
+| Eine neue Fassung veröffentlichen | [Release](docs/Release.md) |
 | Bildquellen, Bearbeitungen und Nachweise | [Quellen](docs/Quellen.md) |
 
 ## Lizenz und Quellen
