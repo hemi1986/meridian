@@ -5,6 +5,7 @@ from math import atan, degrees, radians, tan
 from pathlib import Path
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 from test_engine import Sandbox
 
 from meridian.alignment import CameraFit, measure
@@ -12,6 +13,7 @@ from meridian.coverage import Intent
 from meridian.director import compose
 from meridian.io import HOME, read, write_yaml
 from meridian.motion import Lens
+from meridian.resection import solve
 from meridian.spec import Camera
 
 SIZE = (1920, 1080)
@@ -90,6 +92,20 @@ class CameraRecovery(Sandbox):
             doc["points"].append(dict(id=f"mid{i}", on="housing", pos=xyz, pixel=xy))
         with self.assertRaisesRegex(ValueError, "planar"):
             measure(CameraFit(**doc), poses, SIZE)
+
+    def test_planar_landmarks_work_in_every_position(self):
+        corners = np.array([[-0.93, -0.65, 0], [-0.93, 0.74, 0], [1.1, -0.65, 0], [1.1, 0.74, 0]])
+        focal = SIZE[1] / 2 / tan(radians(24.1))
+        for seed in range(40):
+            with self.subTest(seed=seed):
+                rng = np.random.default_rng(seed)
+                world = corners @ Rotation.random(random_state=seed).as_matrix().T + rng.normal(size=3)
+                view = Rotation.from_euler("xyz", rng.uniform(-50, 50, 3), degrees=True).as_matrix()
+                eye = world.mean(axis=0) - view.T @ [0, 0, 6]
+                seen = (world - eye) @ view.T
+                pixels = seen[:, :2] / seen[:, 2:] * focal + (np.array(SIZE) - 1) / 2
+                found = solve(world, pixels, SIZE, 1.5, 48.2)
+                np.testing.assert_allclose(found["eye"], eye, atol=1e-6)
 
     def test_outlier_detected_and_withheld_measurements_do_not_steer_the_lens(self):
         lens, poses, doc = source(self.model)
