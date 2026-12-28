@@ -99,7 +99,11 @@ def solve(world, pixels, size, tolerance, fov=None):
     need = 4 if plane else 6
     if len(points) < need:
         raise ValueError(f"need at least {need} fit points before any independent checks")
-    basis = rigid(vt).T if plane else None
+    basis = None
+    if plane:
+        basis = vt.T.copy()
+        # Mirror the normal only. `rigid` may flip any axis here and tilt the plane.
+        basis[:, 2] *= np.sign(np.linalg.det(basis))
     low, high = 1 / tan(radians(75)), 1 / tan(radians(1))
 
     def unpack(x):
