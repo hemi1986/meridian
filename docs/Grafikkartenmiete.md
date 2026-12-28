@@ -4,7 +4,7 @@ Ohne passende Grafikkarte rechnet Meridian mit [LLVMpipe](Softwarebetrieb.md) au
 
 ## Vorbereiten
 
-1. Lade bei Vast.ai nur so viel Guthaben auf, wie du ausgeben willst. Eine hinterlegte Kreditkarte belastet der Dienst von selbst, wenn es leer ist. Lege einen API-Schlüssel an und setze ihn als Umgebungsvariable `VAST_API_KEY`.
+1. Lade bei Vast.ai etwas mehr Guthaben auf, als dein Budget beträgt. Ist es leer, hält der Dienst die Karte an, und die Bilder darauf sind verloren. Eine hinterlegte Kreditkarte belastet er dann von selbst. Lege einen API-Schlüssel an und setze ihn als Umgebungsvariable `VAST_API_KEY`.
 2. Halte einen SSH-Schlüssel ohne Passphrase bereit, mit der `.pub`-Datei daneben. Vorgabe ist `~/.ssh/id_ed25519`, ein anderer geht mit `--identity`.
 
 Das Werkzeug braucht Python 3.12 und `ssh`, keine weiteren Pakete.
@@ -50,9 +50,9 @@ Manche Vermieter richten den Treiber nur zum Rechnen ein, OpenGL fehlt dann. Man
 
 Ist das Budget aufgebraucht, tritt ein Fehler auf oder drückst du Strg+C, holt das Werkzeug alle bis dahin fertigen Bilder nach `frames`. Erst ein zweites Strg+C bricht auch das Kopieren ab.
 
-Das Werkzeug misst dafür die Verbindung und rechnet hoch, wann der Film fertig ist. Reicht das Budget nicht, warnt es früh und hört rechtzeitig auf, damit die fertigen Bilder noch ankommen. `ok` ist dann `false`.
+Das Werkzeug misst dafür die Verbindung und rechnet hoch, wann der Film fertig ist. Reicht das Budget nicht, warnt es früh und hört rechtzeitig auf, damit die fertigen Bilder noch ankommen. `ok` ist dann `false`. Reicht es nur noch für den fertigen Film und nicht mehr für alle Einzelbilder, rechnet es weiter und sagt es dir. Brichst du danach ab, gehen Bilder verloren.
 
-Mit derselben Fassung von Meridian und denselben Optionen rechnet jede andere Grafikkarte mit diesen Bildern weiter, `--llvmpipe` dagegen fängt von vorn an:
+Mit derselben Fassung von Meridian und denselben Optionen rechnet eine Grafikkarte in deinem Computer mit diesen Bildern weiter. Eine neue Miete und `--llvmpipe` fangen von vorn an:
 
 ```powershell
 python studio.py render Kurzfilm --profile master --cache .work\miete --out .work\film
@@ -66,9 +66,10 @@ Hast du Filme mit `--film` genannt, gehört ihr Name dazu, etwa `--cache .work\m
 
 Dafür sorgt das Werkzeug:
 
-- Fehler auf deinem Computer meldet es vor der Miete, etwa einen falschen Ordner oder fehlende Schreibrechte in `--out`. Ist Meridian mit seinen Paketen installiert, prüft es auch den Film und die Optionen nach `--`.
+- Fehler auf deinem Computer meldet es vor der Miete, etwa einen falschen Ordner, fehlende Schreibrechte in `--out` oder zu wenig Guthaben. Ist Meridian mit seinen Paketen installiert, prüft es auch den Film und die Optionen nach `--`.
 - Die Miete endet nach dem Render, nach einem Fehler und nach Strg+C. Es fragt so lange nach, bis sie nicht mehr in der Liste steht.
 - Ist das Budget aufgebraucht, beendet die Karte sich auch selbst, falls dein Computer aus ist. Diese Sicherung läuft, sobald die Karte gestartet ist, meist nach wenigen Minuten. Ohne sie wird nicht gerendert.
+- Würde das Hochladen mehr als die Hälfte des Budgets kosten, bricht es gleich ab.
 - Nach einem Verbindungsabbruch versucht es mehrere Minuten lang erneut und kopiert nur, was noch fehlt.
 
 Darauf achtest du:

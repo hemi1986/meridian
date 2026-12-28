@@ -28,7 +28,7 @@ class Service:
 
     def __init__(self, stubborn=0):
         self.asked, self.running, self.stubborn, self.offers = [], [], stubborn, [OFFER]
-        self.gone, self.trouble = [], {}
+        self.gone, self.trouble, self.user = [], {}, dict(credit=100)
 
     def __call__(self, request, timeout):
         method, path = request.method, request.full_url.removeprefix(vast.API)
@@ -56,6 +56,8 @@ class Service:
                 self.stubborn -= 1
             else:
                 self.running = []
+        elif path == "/v0/users/current/":
+            answer = self.user
         elif path == "/v1/instances/":
             answer = dict(instances=self.running)
         elif path.startswith("/v0/instances/"):
@@ -492,7 +494,9 @@ class VastTest(unittest.TestCase):
 
         # It loses five minutes when there is no time left to copy its frames: only the film can save the work.
         answers = draw(lambda n: max(0, n - 10) if n < 45 else min(42, max(34, n - 15)))
-        self.assertEqual(self.follow(answers, speed=3e5)[:2], (True, 58))
+        done, polls, said = self.follow(answers, speed=3e5)
+        self.assertEqual((done, polls), (True, 58))
+        self.assertIn("stopping now would lose frames", said)
         answers = draw(lambda n: min(41, max(0, n - 10)) if n < 57 else 42)
         self.assertEqual(self.follow(answers, speed=1e6)[:2], (True, 58))
         # Known early enough, all frames come back instead of a film that would be a close call.
@@ -735,6 +739,37 @@ class VastTest(unittest.TestCase):
         with mock.patch.object(vast, "reach", return_value=shell):
             self.assertEqual(self.render(service)[0], 0)
         self.assertEqual(shell.send.call_args_list[0].args[2], vast.math.inf)  # Only the budget ends it.
+
+    def test_an_upload_that_eats_the_budget_ends_early(self):
+        for each, ok in ((900, False), (1, True)):
+            service, shell, now = Service(), card(), [vast.time.time()]
+            service.offers = [OFFER, dict(OFFER, id=9, machine_id=2)]
+            shell.run.side_effect = at_once
+
+            def send(path, *_, now=now, each=each):
+                now[0] += each if path.name == "sample" else 0
+
+            shell.send.side_effect = send
+            with (
+                self.subTest(each),
+                mock.patch.object(vast, "reach", return_value=shell),
+                mock.patch.object(vast, "SAMPLE", 100),
+                mock.patch.object(vast.time, "time", side_effect=lambda now=now: now[0]),
+            ):
+                result = self.render(service)[1]
+                self.assertEqual(result["ok"], ok, result)
+                self.assertEqual("more than half" in result.get("message", ""), not ok)
+                self.assertEqual(sum(method == "PUT" for method, *_ in service.asked), 1)
+                self.assertEqual(service.running, [])
+
+    def test_the_credit_has_to_last(self):
+        service = Service()
+        service.user = dict(credit=0.4)
+        self.assertIn("$0.40 of credit", self.render(service)[1]["message"])
+        self.assertNotIn("PUT", [method for method, *_ in service.asked])
+        service.user = dict(credit=0.4, has_billing=True)  # Vast.ai loads more by itself.
+        with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")):
+            self.assertEqual(self.render(service)[1]["message"], "no ssh")
 
     def test_a_host_that_stops_before_the_budget_shortens_the_rental(self):
         service = Service()
