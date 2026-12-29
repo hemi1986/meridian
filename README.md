@@ -2,11 +2,19 @@
 
 Meridian rendert lokal aus einer 3D-Szene und einem Kameraplan einen Film. Die Szenen stehen in YAML, die Geometrie entsteht in Code. Über dieselbe Kommandozeile können Menschen, Codex, andere Agenten und Schnittprogramme Aufnahmen planen, prüfen und rendern.
 
-**[Meridian Studio 0.8.0 herunterladen](https://github.com/hemi1986/meridian/releases/download/v0.8.0/Meridian-Studio-0.8.0.zip)** · [Release und Prüfsumme](https://github.com/hemi1986/meridian/releases/tag/v0.8.0) · [Installation](#erster-durchlauf) · [Für Agenten](AGENTS.md) · [Schnittstelle](docs/Vertraege.md)
+**[Meridian Studio 0.9.0 herunterladen](https://github.com/hemi1986/meridian/releases/download/v0.9.0/Meridian-Studio-0.9.0.zip)** · [Release und Prüfsumme](https://github.com/hemi1986/meridian/releases/tag/v0.9.0) · [Installation](#erster-durchlauf) · [Für Agenten](AGENTS.md) · [Schnittstelle](docs/Vertraege.md)
 
 [![Ein Frachter im Anflug auf das Ringhabitat über der Erde](docs/orbital.jpg)](projects/orbital/studio/scene.yaml)
 
 *ORBITAL, eine gerenderte Einstellung aus der enthaltenen [Raumstation](projects/orbital). [Bildquellen und Credits](docs/Quellen.md).*
+
+## Neu in 0.9.0
+
+Mit Docker läuft Meridian ohne eigene Installation von Python und Mesa. Das fertige Image für PCs und für Macs mit Apple-Chip liegt unter `ghcr.io/hemi1986/meridian:0.9.0`. [Container](docs/Container.md) zeigt den Render auf der CPU.
+
+Für einen ganzen Film in hoher Qualität kannst du eine [Grafikkarte mieten](docs/Grafikkartenmiete.md). `python -m tools.vast` kopiert den Film auf eine Karte bei Vast.ai, rendert dort mit festem Budget, holt die Bilder zurück und beendet die Miete.
+
+Das [Orchester](docs/Orchester.md) spielt eine geschriebene Partitur bildgenau mit lokalen Aufnahmen. Agenten steigen über [studio-music](.agents/skills/studio-music/SKILL.md) ein.
 
 ## Neu in 0.8.0
 
