@@ -227,9 +227,7 @@ class VastTest(unittest.TestCase):
             mock.patch.object(vast.subprocess, "run", side_effect=FileNotFoundError("ssh-keygen")),
         ):
             for key in ((), ("--identity", str(self.root / "key"))):
-                self.assertIn(
-                    "install ssh", self.run_tool(service, "render", *paths, *key)[1]["message"]
-                )
+                self.assertIn("install ssh", self.run_tool(service, "render", *paths, *key)[1]["message"])
         # On a Mac this film is found under both names, on the card only under one.
         with mock.patch.object(vast, "pack", return_value={"input/One/studio/scene.yaml"}):
             self.assertIn(
