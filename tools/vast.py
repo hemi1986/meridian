@@ -38,16 +38,19 @@ CODE = ("studio.py", "requirements.txt", "meridian", "schemas")
 SKIP = {".git", ".ssh", ".meridian", ".work", ".venv", "__pycache__", "node_modules"}
 MAX_PRICE = 0.8  # US dollars per hour, unless --max-price says otherwise.
 DISK = 40  # GB, unless --disk says otherwise. Storage costs money too, so the offers are priced with it.
+TRAFFIC = 0.02  # US dollars for each GB, at most.
 TRIES = 4  # Offers of the chosen card one after the other, until one can draw.
 RESERVE = 300  # Seconds at the end of the budget to copy the results, more on a slow connection.
 FILM = 0.1  # A film with its clips needs less than this part of what its frames need.
 ENCODE = 0.2  # Seconds for each frame and million pixels. Beside an RTX 3070 it was 0.12.
-SAMPLE = 10_000_000  # Bytes that show how fast a connection is.
+PIECE = 50_000_000  # Bytes to send at a time, so that a slow upload shows early.
 DEAD = {"exited", "offline", "unknown"}
 PACKAGES = "libegl1 libgl1 libgles2 libopengl0 build-essential libx11-dev fonts-dejavu-core"
 # A first try whose connection broke may still be at work, or have left something half done.
 INSTALL = f"""dpkg --configure -a; apt-get update -qq &&
 apt-get install -y -qq -o DPkg::Lock::Timeout=300 --no-install-recommends {PACKAGES}"""
+UNPACK = """[ -e /unpacked ] ||
+{ mkdir -p /work && tar -xzf /input.tar.gz -C /work && touch /unpacked && rm /input.tar.gz; }"""
 REQUIREMENTS = f"{PYTHON} -m pip install -q --root-user-action=ignore -r /work/studio/requirements.txt"
 # Some hosts install the driver for computing only. Others forget to tell EGL about it.
 GRAPHICS = """ldconfig -p | grep -q libEGL_nvidia.so.0 || exit 0; echo yes
@@ -152,6 +155,13 @@ def held():
             signal.signal(name, handler)
 
 
+def closed(number, _):
+    """A window that closes may say so twice. Only a second Ctrl+C means that the frames are not wanted."""
+    if number != signal.SIGINT:
+        signal.signal(number, signal.SIG_IGN)
+    raise KeyboardInterrupt
+
+
 class Vast:
     def __init__(self, key, send=urlopen):
         self.key, self.send = key, send
@@ -204,8 +214,8 @@ class Vast:
                 allocated_storage=disk,
                 inet_down=dict(gte=300),
                 inet_up=dict(gte=100),
-                inet_up_cost=dict(lte=0.02),
-                inet_down_cost=dict(lte=0.02),
+                inet_up_cost=dict(lte=TRAFFIC),
+                inet_down_cost=dict(lte=TRAFFIC),
                 reliability=dict(gt=0.98),
                 direct_port_count=dict(gte=1),
                 order=[["dph_total", "asc"]],
@@ -260,15 +270,18 @@ class Vast:
         if trouble:
             raise ConnectionError(trouble)
 
-    def afford(self, budget):
+    def afford(self, budget, disk):
         """Without credit Vast.ai stops a card, and the frames on it are lost."""
         user = self.call("GET", "/v0/users/current/")
         if user.get("has_billing") or user.get("autobill_threshold"):  # It loads more by itself.
             return
-        if (user.get("credit") or 0) < budget:
+        credit = user.get("credit") or 0
+        if credit < budget:
             raise ValueError(
-                f"${user.get('credit') or 0:.2f} of credit at Vast.ai is less than the budget: load more or lower it"
+                f"${credit:.2f} of credit at Vast.ai is less than the budget: load more or lower it"
             )
+        if credit < budget + disk * TRAFFIC:
+            log(f"${credit:.2f} of credit may not last: copying costs up to ${TRAFFIC} for each GB on top")
 
     def mine(self, label=f"{LABEL}(-[0-9a-f]{{8}})?"):
         """The rentals of this tool, by their label."""
@@ -471,13 +484,23 @@ class Shell:
             self.run("true", timeout=60)
             waits.append(time.time() - began)
         began = time.time()
-        sample = f"timeout 20 sh -c 'base64 -w 0 /dev/urandom | head -c {SAMPLE}' || true"
+        sample = "timeout 20 sh -c 'base64 -w 0 /dev/urandom | head -c 10000000' || true"
         got = self.run(sample, timeout=120)
         return max(1, len(got)) / max(0.1, time.time() - began - min(waits))
 
     def send(self, path, command, timeout=900):
         with path.open("rb") as source:
             self.run(command, stdin=source, timeout=timeout)
+
+    def resume(self, path, there):
+        """Sends the next piece and tells how much has arrived by then. It goes on where a lost connection stopped, and
+        what an old one still writes lands in the same place."""
+        with path.open("rb") as source:
+            begin = source.seek(int(self.run(f"stat -c %s {there} 2>/dev/null || echo 0")))
+            place = f"of={there} oflag=seek_bytes seek={begin} conv=notrunc"
+            piece = f"iflag=fullblock,count_bytes count={PIECE} bs=64K status=none"
+            self.run(f"dd {place} {piece}", stdin=source, timeout=math.inf)
+        return min(begin + PIECE, path.stat().st_size)
 
     def fetch(self, out, got):
         """The filter `data` keeps a foreign computer from writing outside the folder. `got` lists the files that have
@@ -695,7 +718,7 @@ def render(vast, a, options, identity, public):
     room = shutil.disk_usage(a.out).free / 1e9
     if room < a.disk:
         log(f"only {room:.0f} GB are free here: the frames of a film that does not get ready may need more")
-    vast.afford(a.budget)
+    vast.afford(a.budget, a.disk)
     left = vast.mine()
     if left:
         log(f"still rented and costing money: {left}. `python -m tools.vast down` ends what was left over")
@@ -736,7 +759,7 @@ def render(vast, a, options, identity, public):
                 log(f"{exc}")
                 spent += (time.time() - began) / 3600 * offer["dph_total"]
                 continue
-            # Without traffic, at most $0.02 per GB.
+            # Without the traffic.
             cost = spent + (time.time() - began) / 3600 * offer["dph_total"]
             return dict(result, out=str(a.out), gpu=offer["gpu_name"], cost_usd=round(cost, 2))
     raise ValueError(why)
@@ -784,24 +807,21 @@ def give_back(vast, number, until):
             pressed = True
 
 
-def upload(shell, archive, folder, end, steady):
-    """Says how long it will take. A budget that is gone before the first frame is worth less than an error."""
-    size, now = archive.stat().st_size, time.time()
-    if size < SAMPLE * 5:
-        return
-    sample = Path(folder) / "sample"
-    with archive.open("rb") as source:
-        sample.write_bytes(source.read(SAMPLE))
-    steady(lambda: shell.run("true"))
-    wait, began = time.time() - now, time.time()
-    steady(lambda: shell.send(sample, "cat > /dev/null"))
-    takes = size / SAMPLE * max(0.1, time.time() - began - wait)
-    log(f"about {takes / 60:.0f} min for {size / 1e6:.0f} MB")
-    if takes > (end - time.time()) / 2:
-        raise ValueError(
-            f"copying {size / 1e6:.0f} MB to the card takes about {takes / 60:.0f} min, more than half of what the "
-            "budget pays for: leave out files that the film does not need or raise --budget"
-        )
+def upload(vast, number, shell, archive, end):
+    """A slow connection of this computer would be no faster with the next card. But a budget that is nearly gone
+    before the first frame is worth less than an error."""
+    size, began, there = archive.stat().st_size, time.time(), 0
+    while there < size:
+        there = persist(vast, number, end - RESERVE, lambda: shell.resume(archive, "/input.tar.gz"))
+        now = time.time()
+        takes = (now - began) / there * (size - there)
+        if takes:
+            log(f"{there / 1e6:.0f} of {size / 1e6:.0f} MB, about {takes / 60:.0f} min to go")
+        if takes > (end - now) / 2:
+            raise ValueError(
+                f"copying {size / 1e6:.0f} MB to the card takes too much of the budget: leave out files that the film "
+                "does not need or raise --budget"
+            )
 
 
 def session(vast, offer, budget, public, identity, films, a, options, archive):
@@ -842,10 +862,8 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
                 if "yes" not in steady(lambda: shell.run(GRAPHICS)):
                     raise Unusable("the rented card has no OpenGL driver")
                 log(f"reached after {time.time() - began:.0f} s, copying")
-                # A slow connection of this computer would be no faster with the next card.
-                upload(shell, archive, folder, end, steady)
-                unpack = "mkdir -p /work && tar -xzf - -C /work"
-                persist(vast, number, deadline, lambda: shell.send(archive, unpack, math.inf), most=5)
+                upload(vast, number, shell, archive, end)
+                steady(lambda: shell.run(UNPACK))
                 log("installing")
                 steady(lambda: shell.run(INSTALL))
                 steady(lambda: shell.run(REQUIREMENTS))
@@ -974,5 +992,5 @@ if __name__ == "__main__":
     # Also when somebody ends this program or closes the window, the rental has to end.
     for name in STOPS:
         if signal.getsignal(name) != signal.SIG_IGN:
-            signal.signal(name, signal.default_int_handler)
+            signal.signal(name, closed)
     sys.exit(main())
