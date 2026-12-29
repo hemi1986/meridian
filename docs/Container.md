@@ -34,4 +34,4 @@ Beende einen laufenden Render mit Strg+C. Das Werkzeug holt dann alle fertigen B
 
 ## Dateirechte unter Linux
 
-Der Container schreibt als Benutzer 1000. Hat dein Konto eine andere Nummer, gib ihm im Filmordner Schreibrechte. Docker Desktop unter Windows und macOS regelt das selbst.
+Der Container schreibt als Benutzer 1000. Hat dein Konto eine andere Nummer, gib ihm im Filmordner Schreibrechte. Die Ergebnisse gehören danach diesem Benutzer, mit `sudo chown -R $(id -u) miete` übernimmst du sie. Docker Desktop unter Windows und macOS regelt das selbst.
