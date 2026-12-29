@@ -501,6 +501,12 @@ class VastTest(unittest.TestCase):
         # The one here stood still for half an hour while the computer slept.
         self.assertEqual(self.follow(lambda n: says("bake", left=(60 - 30 - n) * 60))[:2], (False, 26))
 
+        # Then it is put right, and the time that seemed to be gone is there again.
+        def answers(n):
+            return self.drawn(600, left=(20 if n < 5 else 60 - n) * 60)(n)
+
+        self.assertEqual(self.follow(answers, speed=1e8)[1], 56)
+
     def test_a_folder_too_big_for_the_disk_costs_nothing(self):
         service = Service()
         with mock.patch.object(vast, "pack", return_value={"input/studio/scene.yaml": 40e9}):
@@ -1192,6 +1198,10 @@ class VastTest(unittest.TestCase):
             command = vast.ARMED.format(1).replace("/watchdog", files)
             done = subprocess.run(["sh", "-c", command], capture_output=True, text=True, timeout=5)
             self.assertEqual(done.stdout, "yes\n")
+            self.assertLess(float(end.read_text()), vast.time.time() + 2)
+            # A clock here that is behind must not make the rental longer.
+            longer = vast.ARMED.format(9999).replace("/watchdog", files)
+            subprocess.run(["sh", "-c", longer], capture_output=True, timeout=5, check=True)
             self.assertLess(float(end.read_text()), vast.time.time() + 2)
             asked.clear()
             self.assertLess(run(2, seconds=60), 10)
