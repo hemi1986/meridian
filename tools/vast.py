@@ -684,6 +684,8 @@ def follow(vast, number, shell, keep, encode):
 
 def key_pair(identity, folder):
     """The chosen SSH key, or a new one that nobody needs after this command."""
+    if not shutil.which("ssh"):
+        raise ValueError("install ssh, it is not on the PATH")
     if identity is None:
         identity = Path(folder) / "key"
         command = ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", LABEL, "-f", str(identity)]
@@ -713,8 +715,6 @@ def render(vast, a, options, identity, public):
     """What can go wrong on this computer goes wrong before the rental, while it costs nothing."""
     if a.out.exists() and any(a.out.iterdir()):
         raise ValueError("choose a new or empty folder for --out")
-    if not shutil.which("ssh"):
-        raise ValueError("install ssh, it is not on the PATH")
     root, films = a.folder.resolve(), []
     if identity.resolve().is_relative_to(root):
         raise ValueError(
