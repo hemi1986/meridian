@@ -173,6 +173,22 @@ class VastTest(unittest.TestCase):
         bare.fetch.assert_not_called()
         self.assertEqual(service.running, [])
 
+    @unittest.skipUnless(shutil.which("ssh-keygen"), "needs ssh-keygen")
+    def test_a_rental_without_a_key_gets_its_own(self):
+        service, seen = Service(), []
+
+        def reach(_, number, public, identity, *more):
+            seen.append((identity, public, identity.read_text().splitlines()[0]))
+            raise RuntimeError("no ssh")
+
+        paths = (str(self.film), "--out", str(self.root / "out"))
+        with mock.patch.object(vast, "reach", side_effect=reach):
+            self.run_tool(service, "render", *paths, "--budget", "1", "--offer", "7")
+        ((identity, public, first),) = seen
+        self.assertTrue(public.startswith("ssh-ed25519 "))
+        self.assertIn("PRIVATE KEY", first)
+        self.assertFalse(identity.exists())
+
     def test_an_offer_that_is_gone_makes_room_for_the_next(self):
         service, shell = Service(), card()
         service.offers, service.gone = [OFFER, dict(OFFER, id=9, machine_id=2)], ["/v0/asks/7/"]

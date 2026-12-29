@@ -682,6 +682,17 @@ def follow(vast, number, shell, keep, encode):
             shell.checked = 0
 
 
+def key_pair(identity, folder):
+    """The chosen SSH key, or a new one that nobody needs after this command."""
+    if identity is None:
+        identity = Path(folder) / "key"
+        command = ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", LABEL, "-f", str(identity)]
+        subprocess.run(command, stdin=subprocess.DEVNULL, check=True)
+    identity = identity.expanduser()
+    # Without the comment at its end, often a name or a mail address.
+    return identity, " ".join(Path(f"{identity}.pub").read_text(encoding="utf-8").split()[:2])
+
+
 def bring(shell, films, out, got):
     asked = time.time()
     shell.renew(asked, shell.run(gather(films), timeout=60))
@@ -698,15 +709,12 @@ def check(root, films, options):
                 raise ValueError(f"{film}: {said[-1] if said else 'Meridian refuses it'}")
 
 
-def render(vast, a, options):
+def render(vast, a, options, identity, public):
     """What can go wrong on this computer goes wrong before the rental, while it costs nothing."""
     if a.out.exists() and any(a.out.iterdir()):
         raise ValueError("choose a new or empty folder for --out")
     if not shutil.which("ssh"):
         raise ValueError("install ssh, it is not on the PATH")
-    identity = a.identity.expanduser()
-    # Without the comment at its end, often a name or a mail address.
-    public = " ".join(Path(f"{identity}.pub").read_text(encoding="utf-8").split()[:2])
     root, films = a.folder.resolve(), []
     if identity.resolve().is_relative_to(root):
         raise ValueError(
@@ -959,9 +967,7 @@ def parser():
     card = c.add_mutually_exclusive_group(required=True)
     card.add_argument("--offer", type=int, help="exactly this offer, by its number from `offers`")
     card.add_argument("--gpu", **cards, help="the cheapest offer of this card, such as RTX_4090")
-    c.add_argument(
-        "--identity", type=Path, default=Path("~/.ssh/id_ed25519"), help="SSH key, .pub beside it"
-    )
+    c.add_argument("--identity", type=Path, help="SSH key, .pub beside it; else one only for this rental")
     c.add_argument("--frames", action="store_true", help="also bring back the frames of finished films")
     sub.add_parser("down", help="end rentals of this tool that were left over")
     return p
@@ -996,7 +1002,8 @@ def main(argv=None, send=urlopen):
                     left.append(number)
             result = dict(ok=not left, destroyed=[n for n in found if n not in left], left=left)
         else:
-            result = render(vast, a, options)
+            with tempfile.TemporaryDirectory() as folder:
+                result = render(vast, a, options, *key_pair(a.identity, folder))
     except (KeyboardInterrupt, Exception) as exc:
         result = dict(ok=False, error=type(exc).__name__, message=str(exc))
     print(json.dumps(result))
