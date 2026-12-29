@@ -118,10 +118,12 @@ while True:
     time.sleep(5 if not armed else min(60, left) if left > 0 else 60)
 """
 # The card may let the key in before it starts the watchdog. Then it learns what is left of the budget: the time it
-# took to start counts too, and only its own clock matters.
+# took to start counts too. That can only be less than it thought, and from then on its own clock decides.
 ARMED = """for i in $(seq 30); do
-[ -s /watchdog.armed ] && kill -s 0 $(cat /watchdog.pid) && echo $(($(date +%s) + {0})) > /watchdog.new &&
-mv /watchdog.new /watchdog.end && echo yes && break; sleep 2; done"""
+if [ -s /watchdog.armed ] && kill -s 0 $(cat /watchdog.pid); then
+end=$(($(date +%s) + {0})) old=$(cut -d. -f1 /watchdog.end)
+[ "$end" -ge "$old" ] || {{ echo $end > /watchdog.new && mv /watchdog.new /watchdog.end; }}
+echo yes; break; fi; sleep 2; done"""
 STOPS = [
     getattr(signal, name) for name in ("SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK") if hasattr(signal, name)
 ]
@@ -622,7 +624,8 @@ def follow(vast, number, shell, end, keep, encode):
             return True
         now = time.time()
         current, ready, own, there, free, left = map(int, numbers.split())
-        end = shell.until = min(end, now + left)  # The clock here may have stood still, as in a container.
+        if left < 1e8:  # The clock here may stand still for a while, as in a container.
+            end = shell.until = now + left
         if current != film:
             film, first, drawn, warned, past, doubt = current, None, None, False, False, False
         if ready and not first:
