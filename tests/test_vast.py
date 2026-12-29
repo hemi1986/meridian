@@ -85,6 +85,7 @@ def at_once(command, **_):
 def card():
     shell = mock.Mock()
     shell.speed.return_value = 1e6
+    shell.resume.side_effect = lambda path, there: path.stat().st_size
     return shell
 
 
@@ -692,6 +693,21 @@ class VastTest(unittest.TestCase):
             vast.log("\x1b]0;title\x07 1/2")  # A foreign computer gets no control over the terminal.
         self.assertEqual(shown.getvalue(), "]0;title 1/2\n")
 
+    @unittest.skipIf(os.name == "nt", "needs SIGHUP")
+    def test_a_window_may_close_twice(self):
+        for name in ("SIGHUP", "SIGINT"):
+            before = signal.signal(getattr(signal, name), vast.closed)
+            try:
+                with self.assertRaises(KeyboardInterrupt):
+                    signal.raise_signal(getattr(signal, name))
+                if name == "SIGINT":
+                    with self.assertRaises(KeyboardInterrupt):
+                        signal.raise_signal(signal.SIGINT)
+                else:
+                    signal.raise_signal(signal.SIGHUP)  # Nothing happens: the frames are still copied.
+            finally:
+                signal.signal(getattr(signal, name), before)
+
     def test_a_rental_that_cannot_end_itself_goes_back(self):
         service, shell = Service(), card()
         shell.run.side_effect = lambda command, **_: "" if "watchdog.armed" in command else "yes"
@@ -738,27 +754,53 @@ class VastTest(unittest.TestCase):
         shell.run.side_effect = at_once
         with mock.patch.object(vast, "reach", return_value=shell):
             self.assertEqual(self.render(service)[0], 0)
-        self.assertEqual(shell.send.call_args_list[0].args[2], vast.math.inf)  # Only the budget ends it.
+        self.assertEqual(shell.resume.call_count, 1)
+
+    @unittest.skipIf(shutil.which("dd") is None or sys.platform != "linux", "needs dd as on the card")
+    def test_an_upload_goes_on_where_it_stopped(self):
+        source, there = self.root / "input", self.root / "there"
+        source.write_bytes(os.urandom(300_000))
+        shell, asked = vast.Shell([("host", 22)], Path("key"), Path("known"), vast.time.time() + 60), []
+
+        def ssh(command, stdin, **more):
+            asked.append(command[-1])
+            return run(["sh", "-c", command[-1]], stdin=stdin, **more)
+
+        run = subprocess.run
+        with (
+            mock.patch.object(vast.subprocess, "run", side_effect=ssh),
+            mock.patch.object(vast, "PIECE", 120_000),
+        ):
+            self.assertEqual([shell.resume(source, there) for _ in range(3)], [120_000, 240_000, 300_000])
+            self.assertEqual(there.read_bytes(), source.read_bytes())
+            there.write_bytes(
+                source.read_bytes()[:200_001]
+            )  # The connection broke in the middle of a piece.
+            self.assertEqual(shell.resume(source, there), 300_000)
+        self.assertEqual(there.read_bytes(), source.read_bytes())
+        self.assertIn("seek=200001 ", asked[-1])
 
     def test_an_upload_that_eats_the_budget_ends_early(self):
-        for each, ok in ((900, False), (1, True)):
-            service, shell, now = Service(), card(), [vast.time.time()]
+        # The budget pays for two hours. Sent in ten pieces, one may take a little more than five minutes.
+        for each, pieces in ((900, 1), (300, 10)):
+            service, shell, now, sent = Service(), card(), [vast.time.time()], []
             service.offers = [OFFER, dict(OFFER, id=9, machine_id=2)]
             shell.run.side_effect = at_once
 
-            def send(path, *_, now=now, each=each):
-                now[0] += each if path.name == "sample" else 0
+            def resume(path, _, now=now, each=each, sent=sent):
+                now[0] += each
+                sent.append(path.stat().st_size / 10)
+                return sum(sent) if len(sent) < 10 else path.stat().st_size
 
-            shell.send.side_effect = send
+            shell.resume.side_effect = resume
             with (
                 self.subTest(each),
                 mock.patch.object(vast, "reach", return_value=shell),
-                mock.patch.object(vast, "SAMPLE", 100),
                 mock.patch.object(vast.time, "time", side_effect=lambda now=now: now[0]),
             ):
                 result = self.render(service)[1]
-                self.assertEqual(result["ok"], ok, result)
-                self.assertEqual("more than half" in result.get("message", ""), not ok)
+                self.assertEqual((result["ok"], len(sent)), (pieces == 10, pieces), result)
+                self.assertEqual("too much of the budget" in result.get("message", ""), pieces == 1)
                 self.assertEqual(sum(method == "PUT" for method, *_ in service.asked), 1)
                 self.assertEqual(service.running, [])
 
@@ -767,6 +809,12 @@ class VastTest(unittest.TestCase):
         service.user = dict(credit=0.4)
         self.assertIn("$0.40 of credit", self.render(service)[1]["message"])
         self.assertNotIn("PUT", [method for method, *_ in service.asked])
+        service.user = dict(credit=1.5)
+        with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")):
+            self.assertEqual(self.render(service)[1]["message"], "no ssh")
+        self.assertIn(
+            "$1.50 of credit may not last", " ".join(call.args[0] for call in vast.log.call_args_list)
+        )
         service.user = dict(credit=0.4, has_billing=True)  # Vast.ai loads more by itself.
         with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")):
             self.assertEqual(self.render(service)[1]["message"], "no ssh")
@@ -844,7 +892,7 @@ class VastTest(unittest.TestCase):
             self.assertEqual(self.render(service)[0], 0)
         self.assertEqual(sum(method == "PUT" for method, *_ in service.asked), 1)
         (self.root / "out").rmdir()
-        shaky.send.side_effect = RuntimeError("no space left over there")
+        shaky.resume.side_effect = RuntimeError("no space left over there")
         with mock.patch.object(vast, "reach", side_effect=[shaky, good]):
             self.assertEqual(self.render(service)[0], 0)
         self.assertEqual(sum(method == "PUT" for method, *_ in service.asked), 3)
