@@ -23,6 +23,8 @@ gh run watch
 
 `.github/workflows/release.yml` vergleicht den Tag mit `__version__` und dem Downloadlink, liest den Abschnitt aus `CHANGELOG.md`, führt die Tests aus und baut das Paket mit `tools.package`. Danach entsteht das GitHub-Release mit `Meridian-Studio-0.9.0.zip` und `SHA256SUMS.txt`. Schlägt ein Schritt fehl, wird nichts veröffentlicht.
 
+Zum Schluss baut der Ablauf das [Docker-Image](Container.md) für amd64 und arm64 und lädt es als `ghcr.io/hemi1986/meridian:0.9.0` und `latest` hoch. Vorher muss `doctor` im Image laufen. Scheitert nur dieser Teil, bleibt das Release bestehen. Starte ihn dann mit `gh run rerun --failed` neu.
+
 ## 3. Prüfen
 
 Lade beide Dateien in einen leeren Ordner und vergleiche die Prüfsumme:
@@ -32,4 +34,11 @@ gh release download v0.9.0
 sha256sum -c SHA256SUMS.txt
 ```
 
-Unter macOS heißt der Befehl `shasum -a 256 -c SHA256SUMS.txt`. Entpacke das Paket und starte `doctor --json`.
+Unter macOS heißt der Befehl `shasum -a 256 -c SHA256SUMS.txt`. Entpacke das Paket und starte `doctor --json`. Das Image prüfst du ohne Anmeldung bei GitHub:
+
+```sh
+docker logout ghcr.io
+docker run --rm --network none ghcr.io/hemi1986/meridian:0.9.0 python studio.py --llvmpipe doctor --json
+```
+
+Das Image ist öffentlich wie das Repository. Meldet Docker beim ersten Mal trotzdem `denied`, stelle es unter **Packages → meridian → Package settings** auf öffentlich.

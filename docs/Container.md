@@ -1,14 +1,20 @@
 # Meridian im Container
 
-Das [Dockerfile](../Dockerfile) baut ein Image mit Python, Mesa und `ssh`. Auf dem Computer genügt damit Docker. Im Container rechnet Meridian auf der [CPU](Softwarebetrieb.md). Für einen ganzen Film kannst du von dort aus eine [Grafikkarte mieten](Grafikkartenmiete.md).
+Zu jeder Version ab 0.9.0 gibt es ein Image mit Python, Mesa und `ssh`, für PCs und für Macs mit Apple-Chip. Auf dem Computer genügt damit Docker. Im Container rechnet Meridian auf der [CPU](Softwarebetrieb.md). Für einen ganzen Film kannst du von dort aus eine [Grafikkarte mieten](Grafikkartenmiete.md).
+
+Hole die gewünschte Version und gib ihr den kurzen Namen, den die Befehle unten verwenden:
+
+```powershell
+docker pull ghcr.io/hemi1986/meridian:0.9.0
+docker tag ghcr.io/hemi1986/meridian:0.9.0 meridian
+```
+
+`latest` statt der Nummer ist die neueste Version. Für ein Projekt, das später noch genauso rechnen soll, nimm die Nummer.
+
+Den Stand dazwischen baust du mit dem [Dockerfile](../Dockerfile) selbst, aus einem Checkout oder direkt aus dem Repository. Hinter `#` steht der gewünschte Commit:
 
 ```powershell
 docker build -t meridian .
-```
-
-Ohne Git-Checkout baut Docker auch direkt aus dem Repository. Hinter `#` steht der gewünschte Commit, damit bleibt der Stand fest:
-
-```powershell
 docker build -t meridian https://github.com/hemi1986/meridian.git#COMMIT
 ```
 
