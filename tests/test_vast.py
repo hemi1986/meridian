@@ -410,13 +410,14 @@ class VastTest(unittest.TestCase):
             shell.checked = True
             return answers(now[0] // 60)
 
-        shell.run.side_effect = ask
+        shell.run.side_effect, shell.until = ask, start + budget * 60
+        shell.renew.side_effect = lambda asked, left: vast.Shell.renew(shell, asked, left)
         shell.speed.side_effect = lambda: speed(now[0] // 60) if callable(speed) else speed
         with (
             mock.patch.object(vast.time, "time", side_effect=lambda: start + now[0]),
             mock.patch.object(vast, "log") as log,
         ):
-            done = vast.follow(mock.Mock(), 41, shell, start + budget * 60, keep, encode)
+            done = vast.follow(mock.Mock(), 41, shell, keep, encode)
         return done, now[0] // 60, " ".join(call.args[0] for call in log.call_args_list)
 
     def drawn(self, frames, each=1, size=10_000, until=math.inf, **more):
@@ -912,7 +913,7 @@ class VastTest(unittest.TestCase):
                 mock.patch.object(vast, "follow", return_value=True) as follow,
             ):
                 self.render(Service(), "--", *options)
-                self.assertEqual(follow.call_args.args[4:], (keep, encode))
+                self.assertEqual(follow.call_args.args[3:], (keep, encode))
 
     def test_setting_up_takes_a_second_try_and_then_the_next_card(self):
         service, shaky, good = Service(), card(), card()
@@ -1050,16 +1051,30 @@ class VastTest(unittest.TestCase):
             vast.reach(card, 41, "ssh-ed25519 AAAA", Path("key"), Path("known"), end)
         self.assertNotIsInstance(caught.exception, vast.Unusable)  # No other card gets rented for that.
 
-    def test_nothing_takes_longer_than_the_budget(self):
-        shell = vast.Shell([("host", 22)], Path("key"), Path("known"), vast.time.time() + 5)
+    def test_nothing_waits_much_longer_than_the_budget(self):
+        shell = vast.Shell([("host", 22)], Path("key"), Path("known"), vast.time.time() + 100)
         with mock.patch.object(vast.subprocess, "run") as run:
             run.return_value = mock.Mock(returncode=0, stdout=b"")
-            shell.run("true")
-            self.assertLessEqual(run.call_args.kwargs["timeout"], 5)
-            shell.until = vast.time.time() - 1
-            with self.assertRaisesRegex(RuntimeError, "used up"):
+            for left in (100, -1000):  # The clock here may be wrong, so the card is asked all the same.
+                shell.until = vast.time.time() + left
                 shell.run("true")
-            run.assert_called_once()
+                self.assertAlmostEqual(run.call_args.kwargs["timeout"], max(60, left), delta=2)
+
+    def test_a_clock_put_right_does_not_lose_the_frames(self):
+        service, shell = Service(), card()
+        shell.run.side_effect, shell.fetch.side_effect = at_once, [RuntimeError("connection reset"), None]
+        shell.until, later = (
+            0,
+            vast.time.time() + 9000,
+        )  # As if the budget were gone. The card knows better.
+        shell.renew.side_effect = lambda *_: setattr(shell, "until", later)
+        with (
+            mock.patch.object(vast, "reach", return_value=shell),
+            mock.patch.object(vast, "follow", return_value=False),
+            mock.patch.object(vast, "give_back", return_value=False) as back,
+        ):
+            self.render(service)
+        self.assertEqual((shell.fetch.call_count, back.call_args.args[2]), (2, later))
 
     @unittest.skipIf(os.name == "nt", "needs bash")
     def test_finished_frames_come_back(self):
@@ -1092,7 +1107,10 @@ class VastTest(unittest.TestCase):
                     wait(0.1)
                 gather = vast.gather(["my film"]).replace("/work", folder)
                 for _ in range(2):  # Again after a lost connection: that changes nothing.
-                    subprocess.run(["bash", "-c", gather], check=True, timeout=30)
+                    said = subprocess.run(
+                        ["bash", "-c", gather], capture_output=True, check=True, timeout=30
+                    )
+                    self.assertGreater(int(said.stdout), 0)  # The time that is left
                 shell = vast.Shell([("host", 22)], Path("key"), Path("known"), vast.time.time() + 30)
                 shell.base, shell.ways, got = ["bash", "-c"], [[]], []
                 with mock.patch.object(vast, "RESULTS", vast.RESULTS.replace("{0}", folder)):

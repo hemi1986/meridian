@@ -63,21 +63,23 @@ START = """cd {0} || exit 1
 [ ! -s group ] || exit 0
 echo $$ > group
 nohup sh -c 'bash -o pipefail job.sh > log 2>&1; echo $? > done' < /dev/null > /dev/null 2>&1 &"""
+# The seconds until the card ends itself, by its own clock.
+LEFT = "$(($(cut -d. -f1 /watchdog.end 2>/dev/null || echo 9999999999) - $(date +%s)))"
 # First the exit code, empty until the end. A job that left none, as after a restart of the host, is `gone`: waiting
 # for it would use up the whole budget. Then the number of the film, its finished frames, their KB, the KB of all there
-# is to copy, the KB that are free and the seconds until the card ends itself by its own clock, then what the studio
-# said about the size of the film, then the log's last line.
+# is to copy, the KB that are free and the seconds left, then what the studio said about the size of the film, then the
+# last line of the log.
 PROGRESS = """cd {0} && touch log || exit 1
 kill -s 0 -- -$(cat group) 2>/dev/null || [ -s done ] || echo gone > done
 echo $(cat done 2>/dev/null)
-films=$(sed -n 's/^film //p' log) end=$(cut -d. -f1 /watchdog.end 2>/dev/null)
+films=$(sed -n 's/^film //p' log)
 frames="cache/$(printf '%s\\n' "$films" | tail -n 1)/frames"
 kb() {{ find "$@" -type f \\( -path 'out/*' -o -path '*/frames/*' \\) -exec du -k {{}} + 2>/dev/null |
 awk '{{s += $1}} END {{print s + 0}}'; }}
 echo $(printf '%s\\n' "$films" | grep -c .) $(find "$frames" -name '[0-9]*.png' 2>/dev/null | wc -l) \\
-$(kb "$frames") $(kb out cache) $(df -Pk . | awk 'NR == 2 {{print $4}}') $((${{end:-9999999999}} - $(date +%s)))
+$(kb "$frames") $(kb out cache) $(df -Pk . | awk 'NR == 2 {{print $4}}') LEFT
 awk '/^film / {{size = ""}} / missing .* requested / {{size = $0}} {{last = $0}}
-END {{print substr(size, 1, 300); print substr(last, 1, 300)}}' log"""
+END {{print substr(size, 1, 300); print substr(last, 1, 300)}}' log""".replace("LEFT", LEFT)
 STOP = """group=$(cat {0}/group 2>/dev/null) && kill -s TERM -- -$group 2>/dev/null &&
 for i in 1 2 3 4 5 6; do sleep 0.5; kill -s 0 -- -$group 2>/dev/null || break; done
 [ -z "$group" ] || kill -s KILL -- -$group 2>/dev/null"""
@@ -350,8 +352,8 @@ def left_out(path):
 
 
 def pack(target, root, code=HOME):
-    """The studio's code and the folder; returns the names and sizes. A link that leads elsewhere is refused, and what is left
-    out not looked at."""
+    """The studio's code and the folder; returns the names and sizes. A link that leads elsewhere is refused, and
+    what is left out not looked at."""
     root = Path(root).resolve()
 
     def keep(item):
@@ -413,7 +415,7 @@ def gather(films):
     for film in films:
         place, cache = (shlex.quote(str(path)) for path in places(film))
         lines += [f"[ ! -d {cache}/frames ] || {{ mkdir -p {place} && mv {cache}/frames {place}/; }}"]
-    return "\n".join(lines) + "\ntrue\n"
+    return "\n".join([*lines, f"echo {LEFT}"])
 
 
 class Shell:
@@ -444,16 +446,14 @@ class Shell:
             self.base += ["-o", option]
 
     def run(self, command, stdin=None, check=True, timeout=900):
-        left = self.until - time.time()
-        if left <= 0:
-            raise RuntimeError("the budget is used up")
         code = 255  # What ssh says when it is not the command that failed but the connection.
         try:
             done = subprocess.run(
                 [*self.base, *self.ways[0], command],
                 stdin=stdin or subprocess.DEVNULL,
                 capture_output=True,
-                timeout=min(timeout, left),
+                # Even when the budget seems to be used up: the card knows better.
+                timeout=min(timeout, max(60, self.until - time.time())),
             )
             code = done.returncode
         finally:
@@ -462,6 +462,11 @@ class Shell:
         if check and code:
             raise RuntimeError(f"{command[:60]}: {done.stderr.decode(errors='replace')[-600:]}")
         return done.stdout.decode(errors="replace")
+
+    def renew(self, asked, left):
+        """The card says when it ends itself. The clock here may stand still for a while, as in a container."""
+        if int(left) < 1e8:
+            self.until = asked + int(left)
 
     def turn(self):
         """The other way to the card may work."""
@@ -591,7 +596,7 @@ def persist(vast, number, until, action, most=20, got=()):
                 there, misses = True, misses + 1
             if len(got) > seen:
                 misses, seen = 0, len(got)
-            if time.time() + 10 > until:
+            if time.time() + 10 > (until() if callable(until) else until):
                 raise Late(f"out of time: {exc}")
             if not there or misses > most:
                 raise
@@ -599,18 +604,19 @@ def persist(vast, number, until, action, most=20, got=()):
         time.sleep(10)
 
 
-def follow(vast, number, shell, end, keep, encode):
+def follow(vast, number, shell, keep, encode):
     """Shows the progress until the job ends; says whether the budget let it finish. A film that will not be ready in
     time stops early enough to copy its frames, however slow the connection. `keep`: they are wanted anyway.
     `encode`: seconds for each frame and million pixels, once all are drawn."""
     seen, share, film = "", 1 if keep else FILM, None
 
     def ask():
-        return shell.run(PROGRESS.format("/work"), timeout=60), shell.speed()
+        asked = time.time()
+        return asked, shell.run(PROGRESS.format("/work"), timeout=60), shell.speed()
 
     while True:
         try:
-            answer, speed = persist(vast, number, end, ask)
+            asked, answer, speed = persist(vast, number, shell.until, ask)
         except Late:
             return False
         code, numbers, size, text = answer.split("\n", 3)
@@ -624,8 +630,8 @@ def follow(vast, number, shell, end, keep, encode):
             return True
         now = time.time()
         current, ready, own, there, free, left = map(int, numbers.split())
-        if left < 1e8:  # The clock here may stand still for a while, as in a container.
-            end = shell.until = now + left
+        shell.renew(asked, left)
+        end = shell.until
         if current != film:
             film, first, drawn, warned, past, doubt = current, None, None, False, False, False
         if ready and not first:
@@ -688,7 +694,8 @@ def key_pair(identity, folder):
 
 
 def bring(shell, films, out, got):
-    shell.run(gather(films), timeout=60)
+    asked = time.time()
+    shell.renew(asked, shell.run(gather(films), timeout=60))
     shell.fetch(out, got)
 
 
@@ -845,7 +852,7 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
     began = time.time()
     end = began + seconds
     deadline = end - RESERVE
-    number = None
+    number = shell = None
 
     def steady(action):
         """For the steps before the render: after a quarter of an hour the next card is the better choice."""
@@ -889,7 +896,9 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
 
             def copy():
                 try:
-                    persist(vast, number, shell.until, lambda: bring(shell, films, a.out, got), got=got)
+                    persist(
+                        vast, number, lambda: shell.until, lambda: bring(shell, films, a.out, got), got=got
+                    )
                     return True
                 except Late as exc:
                     log(f"{exc}")
@@ -899,7 +908,7 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
                 # The studio takes shortened options too.
                 single = any(option.startswith(("--fr", "--sho")) for option in options)
                 encode = 0 if single else ENCODE * (3 if "--hd" in map(lambda o: o[:4], options) else 1)
-                finished = follow(vast, number, shell, end, a.frames or single, encode)
+                finished = follow(vast, number, shell, a.frames or single, encode)
                 rendered = time.time() - started
             except KeyboardInterrupt:
                 patient = False
@@ -915,7 +924,7 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
                     whole = copy()
     finally:
         if number:
-            stopped = give_back(vast, number, end)
+            stopped = give_back(vast, number, max(end, shell.until if shell else 0))
             used = time.time() - began
             log(f"rental {number} ended after {used / 60:.0f} min, about ${used / 3600 * price:.2f}")
             if stopped:  # Else the next card would follow one that was no use.
