@@ -831,9 +831,13 @@ class VastTest(unittest.TestCase):
         self.assertIn(
             "$1.50 of credit may not last", " ".join(call.args[0] for call in vast.log.call_args_list)
         )
-        service.user = dict(credit=0.4, has_billing=True)  # Vast.ai loads more by itself.
-        with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")):
-            self.assertEqual(self.render(service)[1]["message"], "no ssh")
+        for more, warned in ((dict(has_billing=True), True), (dict(autobill_threshold=5), False)):
+            vast.log.reset_mock()
+            service.user = dict(credit=0.4, **more)
+            with mock.patch.object(vast, "reach", side_effect=RuntimeError("no ssh")):
+                self.assertEqual(self.render(service)[1]["message"], "no ssh")
+            said = " ".join(call.args[0] for call in vast.log.call_args_list)
+            self.assertEqual("$0.40 of credit may not last" in said, warned)
 
     def test_a_host_that_stops_before_the_budget_shortens_the_rental(self):
         service = Service()

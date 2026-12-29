@@ -273,10 +273,12 @@ class Vast:
     def afford(self, budget, disk):
         """Without credit Vast.ai stops a card, and the frames on it are lost."""
         user = self.call("GET", "/v0/users/current/")
-        if user.get("has_billing") or user.get("autobill_threshold"):  # It loads more by itself.
+        if user.get("autobill_threshold"):  # It loads more by itself.
             return
         credit = user.get("credit") or 0
-        if credit < budget:
+        if credit < budget and not user.get(
+            "has_billing"
+        ):  # A card on file may help, but that is not certain.
             raise ValueError(
                 f"${credit:.2f} of credit at Vast.ai is less than the budget: load more or lower it"
             )
