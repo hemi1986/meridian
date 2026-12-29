@@ -65,16 +65,17 @@ echo $$ > group
 nohup sh -c 'bash -o pipefail job.sh > log 2>&1; echo $? > done' < /dev/null > /dev/null 2>&1 &"""
 # First the exit code, empty until the end. A job that left none, as after a restart of the host, is `gone`: waiting
 # for it would use up the whole budget. Then the number of the film, its finished frames, their KB, the KB of all there
-# is to copy and the KB that are free, then what the studio said about the size of the film, then the log's last line.
+# is to copy, the KB that are free and the seconds until the card ends itself by its own clock, then what the studio
+# said about the size of the film, then the log's last line.
 PROGRESS = """cd {0} && touch log || exit 1
 kill -s 0 -- -$(cat group) 2>/dev/null || [ -s done ] || echo gone > done
 echo $(cat done 2>/dev/null)
-films=$(sed -n 's/^film //p' log)
+films=$(sed -n 's/^film //p' log) end=$(cut -d. -f1 /watchdog.end 2>/dev/null)
 frames="cache/$(printf '%s\\n' "$films" | tail -n 1)/frames"
 kb() {{ find "$@" -type f \\( -path 'out/*' -o -path '*/frames/*' \\) -exec du -k {{}} + 2>/dev/null |
 awk '{{s += $1}} END {{print s + 0}}'; }}
 echo $(printf '%s\\n' "$films" | grep -c .) $(find "$frames" -name '[0-9]*.png' 2>/dev/null | wc -l) \\
-$(kb "$frames") $(kb out cache) $(df -Pk . | awk 'NR == 2 {{print $4}}')
+$(kb "$frames") $(kb out cache) $(df -Pk . | awk 'NR == 2 {{print $4}}') $((${{end:-9999999999}} - $(date +%s)))
 awk '/^film / {{size = ""}} / missing .* requested / {{size = $0}} {{last = $0}}
 END {{print substr(size, 1, 300); print substr(last, 1, 300)}}' log"""
 STOP = """group=$(cat {0}/group 2>/dev/null) && kill -s TERM -- -$group 2>/dev/null &&
@@ -347,7 +348,7 @@ def left_out(path):
 
 
 def pack(target, root, code=HOME):
-    """The studio's code and the folder; returns the names. A link that leads elsewhere is refused, and what is left
+    """The studio's code and the folder; returns the names and sizes. A link that leads elsewhere is refused, and what is left
     out not looked at."""
     root = Path(root).resolve()
 
@@ -373,7 +374,7 @@ def pack(target, root, code=HOME):
         for name in CODE:
             tar.add(code / name, f"studio/{name}", filter=keep)
         tar.add(root, "input", filter=inside)
-        return set(tar.getnames())
+        return {item.name: item.size for item in tar.getmembers()}
 
 
 def places(film):
@@ -620,7 +621,8 @@ def follow(vast, number, shell, end, keep, encode):
                 raise RuntimeError(f"the render failed ({code}): {last}")
             return True
         now = time.time()
-        current, ready, own, there, free = map(int, numbers.split())
+        current, ready, own, there, free, left = map(int, numbers.split())
+        end = shell.until = min(end, now + left)  # The clock here may have stood still, as in a container.
         if current != film:
             film, first, drawn, warned, past, doubt = current, None, None, False, False, False
         if ready and not first:
@@ -634,8 +636,8 @@ def follow(vast, number, shell, end, keep, encode):
                 drawn = drawn or now
                 rest, sure = max(0, coding - (now - drawn)), True
             elif ready > first[1]:
-                left = (frames - ready) / (ready - first[1])
-                rest, more = left * (now - first[0]) + coding, left * (own - first[2])
+                part = (frames - ready) / (ready - first[1])
+                rest, more = part * (now - first[0]) + coding, part * (own - first[2])
                 sure = ready - first[1] >= 10
                 # The film gets encoded in one place and then copied to another.
                 need = more + (own + more) * FILM * 2 * bool(encode)
@@ -726,6 +728,12 @@ def render(vast, a, options):
                     f"{film} is not among the files to copy: look at its spelling and its folders"
                 )
         log(f"packed {archive.stat().st_size / 1e6:.0f} MB")
+        # The archive and what is in it lie there side by side, beside the packages of the studio.
+        needs = math.ceil((archive.stat().st_size + sum(names.values())) / 1e9 + 5)
+        if needs > a.disk:
+            raise ValueError(
+                f"the folder alone needs {needs} GB on the card: rent at least --disk {needs + 20}"
+            )
         spent, tried = 0.0, set()
         offers = vast.offers(a.gpu, a.max_price, a.min_vram, a.country, a.disk, a.offer)
         why = "no usable offer: choose another card from `offers`"
@@ -870,7 +878,7 @@ def session(vast, offer, budget, public, identity, films, a, options, archive):
 
             def copy():
                 try:
-                    persist(vast, number, end, lambda: bring(shell, films, a.out, got), got=got)
+                    persist(vast, number, shell.until, lambda: bring(shell, films, a.out, got), got=got)
                     return True
                 except Late as exc:
                     log(f"{exc}")

@@ -69,10 +69,10 @@ def lost(*_):
     raise URLError("connection reset")
 
 
-def says(text, film=1, ready=0, kb=0, frames=600, free=40_000_000, code="", others=0):
+def says(text, film=1, ready=0, kb=0, frames=600, free=40_000_000, code="", others=0, left=10**9):
     """What PROGRESS answers. The frames are full HD."""
     size = f"RTX 4090 · {frames} missing / {frames} requested · (1920, 1080) × 16"
-    return f"{code}\n{film} {ready} {kb} {kb + others} {free}\n{size}\n{text}\n"
+    return f"{code}\n{film} {ready} {kb} {kb + others} {free} {left}\n{size}\n{text}\n"
 
 
 def at_once(command, **_):
@@ -84,7 +84,7 @@ def at_once(command, **_):
 
 def card():
     shell = mock.Mock()
-    shell.speed.return_value = 1e6
+    shell.speed.return_value, shell.until = 1e6, math.inf
     shell.resume.side_effect = lambda path, there: path.stat().st_size
     return shell
 
@@ -374,11 +374,12 @@ class VastTest(unittest.TestCase):
         said = "film one\nRTX · 9 missing / 9 requested · (64, 36) × 1\nfilm two films\n"
         (self.root / "log").write_text(said, encoding="utf-8")
         _, numbers, size, text = self.ask().split("\n", 3)
-        film, ready, own, there, free = map(int, numbers.split())
+        film, ready, own, there, free, left = map(int, numbers.split())
         self.assertEqual((film, ready, size, text), (2, 2, "", "film two films\n"))
         self.assertGreaterEqual(own, 4 * 8)
         self.assertGreaterEqual(there, own + 2 * 8)
         self.assertGreater(free, 0)
+        self.assertGreater(left, 1e9)  # Nothing ends itself here.
         (self.root / "log").write_text(
             said + "RTX · 8 missing / 9 requested · (32, 18) × 1\n24/8\n", encoding="utf-8"
         )
@@ -479,6 +480,16 @@ class VastTest(unittest.TestCase):
         # Once much is paid for, it is worth a try.
         answers, tight = self.drawn(40, until=52), self.drawn(40, until=52, free=10_000)
         self.assertTrue(self.follow(lambda n: (answers if n < 30 else tight)(n))[0])
+
+    def test_the_clock_of_the_card_decides(self):
+        # The one here stood still for half an hour while the computer slept.
+        self.assertEqual(self.follow(lambda n: says("bake", left=(60 - 30 - n) * 60))[:2], (False, 26))
+
+    def test_a_folder_too_big_for_the_disk_costs_nothing(self):
+        service = Service()
+        with mock.patch.object(vast, "pack", return_value={"input/studio/scene.yaml": 40e9}):
+            self.assertRegex(self.render(service)[1]["message"], "needs 45 GB on the card: .* --disk 65")
+        self.assertNotIn("PUT", [method for method, *_ in service.asked])
 
     def test_finished_films_count_in_full(self):
         # A film that will be ready after 52 minutes, on a line that takes 24 more for the ones before it.
